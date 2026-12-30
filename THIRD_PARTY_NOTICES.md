@@ -2,7 +2,7 @@
 
 ## Geist
 
-The font files in `pkg/wlkr_ui/fonts` are Geist and Geist Mono, copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font), under the SIL Open Font License 1.1. The licence is in [pkg/wlkr_ui/fonts/OFL.txt](pkg/wlkr_ui/fonts/OFL.txt) and travels inside every bundle.
+The font files in `pkg/wlkr_ui/fonts` are Geist, copyright 2026, and Geist Mono, copyright 2024, The Geist Project Authors (https://github.com/vercel/geist-font), under the SIL Open Font License 1.1. The licence is in [pkg/wlkr_ui/fonts/OFL.txt](pkg/wlkr_ui/fonts/OFL.txt) and travels inside every bundle.
 
 ## Blood
 
