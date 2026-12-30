@@ -12,14 +12,14 @@ Every WLKR.SI Mac app starts from this window: a rail with search and tabs, one 
 - Light is designed first, and dark is finished before anything ships. (Prism)
 - Each rule names its source in brackets. "Ours" marks a choice made here that Shane has not ruled on, so it can still change.
 
-Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generated from Prism's `tokens.ts`, so change Prism there and generate it again. `pkg/wlkr_ui/native.blood` holds the sizes only a Mac window needs. This file uses their names and leaves the numbers to them. (Shane, first brief: "every size and color has a name")
+Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generated from Prism's `tokens.ts`, so change Prism there and generate it again. `pkg/wlkr_ui/native.blood` holds the sizes only a Mac window needs. This file uses their names and leaves the numbers to them. (Hex and Spaceman, asked for by Shane)
 
 ## Colors
 
 - Use one ink and one green. The green means focus, and in the knobs a changed token or the part about to be picked. Nothing is green for decoration. (Prism)
 - Tell the rail and the page apart by surface alone. In light the rail is `surface_sunken` and the page is `surface_page`. In dark the rail is `surface_page` and the page is `surface_raised`. (Hex and Spaceman for the darker rail, Prism for the surfaces)
 - The open tab is lighter than the rail: the page's own surface in light, a `fill_active` wash in dark. (Shane, first brief, liked this in Hex and Spaceman)
-- Every hover in the rail uses `fill_hover`. A fainter one was "a little too light tbh hard to even see it happening". (Shane, 2026-12-30)
+- Every hover in the rail uses `fill_hover`. A fainter one was too hard to see. (Shane, 2026-12-30)
 - Text is `content_primary` for what a person reads first, `content_secondary` for support and `content_tertiary` for quiet marks such as the version. Where a quiet ink would miss AA contrast on its surface, the next stronger one takes over. (Prism for the roles, ours for the switch)
 - Mix a wash over its surface before you draw it, with `wash` or `washed`. The window blends light differently from a browser, so a see-through fill comes out far too weak. (Ours, found by experiment)
 
@@ -55,14 +55,14 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 ## Components
 
-**Search row.** It opens search and must not read as another tab. It has no box. Its glass is smaller than the tab icons and its row is shorter. (Shane, 2026-12-30: "so it separates and sets out". Spaceman for the smaller glass.)
+**Search row.** It opens search and must not read as another tab. It has no box. Its glass is smaller than the tab icons and its row is shorter. (Shane, 2026-12-30. Spaceman for the smaller glass.)
 
-- ⌘K sits on a soft fill with no outline. (Shane, 2026-12-30: "go with the soft fill for ⌘K")
-- Everywhere else, such as the Shortcuts tab, a shortcut is plain letters. (Prism: a key is a letter. Keeping the fill to search was recommended to Shane when he chose, and is not his own wording.)
+- ⌘K sits on a soft fill with no outline. (Shane, 2026-12-30)
+- Everywhere else, such as the Shortcuts tab, a shortcut is plain letters. (Prism: a key is a letter. Ours for keeping the fill to search.)
 
 **Tabs.** A familiar symbol and one word each, General first and Labs last. ⌘1 to ⌘9 open them. (Hex and Spaceman)
 
-**Foot.** The app's icon, then its name and version on one line, with the WLKR.SI wordmark beneath. The name is semibold ink, the version smaller and quieter, and the wordmark quieter too. There is no "made by". (Shane, 2026-12-30, asked for this layout with "better text spacing/sizing/and color lightening". Spaceman for the proportions.)
+**Foot.** The app's icon, then its name and version on one line, with the WLKR.SI wordmark beneath. The name is semibold ink, the version smaller and quieter, and the wordmark quieter too. There is no "made by". (Shane, 2026-12-30, for the layout. Spaceman for the proportions.)
 
 **Settings row.** One label, one control, and at most one line of detail. A row never paints a hover. Only its control reacts. (Spaceman)
 
@@ -76,9 +76,9 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 **Motion.** Hover, press and switches take `duration_fast`. A landing takes `duration_slow`. Tabs change at once. Reduced motion turns all of it off. (Prism for the timings, Hex and Spaceman for the instant tabs)
 
-**Knobs.** The panel beside the window that changes tokens while it runs. It is in the knobs build only. (Shane, first brief: "controllable knobs". Anomaly's rune-knobs for the behaviour.)
+**Knobs.** The panel beside the window that changes tokens while it runs. It is in the knobs build only. (Shane for having them. Anomaly's rune-knobs for the behaviour.)
 
-- The whole row of a number or a colour is the slider. It moves with the pointer, never jumps when grabbed, and stays where it is let go. One drag is one undo. (rune-knobs, Shane: "how that looks and feels")
+- The whole row of a number or a colour is the slider. It moves with the pointer, never jumps when grabbed, and stays where it is let go. One drag is one undo. (rune-knobs)
 - The panel lists the tokens it finds in the token structs. Never write a second list. (Ours)
 - The panel is drawn with the untouched tokens, so tuning cannot break the tool. (Ours)
 - What Copy gives for a Prism token is a proposal to wlkr/ui. Never write to that repository from here. (Shane's brief, 2026-12-30)

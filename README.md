@@ -2,6 +2,13 @@
 
 The window every WLKR.SI Mac app starts from, in [Blood](https://github.com/anomalyco/blood) and its native UI. A side rail with search and tabs, one scrolling page of settings, light and dark, all of it reachable by keyboard and by command.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.png">
+  <img src="docs/window-light.png" alt="The demo window: a rail with search and four tabs beside a page of settings" width="860">
+</picture>
+
+It is an alpha. It needs macOS 15 or later on Apple silicon and Blood 0.0.28, which `blood toolchain install 0.0.28` adds beside any other version.
+
 An app describes its window as data. The drawing, the search, the keyboard order and the commands all read that one description, so nothing can be missing from any of them.
 
 ## Use it
@@ -24,8 +31,6 @@ Package {
     ]
 }
 ```
-
-This repository is private for now, so Git needs an account that can read it.
 
 In `main.blood`:
 
@@ -128,13 +133,22 @@ An app gets the panel from a second `main` that calls `wlkr_knobs.main` where th
 How it should look, and why, is in [DESIGN.md](DESIGN.md).
 
 ```sh
-node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism
+node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism, with wlkr/ui checked out in ../ui
 node tools/check.mjs     # no raw colours, sizes or timings in the code
 blood check && blood lint
 demo/icon/make.sh        # icon.png and icon.icns from icon.svg
 ```
 
 The Blood version is pinned in `workspace.blood`.
+
+## Not here yet
+
+- A tab holds settings rows only. An app cannot draw a page of its own.
+- The page scrolls without a scroll bar, and long text in a field is cut without an ellipsis.
+- Bundles from `tools/demo` are signed for the Mac that built them. Signing for other people, updates and releases are up to the app.
+- VoiceOver has labels to read, but nobody has tried the window with it.
+
+Found something wrong? [Open an issue](https://github.com/wlkr-si/wlkr-blood-ui/issues).
 
 ## Borrowed
 
