@@ -1,0 +1,31 @@
+namespace wlkr_ui
+
+pub fn Row.switch(move key: str, move label: str, on: bool, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Switch(on) }
+}
+
+pub fn Row.choice(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Choice { at: at.clone(), of: move of } }
+}
+
+pub fn Row.picker(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Picker { at: at.clone(), of: move of } }
+}
+
+pub fn Row.field(move key: str, move label: str, text: str, move hint: str, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Field { text: text.clone(), hint: move hint } }
+}
+
+pub fn Row.keys(move key: str, move label: str, move text: str) -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, control: .Keys(move text) }
+}
+
+pub fn Item.new(move key: str, move label: str) -> wlkr_ui.Item { wlkr_ui.Item { key: move key, label: move label } }
+
+pub fn Appearance.read(key: str) -> wlkr_ui.Appearance {
+    match key {
+        "light" => .Light
+        "dark" => .Dark
+        _ => .System
+    }
+}
