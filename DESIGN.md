@@ -8,7 +8,7 @@ description: The base window for WLKR.SI Mac apps. Prism's look on the structure
 
 Every WLKR.SI Mac app starts from this window: a rail with search and tabs, one page of settings, and the app's name at the foot. It should feel like the same interface as WLKR.SI's sites, moved into a Mac window.
 
-- Prism decides how it looks. Hex and Spaceman decide how it is laid out and how it behaves. Where they clash, Prism wins. (Shane, on the plan: "keeping with the prism design style of like. Interfaces being reduced")
+- Prism decides how it looks. Hex and Spaceman decide how it is laid out and how it behaves. Where they clash, Prism wins. (Shane, on the plan: keep the Prism style, with the interface reduced)
 - Light is designed first, and dark is finished before anything ships. (Prism)
 - Each rule names its source in brackets. "Ours" marks a choice made here that Shane has not ruled on, so it can still change.
 
@@ -36,6 +36,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 - The window opens at Spaceman's size and shrinks to Spaceman's smallest. The rail stays `layout_sidebar_w` wide at every size. (Spaceman for the window, Prism for the rail)
 - The page sits `space_2` inside the window at the top, right and bottom, and meets the rail with no line. (Hex and Spaceman)
 - The title and the traffic lights share one centre line, `lights_center`. (Spaceman)
+- Nothing a person presses sits higher than `space_12`. macOS treats that band as the handle that moves the window, so a press there never arrives. (Ours, from Blood 0.0.28's window)
 - The column stops growing at `column_w` and then centres. Labels start on one line and controls end on one line, on every row. (Spaceman)
 - Rows are `row_h` tall, or `row_detail_h` with a detail line. Only space separates them. (Spaceman for the heights, Prism for the space)
 - Between sections, count the heading as part of the gap. Leaving it out made the page too loose once. (Spaceman)
