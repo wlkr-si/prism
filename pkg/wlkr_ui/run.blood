@@ -134,6 +134,7 @@ pub fn ready(mut l: wlkr_ui.Live, mut w: ui.Scene<wlkr_ui.Event>, mut sh: ui.Win
         let _ = sh.set_theme(chrome(dark))
         w.invalidate()
     }
+    l.frame.view = w.vp()
     anchor(l.win, mut l.frame, mut w)
 }
 
@@ -300,7 +301,7 @@ fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.F
     d.live.frame.mark_dark = load_mark(d.live.dark, mut d.sh)?
 }
 
-fn same_mark(a: wlkr_ui.Theme, b: wlkr_ui.Theme) -> bool {
+pub fn same_mark(a: wlkr_ui.Theme, b: wlkr_ui.Theme) -> bool {
     a.quiet(a.rail()) == b.quiet(b.rail()) && a.native.foot_mark_w == b.native.foot_mark_w
         && a.native.foot_mark_h == b.native.foot_mark_h && a.native.foot_mark_scale == b.native.foot_mark_scale
 }

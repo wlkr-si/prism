@@ -40,6 +40,7 @@ pub struct Frame {
     pub back: ui.Id = ui.NO_KEY
     pub landings: u64 = 0
     pub room: f32 = 0.0
+    pub view: ui.Size = ui.Size.new(0.0, 0.0)
     pub extra: Vec<wlkr_ui.Stop> = []
     pub extra_list: ui.Id = ui.NO_KEY
 }
@@ -73,6 +74,38 @@ fn find_row(w: wlkr_ui.Window, tab: u64, key: str) -> Option<(u64, u64)> {
         }
     }
     .None
+}
+
+priv fn place(name: str, id: ui.Id) -> wlkr_ui.Stop { wlkr_ui.Stop { name: name.clone(), id, tabs: false } }
+
+pub fn places(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
+    let root = ui.key("window")
+    let out: Vec<wlkr_ui.Stop> = [place("window", root)]
+    if f.query is .Some(_) {
+        out.push(place("search.card", card_id()))
+        return out
+    }
+    if f.menu is .Some(_) {
+        out.push(place("menu", menu_sheet()))
+        return out
+    }
+    let rail = root.child("rail")
+    let page = root.child("panel").child(PAGE)
+    out.push(place("rail", rail))
+    out.push(place("foot", rail.child("foot")))
+    out.push(place("page", page))
+    out.push(place("header", page.child("header")))
+    for s in 0..w.tabs[f.tab].sections.len() {
+        let title = w.tabs[f.tab].sections[s].title.clone()
+        if !title.is_empty() {
+            let id = page_id(w, f.tab).child("body").child("column").child("title").index(s)
+            out.push(place("heading.${std.text.ascii_lower_str(title).replace(" ", "-")}", id))
+        }
+        for r in 0..w.tabs[f.tab].sections[s].rows.len() {
+            out.push(place("row.${w.tabs[f.tab].sections[s].rows[r].key}", row_id(w, f.tab, s, r)))
+        }
+    }
+    out
 }
 
 pub fn stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {

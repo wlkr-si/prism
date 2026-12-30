@@ -1,0 +1,33 @@
+namespace wlkr_knobs
+
+const SHADES: [[u64; 4]; 2] = [[2, 3, 1, 40], [98, 97, 99, 25]]
+const SCALES: [u64; 4] = [125, 75, 300, 20]
+const ADDS: [u64; 4] = [1, 0, 40, 0]
+const TIMES: [u64; 4] = [220, 45, 500, 10]
+
+priv fn part_of(x: u64) -> f32 { x.to_f32() / PERCENT.to_f32() }
+
+priv fn turns(at: u64, from: wlkr_ui.Worth) -> u64 {
+    if from is .Number(_) { if is_time(at) { TIMES.len() } else { SCALES.len() } } else { SHADES.len() }
+}
+
+priv fn nudged(at: u64, from: wlkr_ui.Worth, turn: u64) -> wlkr_ui.Worth {
+    match from {
+        .Colour(c) => {
+            let s = SHADES[turn % SHADES.len()]
+            let shift = part_of(s[3])
+            let to = c
+            to.r = (c.r + part_of(s[0])) / 2.0
+            to.g = (c.g + part_of(s[1])) / 2.0
+            to.b = (c.b + part_of(s[2])) / 2.0
+            to.a = if c.a + shift > 1.0 { c.a - shift } else { c.a + shift }
+            .Colour(to)
+        }
+        .Number(x) => if is_time(at) {
+            .Number(x * part_of(TIMES[turn % TIMES.len()]))
+        } else {
+            .Number(x * part_of(SCALES[turn % SCALES.len()]) + ADDS[turn % ADDS.len()].to_f32())
+        }
+        .Curve(_) => .Curve(.Bezier { x1: part_of(SCALES[turn % 2]) / 2.0, y1: 0.0, x2: 1.0, y2: part_of(SCALES[1]) })
+    }
+}

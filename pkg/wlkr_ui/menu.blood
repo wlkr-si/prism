@@ -1,6 +1,8 @@
 namespace wlkr_ui
 
-fn menu_list() -> ui.Id { ui.key("window").child("menu").child("place").child("list").child("options") }
+fn menu_sheet() -> ui.Id { ui.key("window").child("menu").child("place").child("list") }
+
+fn menu_list() -> ui.Id { menu_sheet().child("options") }
 
 fn menu_item(key: str) -> ui.Id { menu_list().child("items").child(key) }
 

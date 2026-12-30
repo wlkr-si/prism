@@ -1,0 +1,64 @@
+namespace wlkr_knobs
+
+pub struct Told {
+    pub at: u64
+    pub moving: bool
+    pub seeker: u64
+    pub saw: Vec<u64>
+}
+
+fn Stage.wanted(s: wlkr_knobs.Stage, at: u64, left: Vec<u64>, moving: bool) -> bool {
+    if moving && at == 0 { return false }
+    if !moving && s.poses[at].lands.is_some() { return false }
+    for i in left { if s.seekers[i].poses.contains(at) { return true } }
+    false
+}
+
+fn Stage.act(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool) {
+    if moving { s.travel(at, theme) } else { s.draw(at, theme) }
+}
+
+fn Stage.look(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool, users: Vec<u64>) -> Vec<Vec<u64>> {
+    if s.poses[at].lands.is_some() {
+        let due = s.timer(at, theme)
+        return [due.clone() for _i in users]
+    }
+    s.act(at, theme, moving)
+    [s.seen(i, at) for i in users]
+}
+
+fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, mut told: Vec<wlkr_knobs.Told>) {
+    let missing: Vec<u64> = []
+    for i in users {
+        let have = false
+        for t in told { if t.at == at && t.moving == moving && t.seeker == i { have = true } }
+        if !have { missing.push(i) }
+    }
+    if missing.is_empty() { return }
+    let prints = s.look(at, s.theme.clone(), moving, missing)
+    for i in 0..missing.len() { told.push(wlkr_knobs.Told { at, moving, seeker: missing[i], saw: prints[i].clone() }) }
+}
+
+fn Stage.users(mut s: wlkr_knobs.Stage, token: u64, asked: Vec<u64>, moving: bool, mut told: Vec<wlkr_knobs.Told>) -> Vec<u64> {
+    let left = asked.clone()
+    let out: Vec<u64> = []
+    let from = worth(s.theme, token)
+    for turn in 0..turns(token, from) {
+        let theme = s.theme.clone()
+        put(mut theme, token, nudged(token, from, turn))
+        for at in 0..s.poses.len() {
+            if !s.wanted(at, left, moving) { continue }
+            let watching = [i for i in left if s.seekers[i].poses.contains(at)]
+            s.known(at, moving, watching, mut told)
+            let now = s.look(at, theme, moving, watching)
+            for w in 0..watching.len() {
+                for t in told {
+                    if t.at == at && t.moving == moving && t.seeker == watching[w] && t.saw != now[w] && !out.contains(watching[w]) { out.push(watching[w]) }
+                }
+            }
+            left = [i for i in left if !out.contains(i)]
+        }
+        if left.is_empty() { break }
+    }
+    out
+}

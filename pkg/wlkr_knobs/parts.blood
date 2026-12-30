@@ -7,8 +7,27 @@ pub struct Part {
 
 pub fn parts(l: wlkr_ui.Live) -> Vec<wlkr_knobs.Part> {
     let out: Vec<wlkr_knobs.Part> = []
-    for s in wlkr_ui.stops(l.win, l.frame) { out.push(wlkr_knobs.Part { name: s.name.clone(), id: s.id }) }
+    for s in wlkr_ui.places(l.win, l.frame) { out.push(wlkr_knobs.Part { name: s.name.clone(), id: s.id }) }
+    let stops = wlkr_ui.stops(l.win, l.frame)
+    for i in 0..stops.len() - l.frame.extra.len() { out.push(wlkr_knobs.Part { name: stops[i].name.clone(), id: stops[i].id }) }
     out
 }
 
-pub fn uses(_l: wlkr_ui.Live, _p: wlkr_knobs.Part) -> Vec<u64> { [] }
+pub fn uses(l: wlkr_ui.Live, p: wlkr_knobs.Part) -> Vec<u64> {
+    let found = uses_all(l, [p.clone()])
+    found[0].clone()
+}
+
+pub fn uses_all(l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>) -> Vec<Vec<u64>> {
+    let stage = wlkr_knobs.Stage.new(l)
+    stage.study(l, asked)
+    let every = [i for i in 0..asked.len()]
+    let told: Vec<wlkr_knobs.Told> = []
+    let out: Vec<Vec<u64>> = [[] for _i in 0..asked.len()]
+    for at in 0..count() {
+        for i in stage.users(at, every, moves(l.frame.theme, at), mut told) { out[i].push(at) }
+    }
+    out
+}
+
+priv fn moves(t: wlkr_ui.Theme, at: u64) -> bool { is_time(at) || worth(t, at) is .Curve(_) }
