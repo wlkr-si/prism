@@ -497,7 +497,7 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
     let ended = d.drive.at == d.order.steps.len()
     let waits = if ended { d.drive.held } else { d.order.steps[d.drive.at] is .Wait(_) }
     let moving = !waits && d.drive.spent < SETTLE_FRAMES && (d.drive.again || d.w.wants_frame())
-    if d.drive.frames > 0 || moving {
+    if d.drive.frames > 0 || moving || !d.live.asks.is_empty() {
         if d.drive.frames > 0 { d.drive.frames -= 1 } else { d.drive.spent += 1 }
         d.drive.now += FRAME_NS
         return .Frame(d.drive.now)

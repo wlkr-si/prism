@@ -196,7 +196,7 @@ pub fn bring(win: wlkr_ui.Window, f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Even
     if page.is_none() || !within(w, id, page) { return .Here }
     let .Some(range) = w.scroll_range_of(page) else { return .Here }
     let .Some((from, end)) = (if page == own { band(win, f, w) } else { span(w, page) }) else { return .Here }
-    let gap = f.theme.prism.space_4
+    let gap = (if page == own { f.theme.prism } else { wlkr_ui.Prism.light() }).space_4
     let top = from + gap
     let foot = end - gap
     let to = w.scroll_of(page)

@@ -116,7 +116,7 @@ pub fn heard(at: u64, text: str, kind: wlkr_ui.Worth) -> Option<wlkr_ui.Worth> {
                 let .Some(x) = number(part.trim()) else { return .None }
                 points.push(x)
             }
-            if points.len() != 4 || points[0] < 0.0 || points[0] > 1.0 || points[2] < 0.0 || points[2] > 1.0 { return .None }
+            if points.len() != 4 || points[0] < 0.0 || points[0] > 1.0 || points[2] < 0.0 || points[2] > 1.0 || points[1].abs() > MOST.to_f32() || points[3].abs() > MOST.to_f32() { return .None }
             .Some(.Curve(.Bezier { x1: points[0], y1: points[1], x2: points[2], y2: points[3] }))
         }
     }
