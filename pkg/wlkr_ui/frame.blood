@@ -1,0 +1,84 @@
+namespace wlkr_ui
+
+pub enum Event {
+    Tab(u64)
+    Step(i64)
+    Next(i64)
+    Scroll(f32)
+    Escape
+    Search
+    Query(str)
+    Aim(i64)
+    Land(u64)
+    Landed
+    Menu(str)
+    Point(i64)
+    Close
+    Set(wlkr_ui.Change)
+}
+
+pub struct Frame {
+    pub theme: wlkr_ui.Theme
+    pub tab: u64 = 0
+    pub focus: ui.Id = ui.NO_KEY
+    pub scrolled: bool = false
+    pub query: Option<str> = .None
+    pub aim: u64 = 0
+    pub menu: Option<str> = .None
+    pub point: u64 = 0
+    pub anchor: ui.Rect = ui.Rect.zero()
+    pub goal: ui.Id = ui.NO_KEY
+    pub landed: str = ""
+    pub nudge: f32 = 0.0
+    pub icon: ui.ImageId = ui.ImageId.none()
+}
+
+pub struct Stop {
+    pub name: str
+    pub id: ui.Id
+    pub tabs: bool
+}
+
+pub const PAGE: str = "page"
+
+pub fn page_id(w: wlkr_ui.Window, tab: u64) -> ui.Id {
+    ui.key("window").child("panel").child(PAGE).child(w.tabs[tab].key)
+}
+
+pub fn stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
+    let out: Vec<wlkr_ui.Stop> = [wlkr_ui.Stop { name: "search", id: ui.key("window").child("rail").child("search"), tabs: true }]
+    for i in 0..w.tabs.len() {
+        out.push(wlkr_ui.Stop { name: "tab.${w.tabs[i].key}", id: ui.key("window").child("rail").child("tabs").child(w.tabs[i].key), tabs: i == f.tab })
+    }
+    out
+}
+
+pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_ui.Event>) -> Option<wlkr_ui.Change> {
+    match move e {
+        .Tab(i) => f.tab = i
+        .Set(c) => return .Some(move c)
+        _ => {}
+    }
+    .None
+}
+
+pub fn draw(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let root = v.style(ui.Style { bg: .Some(f.theme.rail()) })
+    v.row("window", ui.Box { w: .Fill, h: .Fill, style: root }) { mut v =>
+        v.col("rail", ui.Box { w: .Fixed { pt: f.theme.prism.layout_sidebar_w }, h: .Fill }) { mut v =>
+            v.button("search", "Search", .Search)
+            v.col("tabs", ui.Box {}) { mut v =>
+                for i in 0..w.tabs.len() { v.button(w.tabs[i].key, w.tabs[i].label, .Tab(i)) }
+            }
+        }
+        v.col("panel", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.col(PAGE, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.scroll(w.tabs[f.tab].key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    for s in w.tabs[f.tab].sections {
+                        for r in s.rows { v.label(r.label) }
+                    }
+                }
+            }
+        }
+    }
+}

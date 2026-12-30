@@ -1,0 +1,55 @@
+namespace wlkr_ui
+
+pub struct Window {
+    pub name: str
+    pub version: str
+    pub credit: str
+    pub icon: str
+    pub appearance: wlkr_ui.Appearance = .System
+    pub tabs: Vec<wlkr_ui.Tab>
+}
+
+pub struct Tab {
+    pub key: str
+    pub label: str
+    pub icon: str
+    pub sections: Vec<wlkr_ui.Section>
+}
+
+pub struct Section {
+    pub title: str = ""
+    pub rows: Vec<wlkr_ui.Row>
+}
+
+pub struct Row {
+    pub key: str
+    pub label: str
+    pub detail: str = ""
+    pub also: str = ""
+    pub control: wlkr_ui.Control
+}
+
+pub enum Control {
+    Switch { on: bool }
+    Choice { at: str, of: Vec<wlkr_ui.Item> }
+    Picker { at: str, of: Vec<wlkr_ui.Item> }
+    Field { text: str, hint: str }
+    Keys { text: str }
+}
+
+pub struct Item {
+    pub key: str
+    pub label: str
+}
+
+@derive(Eq, Show)
+pub enum Value {
+    On(bool)
+    Pick(str)
+    Text(str)
+}
+
+pub struct Change {
+    pub key: str
+    pub value: wlkr_ui.Value
+}

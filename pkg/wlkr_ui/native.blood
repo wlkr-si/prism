@@ -1,3 +1,19 @@
 namespace wlkr_ui
 
-pub fn probe() -> ui.Color { ui.Color.clear() }
+pub struct Native {
+    pub window_w: f32 = 860.0
+    pub window_h: f32 = 660.0
+    pub window_min_w: f32 = 700.0
+    pub window_min_h: f32 = 540.0
+    pub lights_center: f32 = 26.0
+    pub header_h: f32 = 40.0
+    pub column_w: f32 = 580.0
+    pub row_h: f32 = 40.0
+    pub row_detail_h: f32 = 52.0
+    pub field_w: f32 = 220.0
+    pub menu_min_w: f32 = 160.0
+    pub palette_w: f32 = 468.0
+    pub palette_top: f32 = 92.0
+    pub palette_rows: f32 = 7.0
+    pub landing_s: f32 = 1.4
+}

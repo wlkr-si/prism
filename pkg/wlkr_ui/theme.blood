@@ -1,0 +1,34 @@
+namespace wlkr_ui
+
+@derive(Copy, Eq, Show)
+pub enum Appearance { Light, Dark, System }
+
+pub struct Theme {
+    pub dark: bool
+    pub prism: wlkr_ui.Prism
+    pub native: wlkr_ui.Native = wlkr_ui.Native {}
+}
+
+pub fn Theme.of(dark: bool) -> wlkr_ui.Theme {
+    wlkr_ui.Theme { dark, prism: if dark { wlkr_ui.Prism.dark() } else { wlkr_ui.Prism.light() } }
+}
+
+pub fn Theme.rail(t: wlkr_ui.Theme) -> ui.Color {
+    if t.dark { t.prism.surface_page } else { t.prism.surface_sunken }
+}
+
+pub fn Theme.panel(t: wlkr_ui.Theme) -> ui.Color {
+    if t.dark { t.prism.surface_raised } else { t.prism.surface_page }
+}
+
+pub fn wash(under: ui.Color, fill: ui.Color) -> ui.Color {
+    ui.Color.over_srgb(under, fill.with_alpha(1.0), fill.a)
+}
+
+pub const REGULAR: u8 = ui.FACE_USER
+pub const MEDIUM: u8 = ui.FACE_USER + 1
+pub const SEMIBOLD: u8 = ui.FACE_USER + 2
+
+pub fn font(face: u8, size: f32) -> ui.Font { ui.Font { face, size_pt: size } }
+
+pub fn spring(seconds: f32) -> ui.Transition { .Curve(motion.Spring { duration: seconds, bounce: 0.0 }) }
