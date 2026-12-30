@@ -104,7 +104,27 @@ tools/demo close
 - Each copy of an app listens at its own address, worked out from where it is on disk. The address is a socket in a folder only you can open, in your user cache folder. `open` prints it.
 
 
+## Knobs
+
+A panel beside the window that changes the design tokens while it runs. It is a program of its own, so the release app has none of it.
+
+```sh
+tools/knobs open --front                              # the demo with the panel
+tools/knobs shot out.png drag:space_2=60              # drag a token's row, then a picture
+tools/knobs shot out.png system:dark knob:radius_xl=14
+tools/knobs tokens --json pick:login knob:duration_fast=300ms
+```
+
+- Drag anywhere on a row. A colour or a curve opens when you press it. Right click puts one token back.
+- The target picks a part of the window and lists only the tokens it uses.
+- Copy gives the changed tokens as text for `tokens.ts` or `native.blood`. A Prism token belongs to [wlkr/ui](https://github.com/wlkr-si/ui), so its change is a proposal.
+- Control Option Command K hides and shows the panel.
+
+An app gets the panel from a second `main` that calls `wlkr_knobs.main` where the first calls `wlkr_ui.main`. See [demo/knobs.blood](demo/knobs.blood).
+
 ## Look after it
+
+How it should look, and why, is in [DESIGN.md](DESIGN.md).
 
 ```sh
 node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism
@@ -117,6 +137,6 @@ The Blood version is pinned in `workspace.blood`.
 
 ## Borrowed
 
-The structure and the keyboard manners follow Anomaly's Hex and Spaceman. The look is Prism, the WLKR.SI design system. Type is Geist. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The structure and the keyboard manners follow Anomaly's Hex and Spaceman. The knobs panel follows the behaviour of Anomaly's rune-knobs, with none of its code. The look is Prism, the WLKR.SI design system. Type is Geist. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 MIT, see [LICENSE](LICENSE).
