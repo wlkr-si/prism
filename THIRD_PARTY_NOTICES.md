@@ -6,7 +6,7 @@ The font files in `pkg/wlkr_ui/fonts` are Geist, copyright 2026 The Geist Projec
 
 ## Blood
 
-Apps built from this repository include Blood's runtime and its `ui`, `motion`, `color` and `image` packages (https://github.com/anomalyco/blood).
+Apps built from this repository include Blood's runtime and its `ui`, `motion`, `color`, `image`, `svg` and `xml` packages (https://github.com/anomalyco/blood).
 
 > MIT License
 >

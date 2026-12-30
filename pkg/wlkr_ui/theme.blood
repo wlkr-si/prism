@@ -21,6 +21,14 @@ pub fn Theme.panel(t: wlkr_ui.Theme) -> ui.Color {
     if t.dark { t.prism.surface_raised } else { t.prism.surface_page }
 }
 
+pub fn Theme.tab(t: wlkr_ui.Theme) -> ui.Color {
+    if t.dark { wash(t.rail(), t.prism.fill_active) } else { t.panel() }
+}
+
+pub fn Theme.key(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color {
+    wash(under, if t.dark { t.prism.fill_secondary } else { t.prism.fill_subtle })
+}
+
 pub fn Theme.scrim(t: wlkr_ui.Theme) -> ui.Color {
     let veil = t.prism.surface_scrim
     let bright = if t.dark { t.prism.content_primary } else { t.panel() }

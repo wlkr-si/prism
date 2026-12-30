@@ -191,6 +191,7 @@ pub fn Guide.new() -> wlkr_ui.Guide {
             refusal(1, "bad_font", "macOS cannot read a font.")
             refusal(1, "missing_icon", "The icon is not in the bundle.")
             refusal(1, "bad_icon", "The icon cannot be read.")
+            refusal(1, "bad_mark", "The WLKR.SI name cannot be drawn.")
             refusal(1, "no_window", "macOS did not open a window.")
             refusal(1, "not_saved", "The picture could not be saved.")
         ]

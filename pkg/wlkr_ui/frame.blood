@@ -32,6 +32,8 @@ pub struct Frame {
     pub landed: str = ""
     pub nudge: f32 = 0.0
     pub icon: ui.ImageId = ui.ImageId.none()
+    pub mark_light: ui.ImageId = ui.ImageId.none()
+    pub mark_dark: ui.ImageId = ui.ImageId.none()
     pub keep: ui.Id = ui.NO_KEY
     pub near: ui.Id = ui.NO_KEY
     pub back: ui.Id = ui.NO_KEY

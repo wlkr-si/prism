@@ -17,5 +17,10 @@ pub struct Native {
     pub palette_w: f32 = 468.0
     pub palette_top: f32 = 92.0
     pub palette_rows: f32 = 7.5
+    pub key_h: f32 = 18.0
+    pub foot_icon: f32 = 30.0
+    pub foot_mark_w: f32 = 40.5
+    pub foot_mark_h: f32 = 10.0
+    pub foot_mark_scale: f32 = 2.0
     pub landing_s: f32 = 1.4
 }

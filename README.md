@@ -35,7 +35,7 @@ namespace tiny
 pub struct State { login: bool = true }
 
 fn describe(s: State) -> wlkr_ui.Window {
-    wlkr_ui.Window { name: "Tiny", version: "0.0.0", credit: "Made by WLKR.SI", icon: "icon.png", tabs: [
+    wlkr_ui.Window { name: "Tiny", version: "0.0.0-alpha", icon: "icon.png", tabs: [
         wlkr_ui.Tab { key: "general", label: "General", icon: "gearshape", sections: [
             wlkr_ui.Section { rows: [wlkr_ui.Row.switch("login", "Open at login", s.login)] }
         ] }
@@ -56,6 +56,8 @@ pub fn main() -> u8 {
 `change` can read and write files or call anything else its `main` provides. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
 
 The app runs from inside a bundle. Its `Resources` folder holds the three Geist files, copied from `pkg/wlkr_ui/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
+
+The foot of the rail shows the app's icon, name and version over the WLKR.SI name, which the package draws itself.
 
 A row's key is its name for people and agents, so keep it short, plain and unique in the window. A choice is for a few short words. Use a picker for longer ones.
 

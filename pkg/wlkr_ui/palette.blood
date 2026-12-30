@@ -25,7 +25,7 @@ fn palette(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
             let card = v.style(ui.Style { overlay: true, bg: .Some(p.surface_overlay), radius: p.radius_lg, clip_children: true })
             v.col("card", ui.Box { w: .Fixed { pt: t.native.palette_w }, style: card }) { mut v =>
                 ask(query, t, mut v)
-                let line = v.style(ui.Style { bg: .Some(p.border_default) })
+                let line = v.style(ui.Style { bg: .Some(wash(p.surface_overlay, p.border_subtle)) })
                 v.rect("edge", ui.Box { h: .Fixed { pt: p.control_border }, style: line })
                 v.decorative()
                 if hits.len() == 0 { nothing(query, t, mut v) } else { list(w, hits, f, mut v) }

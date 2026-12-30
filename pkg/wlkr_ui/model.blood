@@ -3,7 +3,6 @@ namespace wlkr_ui
 pub struct Window {
     pub name: str
     pub version: str
-    pub credit: str
     pub icon: str
     pub appearance: wlkr_ui.Appearance = .System
     pub tabs: Vec<wlkr_ui.Tab>

@@ -1,6 +1,6 @@
 namespace demo
 
-pub const VERSION: str = "0.0.0"
+pub const VERSION: str = "0.0.0-alpha"
 
 pub struct State {
     login: bool = true
@@ -87,9 +87,8 @@ fn labs(s: State) -> wlkr_ui.Tab {
 
 pub fn describe(s: State) -> wlkr_ui.Window {
     wlkr_ui.Window {
-        name: "Window"
+        name: "Demo"
         version: VERSION
-        credit: "Made by WLKR.SI"
         icon: "icon.png"
         appearance: wlkr_ui.Appearance.read(s.appearance)
         tabs: [general(s), appearance(s), shortcuts(), labs(s)]

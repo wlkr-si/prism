@@ -6,6 +6,7 @@ Package {
         Dep { name: "ui.tokens", source: .Blood, caps: [] }
         Dep { name: "motion", source: .Blood, caps: [] }
         Dep { name: "image", source: .Blood, caps: [] }
+        Dep { name: "svg", source: .Blood, caps: [] }
     ]
     ffi: .Some { value: Ffi {
         symbols: ["wlkr_ui_*"]

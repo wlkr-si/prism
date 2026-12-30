@@ -76,6 +76,14 @@ pub fn Assets.load(a: wlkr_ui.Assets, mut sh: ui.Window) -> ui.ImageId needs { u
     icon
 }
 
+priv fn load_mark(dark: bool, mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+    let t = wlkr_ui.Theme.of(dark)
+    let art = try { wlkr_ui.mark_image(t)? } catch {
+        _ => fail wlkr_ui.Fault { exit: 1, code: "bad_mark", message: "The WLKR.SI name cannot be drawn." }
+    }
+    sh.upload_image(art.pixels, art.width, art.height)
+}
+
 pub fn is_dark(a: wlkr_ui.Appearance, system: bool) -> bool {
     match a {
         .Light => false
@@ -201,7 +209,7 @@ pub fn main<S>(
 }
 
 pub fn Desk.new(args: Vec<str>) -> wlkr_ui.Desk {
-    let empty = wlkr_ui.Window { name: "", version: "", credit: "", icon: "", tabs: [] }
+    let empty = wlkr_ui.Window { name: "", version: "", icon: "", tabs: [] }
     let fault: Option<wlkr_ui.Fault> = .None
     let told = match wlkr_ui.Order.read(args) {
         .Ok(o) => move o
@@ -250,6 +258,8 @@ fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.F
     if !d.sh.is_open() { fail wlkr_ui.Fault { exit: 1, code: "no_window", message: "macOS did not open a window." } }
     d.live.frame.theme = wlkr_ui.Theme.of(dark)
     d.live.frame.icon = assets.load(mut d.sh)?
+    d.live.frame.mark_light = load_mark(false, mut d.sh)?
+    d.live.frame.mark_dark = load_mark(true, mut d.sh)?
 }
 
 pub fn Desk.system(d: wlkr_ui.Desk) -> bool needs { wlkr_ui.Mac } {
