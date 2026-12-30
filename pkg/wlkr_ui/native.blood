@@ -1,6 +1,5 @@
 namespace wlkr_ui
 
-@derive(Copy)
 pub struct Native {
     pub window_w: f32 = 860.0
     pub window_h: f32 = 660.0
@@ -11,6 +10,7 @@ pub struct Native {
     pub column_w: f32 = 580.0
     pub row_h: f32 = 40.0
     pub row_detail_h: f32 = 52.0
+    pub label_min_w: f32 = 160.0
     pub field_w: f32 = 220.0
     pub menu_min_w: f32 = 160.0
     pub menu_rows: f32 = 9.5

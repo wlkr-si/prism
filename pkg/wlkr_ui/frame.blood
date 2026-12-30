@@ -48,8 +48,10 @@ pub const PAGE: str = "page"
 priv const FAR: i64 = 10_000
 priv const MILLIS: u64 = 1_000
 
+fn page_key(w: wlkr_ui.Window, tab: u64) -> str { "tab.${w.tabs[tab].key}" }
+
 pub fn page_id(w: wlkr_ui.Window, tab: u64) -> ui.Id {
-    ui.key("window").child("panel").child(PAGE).child(w.tabs[tab].key)
+    ui.key("window").child("panel").child(PAGE).child(page_key(w, tab))
 }
 
 fn search_id() -> ui.Id { ui.key("window").child("rail").child("search") }
@@ -131,8 +133,9 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
         } else { f.shut(w) }
         .Close => f.shut(w)
         .Search => if f.query is .Some(_) { f.shut(w) } else {
+            let from = if f.menu is .Some(_) { f.back } else { f.focus }
             f.shut(w)
-            f.back = f.focus
+            f.back = from
             f.goal = ui.NO_KEY
             f.query = .Some("")
             f.aim = 0
@@ -172,13 +175,21 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
     .None
 }
 
+pub fn Frame.meet(mut f: wlkr_ui.Frame, old: wlkr_ui.Window, new: wlkr_ui.Window) {
+    let at: Option<u64> = .None
+    if f.tab < old.tabs.len() { for i in 0..new.tabs.len() { if new.tabs[i].key == old.tabs[f.tab].key { at = .Some(i) } } }
+    f.tab = at ?? std.num.min(f.tab, new.tabs.len().saturating_sub(1))
+    if f.menu is .Some(key) && (at is .None || find_row(new, f.tab, key) is .None) { f.shut(new) }
+}
+
 priv fn Frame.go(mut f: wlkr_ui.Frame, id: ui.Id) {
     f.goal = id
     f.near = id
 }
 
 priv fn Frame.open(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move key: str) {
-    let .Some((now, _)) = options(w, f.tab, key) else { return }
+    let .Some((now, count)) = options(w, f.tab, key) else { return }
+    if count == 0 { return }
     let .Some((s, r)) = find_row(w, f.tab, key) else { return }
     f.back = f.focus
     f.near = control_id(row_id(w, f.tab, s, r), w.tabs[f.tab].sections[s].rows[r].control)

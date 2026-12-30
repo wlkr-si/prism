@@ -15,7 +15,7 @@ pub fn Row.picker(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.
 }
 
 pub fn Row.field(move key: str, move label: str, text: str) -> wlkr_ui.Row {
-    plain(move key, move label, .Field { text: text.clone(), hint: "" })
+    plain(move key, move label, .Field { text: text.clone(), hint: "Not set" })
 }
 
 pub fn Row.keys(move key: str, move label: str, move text: str) -> wlkr_ui.Row { plain(move key, move label, .Keys { text: move text }) }

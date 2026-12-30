@@ -69,6 +69,21 @@ priv fn switch(r: wlkr_ui.Row, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_u
     }
 }
 
+priv fn choice_room(t: wlkr_ui.Theme, window: f32) -> f32 {
+    let p = t.prism
+    let column = std.num.min(window - p.layout_sidebar_w - p.space_2 - 2.0 * p.space_5, t.native.column_w)
+    column - t.native.label_min_w - p.space_4 - t.halo()
+}
+
+priv fn choice_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing {
+    let p = t.prism
+    let wide = p.space_0_5
+    for item in of { wide += std.f32.ceil(v.measure_text(item.label, font(MEDIUM, p.control_text_sm))) + 2.0 * p.control_px_sm + p.space_0_5 }
+    if wide <= choice_room(t, t.native.window_min_w) { return .Hug }
+    let room = choice_room(t, v.width())
+    if wide <= room { .Hug } else { .Fixed { pt: room + 2.0 * t.halo() } }
+}
+
 priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
@@ -76,23 +91,25 @@ priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
     let lit = false
     for item in of { if f.focus == track_id.child(item.key) { lit = true } }
     let ring = v.style(t.ring(lit && f.landed != r.key, p.radius_md))
-    v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
+    let w = choice_width(of, t, mut v)
+    let each: ui.Sizing = if w is .Hug { .Hug } else { .Fill }
+    v.row("ring", ui.Box { w, style: ring }) { mut v =>
         let under = wash(t.panel(), p.fill_subtle)
         let track = v.style(ui.Style { bg: .Some(under), radius: p.radius_md, pad: ui.Insets.all(p.space_0_5) })
-        v.row("track", ui.Box { w: .Hug, h: .Fixed { pt: p.control_h_sm }, gap: p.space_0_5, style: track }) { mut v =>
+        v.row("track", ui.Box { w: each, h: .Fixed { pt: p.control_h_sm }, gap: p.space_0_5, style: track }) { mut v =>
             v.describe_label(r.label)
-            for i in 0..of.len() { option(r.key, of, i, of[i].key == at, under, t, mut v) }
+            for i in 0..of.len() { option(r.key, of, i, of[i].key == at, each, under, t, mut v) }
         }
     }
 }
 
-priv fn option(key: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, under: ui.Color, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn option(key: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, w: ui.Sizing, under: ui.Color, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
     let name = of[i].key
     let shown = glow(mut v, t, "${name}.on", on)
     let awake = glow(mut v, t, "${name}.awake", v.is_hovered(v.scope_id().child(name)))
     let style = v.style(ui.Style { bg: .Some(washed(under, p.fill_active, shown)), radius: p.radius_sm, pad: ui.Insets.xy(p.control_px_sm, 0.0) })
-    v.row(name, ui.Box { w: .Hug, h: .Fill, align: .Center, style }) { mut v =>
+    v.row(name, ui.Box { w, h: .Fill, align: .Center, style }) { mut v =>
         v.on_click(pick(key, of[i]))
         v.describe_radio(on)
         v.describe_label(of[i].label)
@@ -100,7 +117,7 @@ priv fn option(key: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, under: ui.Colo
         if i + 1 < of.len() { v.on_key(.Right, ui.Mods {}, pick(key, of[i + 1])) }
         let ink = ui.Color.mix_srgb(t.soft(under), p.content_primary, std.num.max(awake, shown))
         let label = v.style(words(MEDIUM, p.control_text_sm, ink))
-        v.text("label", of[i].label, label)
+        v.text_box("label", of[i].label, w, .Hug, label)
         v.decorative()
     }
 }

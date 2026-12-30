@@ -2,12 +2,8 @@ namespace wlkr_ui
 
 fn reach(t: wlkr_ui.Theme) -> f32 { t.prism.space_2 + t.halo() }
 
-fn section_id(w: wlkr_ui.Window, tab: u64, section: u64) -> ui.Id {
-    page_id(w, tab).child("body").child("column").index(section)
-}
-
 fn row_id(w: wlkr_ui.Window, tab: u64, section: u64, row: u64) -> ui.Id {
-    section_id(w, tab, section).child("rows").child(w.tabs[tab].sections[section].rows[row].key)
+    page_id(w, tab).child("body").child("column").child(w.tabs[tab].sections[section].rows[row].key)
 }
 
 fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
@@ -18,7 +14,7 @@ fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
         let sheet = v.style(ui.Style { bg: .Some(t.panel()), radius: p.radius_xl, clip_children: true })
         v.col(PAGE, ui.Box { w: .Fill, h: .Fill, style: sheet }) { mut v =>
             header(w.tabs[f.tab].label, f, mut v)
-            v.scroll(w.tabs[f.tab].key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            v.scroll(page_key(w, f.tab), ui.Box { w: .Fill, h: .Fill }) { mut v =>
                 page(w, f, mut v)
             }
         }
@@ -57,25 +53,26 @@ priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>)
     let side = p.space_5 - reach(t)
     let edge = ui.Insets { left: side, top: p.space_2, right: side, bottom: p.space_8 }
     v.col("body", ui.Box { align: .Center, pad: edge }) { mut v =>
-        v.col("column", column_box(t).with_gap(p.space_10)) { mut v =>
+        v.col("column", column_box(t)) { mut v =>
             for i in 0..w.tabs[f.tab].sections.len() {
-                v.col_ix(i, ui.Box {}) { mut v => section(w.tabs[f.tab].sections[i], f, mut v) }
+                if i > 0 { v.row_at("gap", i, ui.Box { h: .Fixed { pt: p.space_10 } }) { mut _v => } }
+                section(w.tabs[f.tab].sections[i], i, f, mut v)
             }
         }
     }
 }
 
-priv fn section(s: wlkr_ui.Section, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn section(s: wlkr_ui.Section, i: u64, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     if s.title.len() > 0 {
-        v.row("title", ui.Box { h: .Fixed { pt: p.control_h_sm }, align: .Center, pad: ui.Insets.xy(reach(t), 0.0) }) { mut v =>
+        v.row_at("title", i, ui.Box { h: .Fixed { pt: p.control_h_sm }, align: .Center, pad: ui.Insets.xy(reach(t), 0.0) }) { mut v =>
             let style = v.style(words(SEMIBOLD, p.text_md, p.content_primary))
             v.text_box("words", s.title, .Fill, .Hug, style)
             v.describe_heading()
         }
     }
-    v.col("rows", ui.Box {}) { mut v => for r in s.rows { row(r, f, mut v) } }
+    for r in s.rows { row(r, f, mut v) }
 }
 
 priv fn row(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
@@ -92,7 +89,7 @@ priv fn row(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
         }
         let edge = ui.Insets { left: reach(t), top: 0.0, right: tail(t, r.control), bottom: 0.0 }
         v.row("line", ui.Box { h: .Fill, align: .Center, gap: p.space_4, pad: edge }) { mut v =>
-            v.col("words", ui.Box { gap: p.space_0_5 }) { mut v =>
+            v.col("words", ui.Box { gap: p.space_0_5, min_w: t.native.label_min_w }) { mut v =>
                 let label = v.style(words(REGULAR, p.text_md, p.content_primary))
                 v.text_box("label", r.label, .Fill, .Hug, label)
                 if r.detail.len() > 0 {

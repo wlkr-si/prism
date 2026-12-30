@@ -43,7 +43,7 @@ pub fn main() -> u8 {
 
 The app runs from inside a bundle. Its `Resources` folder holds the three Geist files from `pkg/wlkr_ui/fonts` and the icon as a PNG. [tools/demo](tools/demo) makes one.
 
-A row's key is its name for people and agents, so keep it short, plain and unique in the window.
+A row's key is its name for people and agents, so keep it short, plain and unique in the window. A choice is for a few short words. Use a picker for longer ones.
 
 ## The demo
 

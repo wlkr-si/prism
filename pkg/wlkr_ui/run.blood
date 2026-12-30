@@ -223,6 +223,7 @@ pub fn Desk.new(args: Vec<str>) -> wlkr_ui.Desk {
 pub fn Desk.due(mut d: wlkr_ui.Desk) -> Vec<wlkr_ui.Change> { std.mem.take(mut d.live.changes) }
 
 pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Process } {
+    d.live.frame.meet(d.live.win, win)
     d.live.win = move win
     d.stale = false
     d.w.invalidate()
