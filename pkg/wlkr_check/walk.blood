@@ -1,10 +1,9 @@
 namespace wlkr_check
 
-const PANEL_TABS: u64 = 14
-
 pub struct Plan {
     pub size: str
     pub steps: Vec<str>
+    pub round: bool = false
 }
 
 priv fn sizes() -> Vec<str> {
@@ -122,9 +121,9 @@ priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_
         "move:knobs.pick", "move:knobs.filter", "move:knobs.space", "press:knobs.space", "press:knobs.space"
         "move:knob.space_2", "hold:space_2=12", "key:escape", "drag:space_2=4", "move:knobs.undo", "press:knobs.undo"
     ]))
-    let focus: Vec<str> = []
-    for _i in 0..PANEL_TABS { focus.push("key:tab") }
-    out.push(plan(size, mode, open, move focus))
+    let tabbing = plan(size, mode, open, [])
+    tabbing.round = true
+    out.push(move tabbing)
     let bend = curve() ?? ""
     out.push(plan(size, mode, open, [
         "filter:surface_overlay", "press:knob.surface_overlay", "move:knob.surface_overlay.lightness"
@@ -176,11 +175,8 @@ pub fn plans(win: wlkr_ui.Window) -> Vec<wlkr_check.Plan> {
         for mode in ["light", "dark"] {
             for tab in 0..win.tabs.len() { tab_plans(win, tab, size, mode, mut out) }
             search_plans(win, size, mode, mut out)
+            knob_plans(win, size, mode, mut out)
         }
     }
-    for mode in ["light", "dark"] {
-        knob_plans(win, every[1], mode, mut out)
-    }
-    knob_plans(win, every[0], "light", mut out)
     out
 }

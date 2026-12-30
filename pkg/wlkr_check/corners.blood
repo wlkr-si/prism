@@ -22,14 +22,14 @@ priv fn holds(o: wlkr_check.Shape, c: wlkr_check.Shape) -> bool {
     c.at.x >= o.at.x - hair() && c.at.y >= o.at.y - hair() && c.at.right() <= o.at.right() + hair() && c.at.bottom() <= o.at.bottom() + hair()
 }
 
-priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64) -> Option<u64> {
+priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64, w: ui.Scene<wlkr_ui.Event>) -> Option<u64> {
     let c = all[i]
     let best: Option<u64> = .None
     let least = std.f32.INFINITY
     for j in 0..all.len() {
         if i == j { continue }
         let o = all[j]
-        let behind = !o.ring && o.layer == c.layer && o.node < c.node
+        let behind = !o.ring && o.node < c.node && (o.layer == c.layer || c.node < w.slab.v.decl.end[o.node.to_u64()])
         if !(behind || o.ring) || !holds(o, c) { continue }
         let area = o.at.w * o.at.h
         if area > least || (o.ring && c.ring && o.node > c.node && area == c.at.w * c.at.h) { continue }
@@ -65,7 +65,7 @@ priv fn tenth(x: f32) -> f32 { (x * TENTHS.to_f32()).round() / TENTHS.to_f32() }
 
 pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<wlkr_ui.Event>, steps: str, mut judged_pairs: Set<str>, mut out: Map<str, wlkr_check.Broken>) {
     for i in 0..all.len() {
-        let .Some(j) = outer_of(all, i) else { continue }
+        let .Some(j) = outer_of(all, i, w) else { continue }
         let (c, o) = (all[i], all[j])
         for k in 0..4u64 {
             let outer = o.radii[k]

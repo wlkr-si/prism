@@ -6,6 +6,7 @@ pub struct Report {
     pub states: u64
     pub frames: u64
     pub nestings: u64
+    pub skipped: u64
     pub corners: Vec<wlkr_check.Broken>
     pub unnamed: Vec<wlkr_check.Unnamed>
     pub failed: Vec<str>
@@ -13,6 +14,7 @@ pub struct Report {
 
 priv struct Found {
     frames: u64 = 0
+    skipped: u64 = 0
     nestings: Set<str>
     corners: Map<str, wlkr_check.Broken>
     unnamed: Map<str, wlkr_check.Unnamed>
@@ -39,7 +41,18 @@ priv fn watch(desk: wlkr_ui.Desk, p: wlkr_check.Plan, mut found: Found) {
 
 priv fn skips(desk: wlkr_ui.Desk, p: wlkr_check.Plan) -> bool {
     let .Some(f) = desk.fault.clone() else { return false }
-    f.code == "not_pressable" && desk.drive.at < p.steps.len() && p.steps[desk.drive.at].starts_with("aim:")
+    f.code == "not_pressable" && desk.drive.at > 0 && p.steps[desk.drive.at - 1].starts_with("aim:")
+}
+
+priv fn round(mut desk: wlkr_ui.Desk, mut p: wlkr_check.Plan) {
+    let ring: u64 = 0
+    for s in wlkr_ui.stops(desk.live.win, desk.live.frame) { if s.tabs { ring += 1 } }
+    for _i in 0..=ring {
+        desk.order.steps.push(.Key { key: .Tab, mods: ui.Mods {} })
+        p.steps.push("key:tab")
+    }
+    p.round = false
+    desk.running = true
 }
 
 priv fn report(found: Found, states: u64) -> wlkr_check.Report {
@@ -52,6 +65,7 @@ priv fn report(found: Found, states: u64) -> wlkr_check.Report {
         states
         frames: found.frames
         nestings: found.nestings.len()
+        skipped: found.skipped
         corners: move broken
         unnamed: move unnamed
         failed: found.failed.clone()
@@ -67,7 +81,7 @@ priv fn print(r: wlkr_check.Report, json: bool) needs { std.sys.Stdio } {
         for b in r.corners { out.push("corner: ${b.said()}\n    ${b.steps}\n") }
         for u in r.unnamed { out.push("no name: ${u.what} takes a press and is not in wlkr_ui.stops.\n    ${u.steps}\n") }
         for f in r.failed { out.push("failed: $f\n") }
-        out.push("${r.states} runs, ${r.frames} frames, ${r.nestings} corners inside corners: ${r.corners.len()} corners break the rule, ${r.unnamed.len()} presses have no name, ${r.failed.len()} runs failed\n")
+        out.push("${r.states} runs, ${r.frames} frames, ${r.nestings} corners inside corners: ${r.corners.len()} corners break the rule, ${r.unnamed.len()} presses have no name, ${r.failed.len()} runs failed, ${r.skipped} aims skipped\n")
     }
     std.sys.Stdio.write_out(std.bytes.of_str(out)) catch {
         std.sys.IoError { .. } => std.sys.Stdio.eprintln("The answer could not be written to stdout.")
@@ -100,6 +114,7 @@ pub fn main<S: std.Storable>(
         for s in p.steps { words.push(s.clone()) }
         let desk = wlkr_ui.Desk.new(words, wlkr_knobs.tool())
         let k = wlkr_knobs.Knobs.new()
+        let before = found.frames
         while desk.running {
             for c in move desk.due() { change(mut app, move c) }
             k.listen(mut desk)
@@ -109,11 +124,16 @@ pub fn main<S: std.Storable>(
             if desk.drive.now != now { watch(desk, p, mut found) }
             if !desk.running && skips(desk, p) {
                 desk.fault = .None
-                desk.drive.at += 1
                 desk.running = true
+                found.skipped += 1
             }
+            if !desk.running && desk.fault is .None && p.round { round(mut desk, mut p) }
         }
-        if desk.fault is .Some(f) { found.failed.push("${f.message} ${command(p, desk.drive.at + 1)}") }
+        if desk.fault is .Some(f) {
+            found.failed.push("${f.message} ${command(p, desk.drive.at + 1)}")
+        } else if found.frames == before {
+            found.failed.push("No frame was read. ${command(p, p.steps.len())}")
+        }
         desk.sh.close()
         if next == 1 { for planned in plans(desk.live.win) { all.push(planned.clone()) } }
     }
