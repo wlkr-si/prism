@@ -17,6 +17,12 @@ pub enum Event {
     Close
     Set(wlkr_ui.Change)
     Ask(str)
+    Say(wlkr_ui.Change)
+    Raw(wlkr_ui.Change)
+    Chord(u64)
+    Along(i64)
+    Leave
+    Shut
 }
 
 pub struct Frame {
@@ -40,10 +46,34 @@ pub struct Frame {
     pub back: ui.Id = ui.NO_KEY
     pub landings: u64 = 0
     pub room: f32 = 0.0
+    pub least: f32 = std.f32.INFINITY
     pub view: ui.Size = ui.Size.new(0.0, 0.0)
     pub extra: Vec<wlkr_ui.Stop> = []
     pub extra_list: ui.Id = ui.NO_KEY
+    pub parts: Vec<wlkr_ui.Named> = []
+    pub over: Vec<wlkr_ui.Named> = []
+    pub over_h: f32 = 0.0
+    pub over_back: ui.Id = ui.NO_KEY
+    pub held: ui.Id = ui.NO_KEY
+    pub pressed: ui.Id = ui.NO_KEY
+    pub landed_at: ui.Rect = ui.Rect.zero()
+    pub want: Option<wlkr_ui.Want> = .None
+    pub typed: bool = false
+    pub ringless: bool = false
+    pub leap: Option<f32> = .None
+    pub bare: bool = false
 }
+
+@derive(Copy, Eq)
+pub enum Takes { Nothing, Press, Text, Raw }
+
+pub struct Named {
+    pub key: str
+    pub id: ui.Id
+    pub takes: wlkr_ui.Takes
+}
+
+pub enum Want { First, Part(str) }
 
 pub struct Stop {
     pub name: str
@@ -81,13 +111,19 @@ priv fn place(name: str, id: ui.Id) -> wlkr_ui.Stop { wlkr_ui.Stop { name: name.
 pub fn places(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
     let root = ui.key("window")
     let out: Vec<wlkr_ui.Stop> = [place("window", root)]
-    if f.query is .Some(_) {
-        out.push(place("search.card", card_id()))
-        return out
-    }
-    if f.menu is .Some(_) {
-        out.push(place("menu", menu_sheet()))
-        return out
+    if !f.bare {
+        if f.query is .Some(_) {
+            out.push(place("search.card", card_id()))
+            return out
+        }
+        if f.menu is .Some(_) {
+            out.push(place("menu", menu_sheet()))
+            return out
+        }
+        if w.over is .Some(_) {
+            out.push(place("over", over_card()))
+            return out
+        }
     }
     let rail = root.child("rail")
     let page = root.child("panel").child(PAGE)
@@ -95,6 +131,8 @@ pub fn places(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
     out.push(place("foot", rail.child("foot")))
     out.push(place("page", page))
     out.push(place("header", page.child("header")))
+    if w.notice is .Some(_) { out.push(place("notice", notice_id())) }
+    if w.tabs[f.tab].page is .Some(_) { return out }
     for s in 0..w.tabs[f.tab].sections.len() {
         let title = w.tabs[f.tab].sections[s].title.clone()
         if !title.is_empty() {
@@ -115,32 +153,84 @@ pub fn stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
 }
 
 priv fn own_stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
-    if f.query is .Some(query) {
+    if !f.bare && f.query is .Some(query) {
         let out: Vec<wlkr_ui.Stop> = [wlkr_ui.Stop { name: "query", id: query_id(), tabs: true }]
         for i in 0..results(w, query).len() { out.push(wlkr_ui.Stop { name: "result.${i + 1}", id: result_id(i), tabs: false }) }
         out.push(away_stop("palette"))
         return out
     }
-    if f.menu is .Some(key) {
+    if !f.bare && f.menu is .Some(key) {
         let out = menu_stops(w, f.tab, key)
         out.push(away_stop("menu"))
+        return out
+    }
+    if !f.bare && w.over is .Some(over) {
+        let out: Vec<wlkr_ui.Stop> = []
+        part_stops(over.parts, f.over, f, mut out)
+        out.push(away_stop("over"))
         return out
     }
     let out: Vec<wlkr_ui.Stop> = [wlkr_ui.Stop { name: "search", id: search_id(), tabs: true }]
     for i in 0..w.tabs.len() {
         out.push(wlkr_ui.Stop { name: "tab.${w.tabs[i].key}", id: tab_id(w, i), tabs: i == f.tab })
     }
-    for s in 0..w.tabs[f.tab].sections.len() {
-        for r in 0..w.tabs[f.tab].sections[s].rows.len() {
-            row_stops(w.tabs[f.tab].sections[s].rows[r], row_id(w, f.tab, s, r), mut out)
+    if w.tabs[f.tab].page is .Some(page) { part_stops(page.parts, f.parts, f, mut out) } else {
+        for s in 0..w.tabs[f.tab].sections.len() {
+            for r in 0..w.tabs[f.tab].sections[s].rows.len() {
+                row_stops(w.tabs[f.tab].sections[s].rows[r], row_id(w, f.tab, s, r), mut out)
+            }
         }
     }
+    if w.notice is .Some(notice) { for a in notice.actions { out.push(wlkr_ui.Stop { name: a.key.clone(), id: notice_action(a.key), tabs: true }) } }
     out
 }
 
 priv fn away_id(layer: str) -> ui.Id { ui.key("window").child(layer).child("away") }
 
 priv fn away_stop(layer: str) -> wlkr_ui.Stop { wlkr_ui.Stop { name: "away", id: away_id(layer), tabs: false } }
+
+priv fn part_stops(parts: Vec<wlkr_ui.Part>, spots: Vec<wlkr_ui.Named>, f: wlkr_ui.Frame, mut out: Vec<wlkr_ui.Stop>) {
+    for part in parts {
+        let .Some(spot) = spot_of(spots, part.key) else { continue }
+        if spot.id.is_none() { continue }
+        let tabs = !(spot.takes is .Nothing) && (part.group.is_empty() || entry_of(parts, spots, part.group, f) == spot.id)
+        out.push(wlkr_ui.Stop { name: part.key.clone(), id: spot.id, tabs })
+    }
+}
+
+fn spot_of(spots: Vec<wlkr_ui.Named>, key: str) -> Option<wlkr_ui.Named> {
+    for s in spots { if s.key == key { return .Some(s.clone()) } }
+    .None
+}
+
+priv fn mates(parts: Vec<wlkr_ui.Part>, spots: Vec<wlkr_ui.Named>, group: str) -> Vec<ui.Id> {
+    let out: Vec<ui.Id> = []
+    for part in parts {
+        if part.group == group && spot_of(spots, part.key) is .Some(s) && !s.id.is_none() && !(s.takes is .Nothing) { out.push(s.id) }
+    }
+    out
+}
+
+priv fn entry_of(parts: Vec<wlkr_ui.Part>, spots: Vec<wlkr_ui.Named>, group: str, f: wlkr_ui.Frame) -> ui.Id {
+    let all = mates(parts, spots, group)
+    if all.is_empty() { return ui.NO_KEY }
+    if all.contains(f.held) { return f.held }
+    for part in parts {
+        if part.group == group && part.chosen && spot_of(spots, part.key) is .Some(s) && all.contains(s.id) { return s.id }
+    }
+    all[0]
+}
+
+priv fn group_held(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<ui.Id> {
+    if f.held.is_none() { return [] }
+    let (parts, spots): (Vec<wlkr_ui.Part>, Vec<wlkr_ui.Named>) = if w.over is .Some(over) { (over.parts.clone(), f.over.clone()) }
+        else if w.tabs[f.tab].page is .Some(page) { (page.parts.clone(), f.parts.clone()) }
+        else { return [] }
+    for part in parts {
+        if !part.group.is_empty() && spot_of(spots, part.key) is .Some(s) && s.id == f.held { return mates(parts, spots, part.group) }
+    }
+    []
+}
 
 priv fn menu_stops(w: wlkr_ui.Window, tab: u64, key: str) -> Vec<wlkr_ui.Stop> {
     let out: Vec<wlkr_ui.Stop> = []
@@ -166,13 +256,7 @@ priv fn row_stops(r: wlkr_ui.Row, row: ui.Id, mut out: Vec<wlkr_ui.Stop>) {
 
 pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_ui.Event>) -> Option<wlkr_ui.Change> {
     match move e {
-        .Tab(i) => if i < w.tabs.len() {
-            f.query = .None
-            f.menu = .None
-            if f.focus == tab_id(w, f.tab) { f.goal = tab_id(w, i) }
-            f.tab = i
-            f.near = tab_id(w, i)
-        }
+        .Tab(i) => if i < w.tabs.len() { f.open_tab(w, i) }
         .Step(by) => {
             let to = std.num.min(std.num.max(f.tab.to_i64() + by, 0), w.tabs.len().to_i64() - 1).to_u64()
             f.tab = to
@@ -225,19 +309,67 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
             if f.menu is .Some(_) { f.shut(w) } else { f.settle(w, c) }
             return .Some(move c)
         }
-        .Ask(_) => {}
+        .Say(c) => {
+            if spot_of(if w.over is .Some(_) { f.over } else { f.parts }, c.key) is .Some(s) { f.near = s.id }
+            return .Some(move c)
+        }
+        .Chord(i) => if i < w.shortcuts.len() {
+            f.shut(w)
+            return .Some(wlkr_ui.Change { key: w.shortcuts[i].key.clone(), value: .Pressed })
+        }
+        .Along(by) => {
+            let all = group_held(w, f)
+            for i in 0..all.len() {
+                if all[i] == f.held { f.go(all[std.num.min(std.num.max(i.to_i64() + by, 0), all.len().to_i64() - 1).to_u64()]) }
+            }
+        }
+        .Leave => if w.over is .Some(over) { return .Some(wlkr_ui.Change { key: over.key.clone(), value: .Closed }) }
+        .Ask(_) | .Raw(_) | .Shut => {}
     }
     .None
+}
+
+fn Frame.open_tab(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, i: u64) {
+    f.query = .None
+    f.menu = .None
+    if f.focus == tab_id(w, f.tab) { f.goal = tab_id(w, i) }
+    f.tab = i
+    f.near = tab_id(w, i)
 }
 
 pub fn Frame.meet(mut f: wlkr_ui.Frame, old: wlkr_ui.Window, new: wlkr_ui.Window) {
     let at: Option<u64> = .None
     if f.tab < old.tabs.len() { for i in 0..new.tabs.len() { if new.tabs[i].key == old.tabs[f.tab].key { at = .Some(i) } } }
     f.tab = at ?? std.num.min(f.tab, new.tabs.len().saturating_sub(1))
+    f.least = new.size.min_w
     if f.menu is .Some(key) && (at is .None || find_row(new, f.tab, key) is .None) { f.shut(new) }
+    let was = if old.over is .Some(o) { o.key.clone() } else { "" }
+    let now = if new.over is .Some(o) { o.key.clone() } else { "" }
+    if was == now { return }
+    f.over_h = 0.0
+    f.over = []
+    if now.is_empty() {
+        if f.want is .None {
+            f.goal = f.over_back
+            f.ringless = !f.typed
+        }
+        f.near = f.over_back
+        f.over_back = ui.NO_KEY
+        return
+    }
+    if was.is_empty() {
+        f.over_back = if f.query is .Some(_) || f.menu is .Some(_) { f.back } else { f.held }
+        f.query = .None
+        f.menu = .None
+        f.keep = ui.NO_KEY
+        f.back = ui.NO_KEY
+    }
+    f.goal = ui.NO_KEY
+    if f.want is .None { f.want = .Some(.First) }
 }
 
 priv fn Frame.go(mut f: wlkr_ui.Frame, id: ui.Id) {
+    f.ringless = false
     f.goal = id
     f.near = id
 }
@@ -267,6 +399,11 @@ priv fn Frame.land(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, hit: wlkr_ui.Hit, mu
     f.back = ui.NO_KEY
     f.keep = ui.NO_KEY
     f.tab = hit.tab
+    if hit.part is .Some(i) && w.tabs[hit.tab].page is .Some(page) && i < page.parts.len() {
+        f.want = .Some(.Part(page.parts[i].key.clone()))
+        f.arrive(page.parts[i].key, mut cmds)
+        return
+    }
     let .Some((s, r)) = hit.at else {
         f.go(tab_id(w, hit.tab))
         return
@@ -276,7 +413,11 @@ priv fn Frame.land(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, hit: wlkr_ui.Hit, mu
     row_stops(w.tabs[hit.tab].sections[s].rows[r], row, mut own)
     f.go(row)
     for stop in own { if stop.tabs { f.go(stop.id) } }
-    f.landed = w.tabs[hit.tab].sections[s].rows[r].key.clone()
+    f.arrive(w.tabs[hit.tab].sections[s].rows[r].key, mut cmds)
+}
+
+priv fn Frame.arrive(mut f: wlkr_ui.Frame, key: str, mut cmds: ui.Cmds<wlkr_ui.Event>) {
+    f.landed = key.clone()
     f.landings += 1
     cmds.after(std.time.millis((f.theme.native.landing_s * MILLIS.to_f32()).to_i64()), .Landed)
 }
@@ -333,17 +474,30 @@ fn chords(w: wlkr_ui.Window, mut v: ui.View<wlkr_ui.Event>) {
     v.key(.Char { ch: 'k' }, cmd, .Search)
     v.key(.Char { ch: 'f' }, cmd, .Search)
     for i in 0..std.num.min(w.tabs.len(), 9) { v.key(.Char { ch: '1' + i.to_u32() }, cmd, .Tab(i)) }
+    own_chords(w, mut v)
 }
 
-priv fn keyboard(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
-    chords(w, mut v)
-    v.key(.Escape, ui.Mods {}, .Escape)
+fn own_chords(w: wlkr_ui.Window, mut v: ui.View<wlkr_ui.Event>) {
+    v.key(.Char { ch: 'w' }, ui.Mods { cmd: true }, .Shut)
+    for i in 0..w.shortcuts.len() { v.key(w.shortcuts[i].on, w.shortcuts[i].mods, .Chord(i)) }
+}
+
+fn moves(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) -> bool {
     v.key(.Tab, ui.Mods {}, .Next(1))
     v.key(.Tab, ui.Mods { shift: true }, .Next(-1))
     v.key(.PageUp, ui.Mods {}, .Scroll(-1.0))
     v.key(.PageDown, ui.Mods {}, .Scroll(1.0))
     v.key(.Home, ui.Mods {}, .Scroll(-(FAR.to_f32())))
     v.key(.End, ui.Mods {}, .Scroll(FAR.to_f32()))
+    if group_held(w, f).is_empty() { return false }
+    for (key, by) in [(ui.KeyIn.Up, -1i64), (ui.KeyIn.Left, -1i64), (ui.KeyIn.Down, 1i64), (ui.KeyIn.Right, 1i64)] { v.key(key, ui.Mods {}, .Along(by)) }
+    true
+}
+
+priv fn keyboard(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    chords(w, mut v)
+    v.key(.Escape, ui.Mods {}, .Escape)
+    if moves(w, f, mut v) { return }
     let steps = f.focus.is_none()
     for i in 0..w.tabs.len() { if f.focus == tab_id(w, i) { steps = true } }
     if steps {
@@ -352,18 +506,20 @@ priv fn keyboard(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Eve
     }
 }
 
-fn across(f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing { if f.room == 0.0 { .Fill } else { .Fixed { pt: v.width() - f.room } } }
+fn across(f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing { if f.room == 0.0 { .Fill } else { .Fixed { pt: v.vp().w - f.room } } }
 
-pub fn draw<S: wlkr_ui.Side>(l: wlkr_ui.Live, side: S, mut v: ui.View<wlkr_ui.Event>) {
+pub fn draw<S: wlkr_ui.Side>(l: wlkr_ui.Live, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
     let w = l.win
     let f = l.frame
     let root = v.style(ui.Style { bg: .Some(f.theme.rail()) })
     v.stack("window", ui.Box { w: .Fill, h: .Fill, style: root }) { mut v =>
         keyboard(w, f, mut v)
         rail(w, f, mut v)
-        panel(w, f, mut v)
+        panel(w, f, page, mut v)
+        notice(w, f, mut v)
         menu(w, f, mut v)
         palette(w, f, mut v)
+        over(w, f, page, mut v)
         side.draw(l, mut v)
     }
 }

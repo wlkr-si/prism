@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs"
+import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -240,6 +240,10 @@ function scan(text) {
       }
     }
 
+    if (name === "Size" && owner === "wlkr_ui" && is(i + 1, "{")) {
+      for (let j = i + 2; j < end(i + 1) && j < t.length; j++) quiet.add(j)
+    }
+
     if (name === "Theme" && is(i + 1, ".") && word(i + 2, "dark", "light") && (!owner || owner === "ui")) {
       report(i, "colour", `ui.Theme.${t[i + 2].value}`)
     }
@@ -334,7 +338,19 @@ function defaults() {
   }).map(path => relative(root, path)).filter(path => !tokenFiles.has(path)).sort()
 }
 
-const given = process.argv.slice(2)
+function within(path) {
+  try {
+    return statSync(path).isDirectory() ? walk(path).sort() : [path]
+  } catch (e) {
+    unreadable(path, e)
+  }
+}
+
+const given = process.argv.slice(2).flatMap(within)
+if (process.argv.length > 2 && !given.length) {
+  console.error("check: no .blood files there")
+  process.exit(2)
+}
 const files = given.length ? given : defaults()
 let findings = 0
 for (const file of files) {

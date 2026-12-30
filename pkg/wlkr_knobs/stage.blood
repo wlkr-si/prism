@@ -45,16 +45,17 @@ priv fn sized(view: ui.Size) -> ui.Size {
     if view.w > 0.0 { view } else { ui.Size.new(native.window_w, native.window_h) }
 }
 
-priv fn step(mut w: ui.Scene<wlkr_ui.Event>, live: wlkr_ui.Live) {
+priv fn step(mut w: ui.Scene<wlkr_ui.Event>, live: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     w.invalidate()
     let blank = wlkr_knobs.Blank {}
-    let _ = w.step_outline_with(live, mut blank, ui.OutlineText {}, |l, mut v| wlkr_ui.draw(l, wlkr_ui.Alone {}, mut v))
+    let _ = w.step_outline_with(live, mut blank, ui.OutlineText {}, |l, mut v| wlkr_ui.draw(l, wlkr_ui.Alone {}, page, mut v))
 }
 
 priv fn calm(l: wlkr_ui.Live) -> wlkr_ui.Live {
     let out = l.clone()
     out.frame.focus = ui.NO_KEY
     out.frame.landed = ""
+    out.frame.pressed = ui.NO_KEY
     out.frame.scrolled = false
     out
 }
@@ -136,9 +137,17 @@ fn Stage.poses_of(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, t: wlkr_knobs.Part, 
         let focused = calm(l)
         focused.frame.focus = t.id
         out.push(s.pose("focus:$name", move focused, ui.NO_KEY, t.id))
+        if owned(l, name) {
+            let down = calm(l)
+            down.frame.pressed = t.id
+            out.push(s.pose("press:$name", move down, ui.NO_KEY, t.id))
+        }
     }
     let other = calm(l)
-    if own_row(l, t) is .Some((section, row)) {
+    if owned(l, name) {
+        other.frame.landed = name.clone()
+        out.push(s.pose("land:$name", move other, ui.NO_KEY, t.id))
+    } else if own_row(l, t) is .Some((section, row)) {
         if turned(mut other, section, row) { s.both("turn:$name", move other, t.id, pointed, mut out) }
     } else if name == "header" {
         other.frame.scrolled = true
@@ -188,8 +197,15 @@ fn Stage.poses_of(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, t: wlkr_knobs.Part, 
     }
 }
 
+priv fn owned(l: wlkr_ui.Live, name: str) -> bool {
+    for s in l.frame.parts { if s.key == name { return true } }
+    for s in l.frame.over { if s.key == name { return true } }
+    false
+}
+
 priv fn kind_of(l: wlkr_ui.Live, t: wlkr_knobs.Part) -> str {
     let name = t.name
+    if owned(l, name) { return "part.$name" }
     for lead in ["tab.", "result.", "row.", "heading."] { if name.starts_with(lead) { return lead.clone() } }
     let dot = name.find(".") ?? name.len()
     if (dot < name.len() || own_row(l, t).is_some()) && row_at(l.win, l.frame.tab, name[0..dot]) is .Some((s, r)) {
@@ -205,15 +221,14 @@ priv fn kind_of(l: wlkr_ui.Live, t: wlkr_knobs.Part) -> str {
     name.clone()
 }
 
-fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>, whole: bool) {
+fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>, whole: bool, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     let beneath = l.clone()
-    beneath.frame.query = .None
-    beneath.frame.menu = .None
+    beneath.frame.bare = true
     let known = parts(l)
     for p in parts(beneath) { known.push(p.clone()) }
     let stops: Vec<ui.Id> = [x.id for x in wlkr_ui.stops(l.win, l.frame)]
     let _ = s.pose("rest", calm(l), ui.NO_KEY, ui.NO_KEY)
-    s.draw(REST, s.theme.clone())
+    s.draw(REST, s.theme.clone(), page)
     for p in asked {
         let seeker = wlkr_knobs.Seeker { id: p.id, near: whole }
         seeker.poses.push(REST)
@@ -242,7 +257,7 @@ fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.P
         }
         s.seekers.push(move seeker)
     }
-    s.prune()
+    s.prune(page)
 }
 
 fn Stage.all(s: wlkr_knobs.Stage, at: u64) -> Vec<u64> {
@@ -274,15 +289,15 @@ fn Stage.echoes(mut s: wlkr_knobs.Stage, at: u64, before: Vec<Vec<u64>>, ids: Ve
     }
 }
 
-fn Stage.prune(mut s: wlkr_knobs.Stage) {
-    s.draw(REST, s.theme)
+fn Stage.prune(mut s: wlkr_knobs.Stage, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+    s.draw(REST, s.theme, page)
     let rest = s.all(REST)
     let ids: Vec<ui.Id> = [x for x in s.v.decl.id]
     let before: Vec<Vec<u64>> = [printed(s.v.decl, i, s.poses[REST].live.frame) for i in 0..s.v.decl.len()]
     let idle: Vec<u64> = []
     for at in 1..s.poses.len() {
         if s.poses[at].lands.is_some() { continue }
-        s.draw(at, s.theme)
+        s.draw(at, s.theme, page)
         if s.all(at) == rest { idle.push(at) } else { s.echoes(at, before, ids) }
     }
     for i in 0..s.seekers.len() { s.seekers[i].poses = [at for at in s.seekers[i].poses if !idle.contains(at)] }
@@ -295,35 +310,35 @@ fn Stage.holds(s: wlkr_knobs.Stage, outer: ui.Id, inner: ui.Id) -> bool {
     at >= from && at < decl.end[from.to_u64()]
 }
 
-fn Stage.draw(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme) {
+fn Stage.draw(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     s.v.springs = ui.engine.SpringBook {}
-    s.frame(at, theme, 0)
+    s.frame(at, theme, 0, page)
 }
 
-fn Stage.frame(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, later: u64) {
+fn Stage.frame(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, later: u64, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     s.now += later
     s.drawn += 1
     s.poses[at].live.frame.theme = theme.clone()
     s.v.begin_with_hover(s.poses[at].hover)
     s.v.now_ns = s.now
-    wlkr_ui.draw(s.poses[at].live, wlkr_ui.Alone {}, mut s.v)
+    wlkr_ui.draw(s.poses[at].live, wlkr_ui.Alone {}, page, mut s.v)
 }
 
-fn Stage.travel(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme) {
-    s.draw(REST, theme)
-    s.frame(at, theme, SECOND_NS)
-    s.frame(at, theme, MIDWAY_NS)
+fn Stage.travel(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+    s.draw(REST, theme, page)
+    s.frame(at, theme, SECOND_NS, page)
+    s.frame(at, theme, MIDWAY_NS, page)
 }
 
-fn Stage.timer(s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme) -> Vec<u64> {
+fn Stage.timer(s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<u64> {
     let live = s.poses[at].live.clone()
     live.frame.theme = theme.clone()
     let size = sized(live.frame.view)
     let w = ui.Scene.open<wlkr_ui.Event>(ROOM, size.w, size.h)
     w.now_ns = SECOND_NS
-    step(mut w, live)
+    step(mut w, live, page)
     w.input_with(mut live, .Key { key: .Enter, mods: ui.Mods {} },
-        |l, mut v| wlkr_ui.draw(l, wlkr_ui.Alone {}, mut v),
+        |l, mut v| wlkr_ui.draw(l, wlkr_ui.Alone {}, page, mut v),
         |mut l, move e, move cmds| {
             let _ = l.frame.on(l.win, move e, mut cmds)
             move cmds
@@ -366,6 +381,12 @@ priv fn node(mut out: Vec<u64>, decl: ui.engine.Decl, i: u64, f: wlkr_ui.Frame) 
     if decl.text_len[i] > 0 {
         out.push(decl.font[i].face.to_u64())
         out.push(bits(decl.font[i].size_pt))
+    }
+    for x in decl.paints {
+        if x.node.to_u64() != i { continue }
+        for side in [x.mark.at.x, x.mark.at.y, x.mark.at.w, x.mark.at.h, x.mark.radius, x.mark.border_w] { out.push(bits(side)) }
+        shade(mut out, x.mark.fill)
+        shade(mut out, x.mark.border_color)
     }
     for icon in decl.icons {
         if icon.node.to_u64() != i { continue }

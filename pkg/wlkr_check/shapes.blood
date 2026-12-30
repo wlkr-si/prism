@@ -87,9 +87,23 @@ pub fn shapes(w: ui.Scene<wlkr_ui.Event>) -> Vec<wlkr_check.Shape> {
             clips
         })
     }
+    let marks: Vec<wlkr_check.Shape> = []
+    for x in w.slab.v.decl.paints {
+        let i = x.node.to_u64()
+        let fill = x.mark.fill.a > faintest()
+        if w.slab.shown.alpha[i] <= faintest() || (!fill && !(x.mark.border_w > 0.0 && x.mark.border_color.a > faintest())) { continue }
+        let base = w.slab.shown.presented[i]
+        let at = x.mark.at.offset(base.x, base.y)
+        if at.w < hair() || at.h < hair() { continue }
+        let round = std.num.min(x.mark.radius, std.num.min(at.w, at.h) / 2.0)
+        marks.push(wlkr_check.Shape {
+            node: x.node, at, clip: w.slab.shown.clip[i], radii: [round, round, round, round], layer: layer_of(w, i), ring: !fill, clips: false
+        })
+    }
     let kept: Vec<wlkr_check.Shape> = []
     for i in 0..out.len() {
         if !only[i] || (i + 1 < out.len() && out[i + 1].node < w.slab.v.decl.end[out[i].node.to_u64()]) { kept.push(out[i]) }
     }
+    for m in marks { kept.push(m) }
     kept
 }

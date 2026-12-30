@@ -20,9 +20,9 @@ pub struct Survey {
     pub posed: bool = false
 }
 
-pub fn Survey.new(screen: str, l: wlkr_ui.Live) -> wlkr_knobs.Survey {
+pub fn Survey.new(screen: str, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> wlkr_knobs.Survey {
     let stage = wlkr_knobs.Stage.new(l)
-    stage.study(l, [wlkr_knobs.Part { name: "window", id: ui.key("window") }], true)
+    stage.study(l, [wlkr_knobs.Part { name: "window", id: ui.key("window") }], true, page)
     let jobs: Vec<wlkr_knobs.Job> = [wlkr_knobs.Job { group: [at], turn: 0, pass: .Rest } for at in 0..count() if !moves(l.frame.theme, at)]
     wlkr_knobs.Survey { screen: screen.clone(), stage: move stage, jobs: move jobs, found: Vec.filled(count(), false) }
 }
@@ -42,7 +42,7 @@ fn Survey.pose(mut s: wlkr_knobs.Survey) {
 
 pub fn Survey.used(s: wlkr_knobs.Survey) -> Vec<u64> { [at for at in 0..count() if s.found[at]] }
 
-pub fn Survey.work(mut s: wlkr_knobs.Survey, draws: u64) -> bool {
+pub fn Survey.work(mut s: wlkr_knobs.Survey, draws: u64, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool {
     let from = s.stage.drawn
     while s.stage.drawn - from < draws {
         let .Some(job) = (try s.jobs.pop()).ok() else {
@@ -51,7 +51,7 @@ pub fn Survey.work(mut s: wlkr_knobs.Survey, draws: u64) -> bool {
             continue
         }
         let upto = job.from + CHUNK
-        let changed = s.stage.changed(job.group, job.turn, [0], job.pass, job.from, upto, mut s.told)
+        let changed = s.stage.changed(job.group, job.turn, [0], job.pass, job.from, upto, mut s.told, page)
         if changed.is_empty() {
             if upto < s.stage.poses.len() {
                 s.jobs.push(wlkr_knobs.Job { group: job.group.clone(), turn: job.turn, pass: job.pass, from: upto })

@@ -6,13 +6,21 @@ pub struct Window {
     pub icon: str
     pub appearance: wlkr_ui.Appearance = .System
     pub tabs: Vec<wlkr_ui.Tab>
+    pub size: wlkr_ui.Size = wlkr_ui.Size.usual()
+    pub aside: Option<wlkr_ui.Aside> = .None
+    pub notice: Option<wlkr_ui.Notice> = .None
+    pub over: Option<wlkr_ui.Over> = .None
+    pub shortcuts: Vec<wlkr_ui.Shortcut> = []
+    pub waiting: bool = false
 }
 
 pub struct Tab {
     pub key: str
     pub label: str
     pub icon: str
-    pub sections: Vec<wlkr_ui.Section>
+    pub sections: Vec<wlkr_ui.Section> = []
+    pub page: Option<wlkr_ui.Page> = .None
+    pub aside: Option<wlkr_ui.Aside> = .None
 }
 
 pub struct Section {
@@ -41,11 +49,117 @@ pub struct Item {
     pub label: str
 }
 
+pub struct Page {
+    pub parts: Vec<wlkr_ui.Part>
+    pub wide: bool = false
+    pub fills: bool = false
+}
+
+pub struct Part {
+    pub key: str
+    pub label: str = ""
+    pub also: str = ""
+    pub group: str = ""
+    pub chosen: bool = false
+}
+
+pub struct Over {
+    pub key: str
+    pub label: str
+    pub under: str = ""
+    pub w: f32 = 0.0
+    pub parts: Vec<wlkr_ui.Part>
+    pub first: str = ""
+}
+
+pub struct Notice {
+    pub text: str
+    pub actions: Vec<wlkr_ui.Item> = []
+}
+
+pub struct Aside {
+    pub text: str
+    pub mood: Option<wlkr_ui.Mood> = .None
+}
+
+@derive(Copy, Eq, Show)
+pub enum Mood { Calm, Busy, Overloaded }
+
+@derive(Copy, Eq)
+pub struct Size {
+    pub w: f32
+    pub h: f32
+    pub min_w: f32
+    pub min_h: f32
+}
+
+pub struct Shortcut {
+    pub key: str
+    pub label: str
+    pub on: ui.KeyIn
+    pub mods: ui.Mods
+}
+
 @derive(Eq, Show)
 pub enum Value {
     On(bool)
     Pick(str)
     Text(str)
+    Pressed
+    Drag(wlkr_ui.Drag)
+    Input(wlkr_ui.Input)
+    Closed
+    Tab(str)
+    News(wlkr_ui.News)
+}
+
+@derive(Copy, Eq, Show)
+pub enum Phase { Start, Move, End, Cancel }
+
+@derive(Copy, Eq, Show)
+pub struct Drag {
+    pub phase: wlkr_ui.Phase
+    pub x: f32
+    pub y: f32
+    pub dx: f32
+    pub dy: f32
+    pub w: f32
+    pub h: f32
+}
+
+@derive(Eq, Show)
+pub struct Input {
+    pub kind: ui.InputKind
+    pub mods: ui.Mods
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub at_ns: u64
+}
+
+@derive(Eq, Show)
+pub enum News {
+    Reply(str)
+    Ended { code: i64, out: str, err: str }
+    Due
+    Chosen(Option<str>)
+    Away
+    Late
+}
+
+pub enum Wish {
+    Send { tag: str, path: str, line: str, within_ms: u64 }
+    Run { tag: str, program: str, args: Vec<str>, within_ms: u64 }
+    Wake { tag: str, after_ms: u64 }
+    Folder { tag: str }
+    Focus(str)
+    Tab(str)
+    Top
+    Back
+    Copy(str)
+    Open(str)
+    Close
 }
 
 pub struct Change {

@@ -30,7 +30,7 @@ pub fn tool() -> wlkr_ui.Tool {
     }
 }
 
-pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     let colon = text.find(":") ?? text.len()
     let kind = text[0..colon].clone()
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
@@ -39,12 +39,12 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
     let later = k.future.clone()
     k.panel.ready()
     match kind {
-        "knobs" => k.work(rest, mut desk)?
+        "knobs" => k.work(rest, mut desk, page)?
         "knob" => k.turn(rest, dark)?
-        "drag" | "hold" => k.play(kind, rest, mut desk)?
-        "pick" => k.pick(rest, mut desk)?
+        "drag" | "hold" => k.play(kind, rest, mut desk, page)?
+        "pick" => k.pick(rest, mut desk, page)?
         "aim" => k.point_at(rest, false, mut desk)?
-        "over" | "take" => k.look(rest, kind == "take", desk)
+        "over" | "take" => k.look(rest, kind == "take", desk, page)
         "filter" => k.sift(rest, mut desk)
         "pull" => k.pulled(rest, dark)
         "nudge" => k.step(rest, dark, desk.w.now_ns)
@@ -68,20 +68,20 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
     }
 }
 
-fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     match what {
         "open" | "close" => {
             k.open = what == "open"
             k.rest()
             k.panel.stale = true
             if !k.open { k.leave(mut desk) }
-            desk.widen(if k.open { k.base.light.prism.layout_panel_w } else { 0.0 }, k)
+            desk.widen(if k.open { k.base.light.prism.layout_panel_w } else { 0.0 }, k, page)
         }
         "undo" => { let _ = k.undo() }
         "redo" => { let _ = k.redo() }
         "reset" => { let _ = k.reset() }
         "pick" => {
-            k.show(mut desk)
+            k.show(mut desk, page)
             k.panel.picking = true
             k.panel.stale = true
         }
@@ -98,11 +98,11 @@ fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk) needs 
     }
 }
 
-fn Knobs.show(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } {
+fn Knobs.show(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } {
     if k.open { return }
     k.open = true
     k.panel.stale = true
-    desk.widen(k.base.light.prism.layout_panel_w, k)
+    desk.widen(k.base.light.prism.layout_panel_w, k, page)
 }
 
 fn Knobs.rest(mut k: wlkr_knobs.Knobs) {
@@ -119,7 +119,7 @@ fn Knobs.leave(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
     k.panel.survey = .None
 }
 
-fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
+fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) fails { wlkr_ui.Fault } {
     if word == "none" {
         k.target = ""
         k.uses = []
@@ -130,21 +130,21 @@ fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk) fails 
         k.point_at(word, true, mut desk)?
         return
     }
-    k.choose(word, desk.live)?
+    k.choose(word, desk.live, page)?
 }
 
 fn no_part(l: wlkr_ui.Live, word: str) -> wlkr_ui.Fault {
     wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is called \"$word\".", names: [p.name.clone() for p in parts(l)] }
 }
 
-fn Knobs.choose(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live) fails { wlkr_ui.Fault } {
-    for p in parts(l) { if p.name == word { return k.take(p, l) } }
+fn Knobs.choose(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) fails { wlkr_ui.Fault } {
+    for p in parts(l) { if p.name == word { return k.take(p, l, page) } }
     fail no_part(l, word)
 }
 
-fn Knobs.take(mut k: wlkr_knobs.Knobs, p: wlkr_knobs.Part, l: wlkr_ui.Live) {
+fn Knobs.take(mut k: wlkr_knobs.Knobs, p: wlkr_knobs.Part, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     k.target = p.name.clone()
-    k.uses = uses(l, p)
+    k.uses = uses(l, p, page)
     k.panel.part = p.id
     k.panel.fit = k.fit_of(l)
     k.panel.fitted = .Some(k.now.clone())
@@ -163,7 +163,7 @@ fn Knobs.point_at(mut k: wlkr_knobs.Knobs, word: str, press: bool, mut desk: wlk
     if press { desk.play([.Down { x, y }, .Up { x, y }, .Move { x: -1.0, y: -1.0 }]) }
 }
 
-fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk) {
+fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     if !k.panel.picking { return }
     let sides = text.split(",")
     k.panel.aim = if sides.len() == 2 { aimed(desk.live, desk.w, share_of(sides[0]), share_of(sides[1])) } else { .None }
@@ -171,7 +171,7 @@ fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk
     if k.panel.aim is .Some(a) {
         let part = wlkr_knobs.Part { name: a.name.clone(), id: a.id }
         k.rest()
-        k.take(part, desk.live)
+        k.take(part, desk.live, page)
     }
 }
 
@@ -239,15 +239,15 @@ fn Knobs.go(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
     desk.live.frame.goal = line_id(k, to)
 }
 
-fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     let cut = text.find("=") ?? text.len()
     let word = text[0..cut].clone()
     let .Some(d) = k.dial(word.replace("-", "_")) else { fail no_token(word) }
     let far: Option<f64> = if cut < text.len() { (try std.num.parse_f64(text[cut + 1..])).ok() } else { .None }
     let .Some(points) = far else { fail wrong(2, "bad_value", "The step \"$kind:$text\" should be $kind:TOKEN=POINTS.") }
     if worth(k.base.light, d.at) is .Curve(_) && d.part == 0 { fail wrong(4, "not_pressable", "\"$word\" is a curve. Drag one of its numbers, such as $word.x1.") }
-    k.show(mut desk)
-    k.learn(desk.live)
+    k.show(mut desk, page)
+    k.learn(desk.live, page)
     k.reveal(d)
     let id = line_id(k, .Dial(d))
     let ready = !k.panel.stale && wlkr_ui.bring(desk.live.win, desk.live.frame, mut desk.w, id) is .Here

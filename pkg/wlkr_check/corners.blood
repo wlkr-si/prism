@@ -48,6 +48,7 @@ priv fn in_sight(c: wlkr_check.Shape, k: u64) -> bool {
 
 priv fn resting(w: ui.Scene<wlkr_ui.Event>, outer: u32, inner: u32, top: bool) -> bool {
     let decl = w.slab.v.decl
+    if inner == outer { return true }
     loop (i: u32 = decl.parent[inner.to_u64()]) {
         if i == ui.NO_NODE { break true }
         if decl.kind[i.to_u64()] is .Scroll {

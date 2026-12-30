@@ -14,27 +14,59 @@ pub fn main<S>(
     change: |mut S, move wlkr_ui.Change| -> (),
 ) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_knobs.tool())
-    let k = wlkr_knobs.Knobs.new()
-    if desk.order.verb is .Open { desk.live.asks.push("knobs:open") }
+    let k = Knobs.start(mut desk)
     while desk.running {
         for c in move desk.due() { change(mut app, move c) }
-        k.listen(mut desk)
-        if desk.stale { desk.show(describe(app)) }
-        if desk.running { desk.turn(k) }
+        let fresh: Option<wlkr_ui.Window> = if desk.stale { .Some(describe(app)) } else { .None }
+        k.play_on(mut desk, move fresh, |_p, mut _v| {})
         if desk.awaited() { desk.reply(k.tell(mut desk)) }
     }
     desk.finish(k.tell(mut desk))
+}
+
+fn Knobs.start(mut desk: wlkr_ui.Desk) -> wlkr_knobs.Knobs {
+    if desk.order.verb is .Open { desk.live.asks.push("knobs:open") }
+    wlkr_knobs.Knobs.new()
+}
+
+@inline
+pub fn run<S>(
+    move app: S,
+    describe: |S| -> wlkr_ui.Window from {},
+    change: |mut S, move wlkr_ui.Change, mut Vec<wlkr_ui.Wish>| -> (),
+    draw: |S, wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (),
+) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_knobs.tool())
+    desk.tells = true
+    let k = Knobs.start(mut desk)
+    while desk.running {
+        for c in move desk.due() {
+            let wishes: Vec<wlkr_ui.Wish> = []
+            change(mut app, move c, mut wishes)
+            desk.grant(move wishes)
+        }
+        let fresh: Option<wlkr_ui.Window> = if desk.stale { .Some(describe(app)) } else { .None }
+        k.play_on(mut desk, move fresh, |p, mut v| draw(app, p, mut v))
+        if desk.awaited() { desk.reply(k.tell(mut desk)) }
+    }
+    desk.finish(k.tell(mut desk))
+}
+
+pub fn Knobs.play_on(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk, move fresh: Option<wlkr_ui.Window>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    k.listen(mut desk, page)
+    if move fresh is .Some(win) { desk.show(move win) }
+    if desk.running { desk.turn(k, page) }
 }
 
 fn Knobs.tell(k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env } {
     if desk.order.verb is .Tool && desk.fault.is_none() { k.answer(desk) } else { desk.answer() }
 }
 
-pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } {
+pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } {
     for text in move desk.asked() {
-        try { k.hear(text, mut desk)? } catch { e => desk.refuse(move e) }
+        try { k.hear(text, mut desk, page)? } catch { e => desk.refuse(move e) }
     }
-    if k.open && !desk.stale { k.keep_up(mut desk) }
+    if k.open && !desk.stale { k.keep_up(mut desk, page) }
 }
 
 const SLICE: u64 = 100
@@ -45,6 +77,10 @@ priv fn screen_of(l: wlkr_ui.Live) -> str {
     let out = "${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark} ${l.win.tabs.len()}"
     if l.frame.tab >= l.win.tabs.len() { return out }
     out.push(" ${l.win.tabs[l.frame.tab].key}")
+    for s in l.frame.parts { out.push(" ${s.key}") }
+    if l.win.over is .Some(o) { out.push(" over ${o.key}") }
+    for s in l.frame.over { out.push(" ${s.key}") }
+    if l.win.notice is .Some(n) { out.push(" notice${n.actions.len()}") }
     for s in l.win.tabs[l.frame.tab].sections {
         out.push(if s.title.is_empty() { "|" } else { "|titled" })
         for r in s.rows {
@@ -63,14 +99,14 @@ priv fn screen_of(l: wlkr_ui.Live) -> str {
 
 fn Knobs.fit_of(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> str { "${k.target} ${l.frame.view.w} ${l.frame.view.h} ${screen_of(l)}" }
 
-fn Knobs.refit(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
+fn Knobs.refit(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     let fit = k.fit_of(l)
     if fit == k.panel.fit && k.panel.fitted is .Some(look) && same(look, k.now) { return }
     k.panel.fit = move fit
     k.panel.fitted = .Some(k.now.clone())
     let all = parts(l)
     let .Some(i) = all.find_index({ p => p.id == k.panel.part }) else { return }
-    let fresh = uses(l, all[i])
+    let fresh = uses(l, all[i], page)
     let dark = l.frame.theme.dark
     let next = [at for at in 0..count() if fresh.contains(at) || (k.uses.contains(at) && k.read(dark, at) != k.was(dark, at))]
     if next == k.uses { return }
@@ -84,8 +120,8 @@ priv fn Knobs.knows(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
     false
 }
 
-fn Knobs.learn(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
-    if !k.knows(l) { k.note(screen_of(l), uses_screen(l)) }
+fn Knobs.learn(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+    if !k.knows(l) { k.note(screen_of(l), uses_screen(l, page)) }
     k.recall(l)
 }
 
@@ -105,17 +141,17 @@ priv fn Knobs.recall(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
 
 priv fn Knobs.studying(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool { k.panel.survey is .Some(s) && s.screen == screen_of(l) }
 
-priv fn Knobs.study(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
+priv fn Knobs.study(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool {
     if k.knows(l) {
         k.recall(l)
         return false
     }
     if !k.studying(l) {
-        k.panel.survey = .Some(Survey.new(screen_of(l), l))
+        k.panel.survey = .Some(Survey.new(screen_of(l), l, page))
         return true
     }
     let .Some(s) = std.mem.replace(mut k.panel.survey, .None) else { return false }
-    if !s.work(SLICE) {
+    if !s.work(SLICE, page) {
         k.panel.survey = .Some(move s)
         return true
     }
@@ -124,12 +160,12 @@ priv fn Knobs.study(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
     false
 }
 
-fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
+fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     if k.held.is_some() && !desk.w.is_dragging() { k.drop() }
     if k.held.is_none() && (k.knows(desk.live) || k.studying(desk.live) || !desk.w.wants_frame() || (k.panel.screen.is_empty() && !(desk.order.verb is .Open))) {
-        if k.study(desk.live) { desk.w.invalidate() }
+        if k.study(desk.live, page) { desk.w.invalidate() }
     }
-    if !k.target.is_empty() && k.held.is_none() && !desk.w.wants_frame() { k.refit(desk.live) }
+    if !k.target.is_empty() && k.held.is_none() && !desk.w.wants_frame() { k.refit(desk.live, page) }
     let focus = desk.live.frame.focus
     if focus != k.panel.focus {
         k.panel.focus = focus

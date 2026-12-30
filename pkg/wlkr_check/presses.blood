@@ -60,3 +60,13 @@ pub fn presses(w: ui.Scene<wlkr_ui.Event>, l: wlkr_ui.Live, names: wlkr_check.Na
         if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
     }
 }
+
+pub fn undrawn(l: wlkr_ui.Live, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
+    for spots in [l.frame.parts.clone(), l.frame.over.clone()] {
+        for s in spots {
+            if !s.id.is_none() { continue }
+            let what = "\"${s.key}\""
+            if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
+        }
+    }
+}

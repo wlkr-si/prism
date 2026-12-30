@@ -15,8 +15,7 @@ pub fn Names.read(l: wlkr_ui.Live) -> wlkr_check.Names {
     let frame = l.frame.clone()
     for s in wlkr_ui.under(l.win, mut frame) { n.add(s) }
     let beneath = l.frame.clone()
-    beneath.query = .None
-    beneath.menu = .None
+    beneath.bare = true
     for s in wlkr_ui.places(l.win, beneath) { n.add(s) }
     n
 }

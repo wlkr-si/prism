@@ -399,6 +399,7 @@ fn Desk.end(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
 fn Desk.stop(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
     if d.fault.is_none() { d.fault = why.clone() }
     d.live.asks.clear()
+    while d.choose(.None) {}
     d.drive.inputs = []
     d.drive.fed = 0
     if !d.drive.down {
@@ -446,6 +447,7 @@ fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, s
     o.temp = call.temp.clone()
     o.slot = call.slot
     d.order = o.clone()
+    d.would = []
     d.note = if build_at(d.door.app) == d.door.build { "" } else {
         "The app on disk is newer than this window. Close it and open it again to get the new one."
     }
@@ -460,7 +462,8 @@ fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, s
     if d.held() && (o.verb is .Close || !o.steps.is_empty()) { fail busy() }
     if o.verb is .Close { return d.end(.None) }
     if !d.note.is_empty() && !o.steps.is_empty() { fail wrong(4, "outdated", d.note) }
-    d.drive = wlkr_ui.Drive { system: d.drive.system, now, until: now + o.limit(), rest: spot(d.w) }
+    o.fit(d.live.win)?
+    d.drive = wlkr_ui.Drive { system: d.drive.system, now, since: now, until: now + o.limit(), rest: spot(d.w) }
     d.playing = true
 }
 
@@ -487,7 +490,7 @@ fn Desk.rest(mut d: wlkr_ui.Desk) needs { wlkr_ui.Mac } {
     d.awaits = false
 }
 
-fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if d.awaits { return }
     if !d.hidden { d.hear() }
     if d.awaits { return }
@@ -496,42 +499,43 @@ fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowH
         if d.astray { wlkr_ui.Mac.stay_on_screen(d.sh.host_handle()) }
         d.astray = false
     }
-    if d.typing() { return d.feed_next(side) }
-    let drew = d.paint(side)
-    if d.playing { return d.play_on(drew, side) }
+    if d.typing() { return d.feed_next(side, page) }
+    let drew = d.paint(side, page)
+    if d.playing { return d.play_on(drew, side, page) }
     if std.mem.take(mut d.back) is .Some(to) {
-        if spot(d.w) != to { d.feed(.Move { x: to.x, y: to.y }, side) }
+        if spot(d.w) != to { d.feed(.Move { x: to.x, y: to.y }, side, page) }
         return
     }
-    if !drew { d.listen(side, d.patience()) }
+    if !drew { d.listen(side, page, d.patience()) }
 }
 
 fn Desk.unshown(d: wlkr_ui.Desk) -> bool { d.stay is .Window && d.sh.has_pending_submit() }
 
-fn Desk.patience(d: wlkr_ui.Desk) -> u64 {
+fn Desk.patience(d: wlkr_ui.Desk) -> u64 needs { ui.WindowHost } {
     if d.door.line >= 0 { return 4 }
     if d.w.wants_frame() || d.unshown() || d.hidden { return 16 }
-    if d.live.win.appearance is .System && d.stay is .Window { 1000 } else { 3_600_000 }
+    let quiet = d.errands.patience(ui.WindowHost.now_ns(), d.clock())
+    if d.live.win.appearance is .System && d.stay is .Window { std.num.min(quiet, 1000) } else { quiet }
 }
 
 fn Desk.typing(d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
     d.playing && !d.drive.down && !d.drive.inputs.is_empty() && d.drive.inputs[d.drive.fed] is .Key { .. } && ui.WindowHost.now_ns() < d.drive.heeded + FRAME_NS
 }
 
-fn Desk.feed_next<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) {
+fn Desk.feed_next<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     let .Some(input) = d.drive.take_input() else { return }
     d.drive.down = input is .Down { .. } || (d.drive.down && !(input is .Up { .. }))
-    d.feed(input, side)
+    d.feed(input, side, page)
 }
 
-fn Desk.heed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost } {
+fn Desk.heed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } {
     for _i in 0..MOST_TRIES {
-        d.listen(side, 0)
+        d.listen(side, page, 0)
         if !d.running || !d.live.asks.is_empty() || !d.live.changes.is_empty() { return }
     }
 }
 
-fn Desk.keep_hold<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, wait: u64) needs { ui.WindowHost } {
+fn Desk.keep_hold<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), wait: u64) needs { ui.WindowHost } {
     let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
     if d.sh.poll(wait, mut one) == 0 { return }
     let kind = one[0].kind
@@ -541,16 +545,11 @@ fn Desk.keep_hold<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, wait: u64) need
         return
     }
     if kind == ui.engine.EV_UP || kind == ui.engine.EV_SCROLL || kind == ui.engine.EV_BLUR { return }
-    d.running = d.sh.route_event_with(one[0], mut d.w, mut d.live,
-        |l, mut v| wlkr_ui.draw(l, side, mut v),
-        |mut l, move e, move cmds| {
-            l.hear(move e, mut cmds)
-            move cmds
-        })
+    d.route(one[0], side, page)
     d.aside = !d.live.asks.is_empty()
 }
 
-fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
     if d.stay is .Window { wlkr_ui.Mac.stay_awake(1) }
     d.drive.again = drew || d.unshown()
     let now = ui.WindowHost.now_ns()
@@ -564,22 +563,22 @@ fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S) needs
     }
     if now < d.drive.now + FRAME_NS {
         let left = (d.drive.now + FRAME_NS - now) / 1_000_000 + 1
-        if d.drive.down { d.keep_hold(side, left) } else { d.listen(side, left) }
+        if d.drive.down { d.keep_hold(side, page, left) } else { d.listen(side, page, left) }
         return
     }
     if !d.drive.inputs.is_empty() {
         if !d.drive.down && now >= d.drive.heeded + FRAME_NS {
             d.drive.heeded = now
-            return d.heed(side)
+            return d.heed(side, page)
         }
-        return d.feed_next(side)
+        return d.feed_next(side, page)
     }
     match d.next() {
-        .Frame(_) => {
+        .Frame(_) | .Rest => {
             d.drive.now = now
-            d.feed(.Tick { now_ns: now }, side)
+            d.feed(.Tick { now_ns: now }, side, page)
         }
-        .Feed(input) => d.feed(input, side)
+        .Feed(input) => d.feed(input, side, page)
         .Done => {
             let why = d.fault.clone()
             d.stop(why)

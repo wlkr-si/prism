@@ -6,13 +6,53 @@ pub struct Plan {
     pub round: bool = false
 }
 
-priv fn sizes() -> Vec<str> {
-    let n = wlkr_ui.Native {}
+priv fn sizes(win: wlkr_ui.Window) -> Vec<str> {
+    let s = win.size
     [
-        "${n.window_min_w.to_u64()}x${n.window_min_h.to_u64()}"
-        "${n.window_w.to_u64()}x${n.window_h.to_u64()}"
-        "1200x900"
+        "${s.min_w.to_u64()}x${s.min_h.to_u64()}"
+        "${s.w.to_u64()}x${s.h.to_u64()}"
+        "${std.num.max(s.min_w.to_u64(), 1200)}x${std.num.max(s.min_h.to_u64(), 900)}"
     ]
+}
+
+priv fn more(p: wlkr_check.Plan, move then: Vec<str>) -> wlkr_check.Plan {
+    let out = wlkr_check.Plan { size: p.size.clone(), steps: p.steps.clone() }
+    for s in then { out.steps.push(s.clone()) }
+    out
+}
+
+pub fn grow(l: wlkr_ui.Live, p: wlkr_check.Plan, mut seen: Set<str>, mut out: Vec<wlkr_check.Plan>) {
+    if p.steps.any({ s => s == "knobs:pick" }) || l.frame.query is .Some(_) || l.frame.menu is .Some(_) { return }
+    let tab = l.win.tabs[l.frame.tab]
+    let parts = [s.clone() for s in if l.win.over is .Some(_) { l.frame.over } else { l.frame.parts } if !s.id.is_none()]
+    let place = if l.win.over is .Some(o) { "over ${o.key}" } else { "tab ${tab.key}" }
+    if l.win.over is .None && l.win.notice is .Some(n) {
+        for a in n.actions {
+            place.push(" ${a.key}")
+            parts.push(wlkr_ui.Named { key: a.key.clone(), id: ui.NO_KEY, takes: .Press })
+        }
+    }
+    if parts.is_empty() { return }
+    let tuned = p.steps.any({ s => s.starts_with("knob:") })
+    if !seen.insert("${p.size} ${p.steps[0]} $tuned $place") { return }
+    let hover: Vec<str> = []
+    for s in parts {
+        hover.push("move:${s.key}")
+        hover.push("wait:40")
+        match s.takes {
+            .Nothing => {}
+            .Press => out.push(more(p, ["press:${s.key}", "wait:40"]))
+            .Text | .Raw => out.push(more(p, ["press:${s.key}", "type:Page jq", "wait:40"]))
+        }
+    }
+    out.push(more(p, move hover))
+    let tabbing = more(p, [])
+    tabbing.round = true
+    out.push(move tabbing)
+    if l.win.over is .Some(_) {
+        out.push(more(p, ["key:escape", "key:tab"]))
+        out.push(more(p, ["move:away", "press:away", "key:tab"]))
+    }
 }
 
 priv fn stops_of(win: wlkr_ui.Window, tab: u64) -> Vec<wlkr_ui.Stop> {
@@ -65,6 +105,7 @@ priv fn row_steps(r: wlkr_ui.Row) -> Vec<str> {
 
 priv fn tab_plans(win: wlkr_ui.Window, tab: u64, size: str, mode: str, mut out: Vec<wlkr_check.Plan>) {
     let open: Vec<str> = ["press:tab.${win.tabs[tab].key}"]
+    if win.tabs[tab].page is .Some(_) { out.push(plan(size, mode, open, [])) }
     let hover: Vec<str> = []
     let focus: Vec<str> = []
     for s in stops_of(win, tab) {
@@ -89,6 +130,13 @@ priv fn search_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlk
     out.push(plan(size, mode, open, ["move:result.1", "move:result.2", "key:up", "key:up", "key:down", "key:down", "key:tab", "move:away", "press:away"]))
     out.push(plan(size, mode, open, ["type:zzzz", "key:escape"]))
     for tab in win.tabs {
+        if tab.page is .Some(page) {
+            for x in page.parts {
+                if x.label.is_empty() { continue }
+                out.push(plan(size, mode, open, ["type:${x.label}", "move:result.1", "key:return", "wait:200", "wait:2000"]))
+                break
+            }
+        }
         if tab.sections.is_empty() || tab.sections[0].rows.is_empty() { continue }
         out.push(plan(size, mode, open, ["type:${tab.sections[0].rows[0].label}", "move:result.1", "key:return", "wait:200", "wait:2000"]))
     }
@@ -105,6 +153,7 @@ priv fn aims(win: wlkr_ui.Window, tab: u64) -> Vec<str> {
     let out: Vec<str> = []
     for s in wlkr_ui.places(win, f) { out.push("aim:${s.name}") }
     for s in wlkr_ui.stops(win, f) { out.push("aim:${s.name}") }
+    if win.tabs[tab].page is .Some(page) { for x in page.parts { out.push("aim:${x.key}") } }
     out
 }
 
@@ -145,6 +194,7 @@ priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_
     for tab in 0..win.tabs.len() {
         let first: Vec<str> = ["press:tab.${win.tabs[tab].key}"]
         for s in tuned() { first.push(s.clone()) }
+        if win.tabs[tab].page is .Some(_) { out.push(plan(size, mode, first, [])) }
         let press: Vec<str> = []
         for section in win.tabs[tab].sections {
             for r in section.rows {
@@ -170,8 +220,7 @@ priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_
 
 pub fn plans(win: wlkr_ui.Window) -> Vec<wlkr_check.Plan> {
     let out: Vec<wlkr_check.Plan> = []
-    let every = sizes()
-    for size in every {
+    for size in sizes(win) {
         for mode in ["light", "dark"] {
             for tab in 0..win.tabs.len() { tab_plans(win, tab, size, mode, mut out) }
             search_plans(win, size, mode, mut out)

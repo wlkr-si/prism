@@ -22,16 +22,9 @@ priv fn menu_of(key: str, label: str, at: str, of: Vec<wlkr_ui.Item>, w: wlkr_ui
     for item in of { widest = std.num.max(widest, v.measure_text(item.label, face)) }
     let around = 2.0 * (p.space_1 + p.space_2) + p.control_icon_xs + p.control_gap_md
     let wide = std.num.min(std.num.max(std.f32.ceil(widest) + around + p.control_border, t.native.menu_min_w), t.native.palette_w)
-    let left = std.num.max(f.anchor.right() - wide, p.space_2)
     let need = std.num.min(of.len().to_f32(), t.native.menu_rows) * p.control_h_sm + 2.0 * p.space_1
-    let below = v.height() - f.anchor.bottom() - p.space_1 - p.space_2
-    let above = f.anchor.y - p.space_1 - p.space_2
-    let under = need <= below || below >= above
-    let tall = std.num.min(need, if under { below } else { above })
-    let top = if under { f.anchor.bottom() + p.space_1 } else { f.anchor.y - p.space_1 - tall }
-    let cover = v.style(ui.Style { overlay: true })
-    v.stack("menu", ui.Box { w: across(f, mut v), h: .Fill, style: cover }) { mut v =>
-        v.key(.Escape, ui.Mods {}, .Close)
+    let place = berth(f, wide, need)
+    layer("menu", "Close menu", ui.Color.clear(), .Close, f, mut v) { mut v =>
         v.key(.Tab, ui.Mods {}, .Close)
         v.key(.Up, ui.Mods {}, .Point(-1))
         v.key(.Down, ui.Mods {}, .Point(1))
@@ -40,10 +33,9 @@ priv fn menu_of(key: str, label: str, at: str, of: Vec<wlkr_ui.Item>, w: wlkr_ui
             v.key(.Space, ui.Mods {}, pick(key, of[f.point]))
         }
         chords(w, mut v)
-        away("Close menu", mut v)
-        v.col("place", ui.Box { w: .Hug, pad: ui.Insets { left, top, right: 0.0, bottom: 0.0 } }) { mut v =>
-            let sheet = v.style(ui.Style { overlay: true, bg: .Some(p.surface_overlay), radius: p.radius_lg, clip_children: true })
-            v.col("list", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: tall }, style: sheet }) { mut v =>
+        v.col("place", ui.Box { w: .Hug, pad: ui.Insets { left: place.left, top: place.top, right: 0.0, bottom: 0.0 } }) { mut v =>
+            let sheet = v.style(card(t))
+            v.col("list", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: place.tall }, style: sheet }) { mut v =>
                 v.describe_label(label)
                 v.scroll("options", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                     v.col("items", ui.Box { pad: ui.Insets.all(p.space_1) }) { mut v =>
@@ -78,10 +70,4 @@ priv fn menu_row(key: str, item: wlkr_ui.Item, i: u64, count: u64, on: bool, f: 
         v.decorative()
     }
     v.on_input_masked(ui.InputMask.of(.Move)) { move _ => if aimed { .Pass } else { .Send(.Over(i)) } }
-}
-
-fn away(name: str, mut v: ui.View<wlkr_ui.Event>) {
-    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
-    v.button_box("away", "", .Fill, .Fill, clear, .Close)
-    v.describe_label(name)
 }

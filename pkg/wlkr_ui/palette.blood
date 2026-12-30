@@ -13,22 +13,19 @@ fn palette(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     let hits = results(w, query)
-    let veil = v.style(ui.Style { overlay: true, bg: .Some(t.scrim()) })
-    v.stack("palette", ui.Box { w: across(f, mut v), h: .Fill, style: veil }) { mut v =>
-        v.key(.Escape, ui.Mods {}, .Close)
+    layer("palette", "Close search", t.scrim(), .Close, f, mut v) { mut v =>
         v.key(.Enter, ui.Mods {}, .Land(f.aim))
         v.key(.Tab, ui.Mods {}, .Aim(1))
         v.key(.Tab, ui.Mods { shift: true }, .Aim(-1))
         chords(w, mut v)
-        away("Close search", mut v)
         v.col("place", ui.Box { align: .Center, pad: ui.Insets { left: 0.0, top: t.native.palette_top, right: 0.0, bottom: 0.0 } }) { mut v =>
-            let card = v.style(ui.Style { overlay: true, bg: .Some(p.surface_overlay), radius: p.radius_lg, clip_children: true })
-            v.col("card", ui.Box { w: .Fixed { pt: t.native.palette_w }, style: card }) { mut v =>
+            let sheet = v.style(card(t))
+            v.col("card", ui.Box { w: .Fixed { pt: t.native.palette_w }, style: sheet }) { mut v =>
                 ask(query, t, mut v)
                 let line = v.style(ui.Style { bg: .Some(wash(p.surface_overlay, p.border_subtle)) })
                 v.rect("edge", ui.Box { h: .Fixed { pt: p.control_border }, style: line })
                 v.decorative()
-                if hits.len() == 0 { nothing(query, t, mut v) } else { list(w, hits, f, mut v) }
+                if hits.len() == 0 { nothing(query, w, t, mut v) } else { list(w, hits, f, mut v) }
             }
         }
     }
@@ -56,11 +53,12 @@ priv fn ask(query: str, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn nothing(query: str, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn nothing(query: str, w: wlkr_ui.Window, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
     v.row("nothing", ui.Box { h: .Fixed { pt: p.control_h_lg + 2.0 * p.space_1 }, align: .Center, pad: ui.Insets.xy(p.space_4, 0.0) }) { mut v =>
         let style = v.style(words(REGULAR, p.text_md, t.soft(p.surface_overlay)))
-        v.text_box("words", "No settings match “${query}”", .Fill, .Hug, style)
+        let pages = w.tabs.any({ x => x.page.is_some() })
+        v.text_box("words", if pages { "Nothing matches “${query}”" } else { "No settings match “${query}”" }, .Fill, .Hug, style)
         v.describe_live_polite()
     }
 }
@@ -83,17 +81,18 @@ priv fn result(tab: wlkr_ui.Tab, hit: wlkr_ui.Hit, i: u64, count: u64, f: wlkr_u
     let style = v.style(ui.Style { bg: .Some(under), radius: nested(p.radius_lg, p.space_1, p.radius_md), pad: ui.Insets.xy(p.control_px_lg, 0.0) })
     v.row_ix(i, ui.Box { h: .Fixed { pt: p.control_h_lg }, align: .Center, gap: p.control_gap_lg, style }) { mut v =>
         v.on_click(.Land(i))
-        let name = match hit.at { .None => tab.label.clone(), .Some((s, r)) => "${tab.sections[s].rows[r].label}, ${tab.label}" }
+        let said = hit.label(tab)
+        let name = match said { .None => tab.label.clone(), .Some(own) => "${own}, ${tab.label}" }
         v.describe_label(name)
         v.describe(if aimed { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "${i + 1} of ${count}")
         let ink = if aimed { p.content_primary } else { t.soft(under) }
         v.system_symbol("icon", tab.icon, p.control_icon_md, p.control_icon_sm, 0, .Color { color: ink })
         v.decorative()
         let label = v.style(words(MEDIUM, p.text_md, ink))
-        match hit.at {
+        match said {
             .None => v.text_box("label", tab.label, .Fill, .Hug, label)
-            .Some((s, r)) => {
-                v.text_box("label", tab.sections[s].rows[r].label, .Fill, .Hug, label)
+            .Some(own) => {
+                v.text_box("label", own, .Fill, .Hug, label)
                 let place = v.style(words(REGULAR, p.text_sm, t.quiet(under)))
                 v.text("tab", tab.label, place)
             }

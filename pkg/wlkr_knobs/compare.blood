@@ -22,17 +22,17 @@ fn Stage.wanted(s: wlkr_knobs.Stage, at: u64, left: Vec<u64>, pass: wlkr_knobs.P
     false
 }
 
-fn Stage.look(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool, users: Vec<u64>) -> Vec<Vec<u64>> {
+fn Stage.look(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool, users: Vec<u64>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<Vec<u64>> {
     if s.poses[at].lands.is_some() {
         s.drawn += PROBE
-        let due = s.timer(at, theme)
+        let due = s.timer(at, theme, page)
         return [due.clone() for _i in users]
     }
-    if moving { s.travel(at, theme) } else { s.draw(at, theme) }
+    if moving { s.travel(at, theme, page) } else { s.draw(at, theme, page) }
     [s.seen(i, at) for i in users]
 }
 
-fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, mut told: Vec<wlkr_knobs.Told>) {
+fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, mut told: Vec<wlkr_knobs.Told>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     let missing: Vec<u64> = []
     for i in users {
         let have = false
@@ -40,7 +40,7 @@ fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, 
         if !have { missing.push(i) }
     }
     if missing.is_empty() { return }
-    let prints = s.look(at, s.theme.clone(), moving, missing)
+    let prints = s.look(at, s.theme.clone(), moving, missing, page)
     for i in 0..missing.len() { told.push(wlkr_knobs.Told { at, moving, seeker: missing[i], saw: prints[i].clone() }) }
 }
 
@@ -50,7 +50,7 @@ fn Stage.most(s: wlkr_knobs.Stage, group: Vec<u64>) -> u64 {
     out
 }
 
-fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: wlkr_knobs.Pass, from: u64, upto: u64, mut told: Vec<wlkr_knobs.Told>) -> Vec<u64> {
+fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: wlkr_knobs.Pass, from: u64, upto: u64, mut told: Vec<wlkr_knobs.Told>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<u64> {
     let theme = s.theme.clone()
     for token in group { put(mut theme, token, nudged(token, worth(s.theme, token), turn)) }
     let moving = pass == .Moving
@@ -59,8 +59,8 @@ fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec
     for at in from..std.num.min(upto, s.poses.len()) {
         if !s.wanted(at, left, pass) { continue }
         let watching = [i for i in left if s.seekers[i].poses.contains(at)]
-        s.known(at, moving, watching, mut told)
-        let now = s.look(at, theme, moving, watching)
+        s.known(at, moving, watching, mut told, page)
+        let now = s.look(at, theme, moving, watching, page)
         for w in 0..watching.len() {
             for t in told {
                 if t.at == at && t.moving == moving && t.seeker == watching[w] && t.saw != now[w] && !out.contains(watching[w]) { out.push(watching[w]) }

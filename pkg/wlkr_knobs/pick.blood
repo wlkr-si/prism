@@ -2,7 +2,7 @@ namespace wlkr_knobs
 
 fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
-    let wide = v.width() - l.frame.room
+    let wide = v.vp().w - l.frame.room
     let cover = v.style(ui.Style { overlay: true })
     v.stack("picking", ui.Box { w: .Fixed { pt: wide }, h: .Fill, style: cover }) { mut v =>
         v.key(.Escape, ui.Mods {}, asks("knobs:rest"))
@@ -22,7 +22,7 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
             let left = std.num.max(a.rect.x - far, 0.0)
             let top = std.num.max(a.rect.y - far, 0.0)
             let across = std.num.min(a.rect.right() + far, wide) - left
-            let down = std.num.min(a.rect.bottom() + far, v.height()) - top
+            let down = std.num.min(a.rect.bottom() + far, v.vp().h) - top
             v.col("line.place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left, top, right: 0.0, bottom: 0.0 } }) { mut v =>
                 v.decorative()
                 let line = v.style(ui.Style { overlay: true, blocks_input: false, radius: round, border_w: p.focus_width, border: .Some(p.focus_ring) })
@@ -33,7 +33,7 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
             let tag_h = p.space_5
             let above = top - p.space_1 - tag_h
             let below = top + down + p.space_1
-            let inside = above < p.space_1 && below + tag_h > v.height()
+            let inside = above < p.space_1 && below + tag_h > v.vp().h
             let y = if above >= p.space_1 { above } else if inside { top + p.space_2 } else { below }
             let x = std.num.max(std.num.min(if inside { left + (across - tag_w) / 2.0 } else { left }, wide - tag_w - p.space_1), p.space_1)
             v.col("tag.place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -70,7 +70,7 @@ priv fn corner_of(scene: ui.Scene<wlkr_ui.Event>, id: ui.Id, r: ui.Rect) -> f32 
 }
 
 priv fn shows(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, id: ui.Id, y: f32) -> bool {
-    for list in [wlkr_ui.page_id(l.win, l.frame.tab), wlkr_ui.result_list(), wlkr_ui.menu_list()] {
+    for list in [wlkr_ui.page_id(l.win, l.frame.tab), wlkr_ui.result_list(), wlkr_ui.menu_list(), wlkr_ui.over_list()] {
         if wlkr_ui.within(scene, id, list) && scene.rect_of(list) is .Some(r) && (y < r.y || y >= r.bottom()) { return false }
     }
     true

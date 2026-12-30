@@ -31,6 +31,25 @@ pub fn Row.with_hint(move r: wlkr_ui.Row, move hint: str) -> wlkr_ui.Row {
 
 pub fn Item.new(move key: str, move label: str) -> wlkr_ui.Item { wlkr_ui.Item { key: move key, label: move label } }
 
+pub fn Tab.own(move key: str, move label: str, move icon: str, move page: wlkr_ui.Page) -> wlkr_ui.Tab {
+    wlkr_ui.Tab { key: move key, label: move label, icon: move icon, page: .Some(move page) }
+}
+
+pub fn Part.new(move key: str, move label: str) -> wlkr_ui.Part { wlkr_ui.Part { key: move key, label: move label } }
+
+pub fn Part.with_also(move p: wlkr_ui.Part, move also: str) -> wlkr_ui.Part { wlkr_ui.Part { also: move also, ..p } }
+
+pub fn Part.in_group(move p: wlkr_ui.Part, move group: str, chosen: bool) -> wlkr_ui.Part { wlkr_ui.Part { group: move group, chosen, ..p } }
+
+pub fn Shortcut.cmd(move key: str, move label: str, ch: u32) -> wlkr_ui.Shortcut {
+    wlkr_ui.Shortcut { key: move key, label: move label, on: .Char { ch }, mods: ui.Mods { cmd: true } }
+}
+
+pub fn Size.usual() -> wlkr_ui.Size {
+    let n = wlkr_ui.Native {}
+    wlkr_ui.Size { w: n.window_w, h: n.window_h, min_w: n.window_min_w, min_h: n.window_min_h }
+}
+
 pub fn Appearance.read(key: str) -> wlkr_ui.Appearance {
     match key {
         "light" => .Light

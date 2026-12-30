@@ -20,6 +20,7 @@ pub struct State {
     drift: bool = false
     snap: bool = false
     undo: bool = true
+    chores: Chores = Chores {}
 }
 
 fn item(key: str, label: str) -> wlkr_ui.Item { wlkr_ui.Item.new(key.clone(), label.clone()) }
@@ -67,7 +68,7 @@ fn shortcuts() -> wlkr_ui.Tab {
     wlkr_ui.Tab { key: "shortcuts", label: "Shortcuts", icon: "keyboard", sections: [
         wlkr_ui.Section { rows: [
             wlkr_ui.Row.keys("find", "Search", "⌘K")
-            wlkr_ui.Row.keys("tabs", "Go to a tab", "⌘1 to ⌘4")
+            wlkr_ui.Row.keys("tabs", "Go to a tab", "⌘1 to ⌘5")
             wlkr_ui.Row.keys("between", "Move between tabs", "↑ ↓")
             wlkr_ui.Row.keys("next", "Next control", "Tab")
             wlkr_ui.Row.keys("close", "Close or let go", "Escape")
@@ -91,11 +92,15 @@ pub fn describe(s: State) -> wlkr_ui.Window {
         version: VERSION
         icon: "icon.png"
         appearance: wlkr_ui.Appearance.read(s.appearance)
-        tabs: [general(s), appearance(s), shortcuts(), labs(s)]
+        tabs: [general(s), appearance(s), shortcuts(), chores(s.chores), labs(s)]
+        over: over(s.chores)
+        notice: notice(s.chores)
+        waiting: s.chores.out > 0 && s.chores.asked == 0
     }
 }
 
-pub fn change(mut s: State, move c: wlkr_ui.Change) {
+pub fn change(mut s: State, move c: wlkr_ui.Change, mut out: Vec<wlkr_ui.Wish>) {
+    if !(c.value is .On(_) | .Pick(_)) && c.key != "name" { return s.chores.change(move c, mut out) }
     match move c.value {
         .On(on) => match c.key {
             "login" => s.login = on
@@ -119,12 +124,15 @@ pub fn change(mut s: State, move c: wlkr_ui.Change) {
             "text" => s.text = move to
             _ => {}
         }
-        .Text(text) => if c.key == "name" { s.name = move text }
+        .Text(text) => s.name = move text
+        _ => {}
     }
 }
 
+pub fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) { if p.at == "chores" || p.at == "sheet" { s.chores.draw(p, mut v) } }
+
 pub fn main() -> u8 {
     provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
-        wlkr_ui.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
+        wlkr_ui.run(State {}, |s| describe(s), |mut s, move c, mut out| change(mut s, move c, mut out), |s, p, mut v| draw(s, p, mut v))
     }
 }

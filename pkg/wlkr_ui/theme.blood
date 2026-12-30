@@ -62,6 +62,8 @@ pub fn washed(under: ui.Color, fill: ui.Color, amount: f32) -> ui.Color {
 pub const REGULAR: u8 = ui.FACE_USER
 pub const MEDIUM: u8 = ui.FACE_USER + 1
 pub const SEMIBOLD: u8 = ui.FACE_USER + 2
+pub const MONO: u8 = ui.FACE_USER + 3
+pub const FIGURES: u8 = ui.FACE_USER + 4
 
 pub fn font(face: u8, size: f32) -> ui.Font { ui.Font { face, size_pt: size } }
 

@@ -6,36 +6,86 @@ fn row_id(w: wlkr_ui.Window, tab: u64, section: u64, row: u64) -> ui.Id {
     page_id(w, tab).child("body").child("column").child(w.tabs[tab].sections[section].rows[row].key)
 }
 
-fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     let edge = ui.Insets { left: p.layout_sidebar_w, top: p.space_2, right: p.space_2, bottom: p.space_2 }
     v.col("panel", ui.Box { w: across(f, mut v), h: .Fill, pad: edge }) { mut v =>
         let sheet = v.style(ui.Style { bg: .Some(t.panel()), radius: p.radius_xl, clip_children: true })
         v.col(PAGE, ui.Box { w: .Fill, h: .Fill, style: sheet }) { mut v =>
-            header(w.tabs[f.tab].label, f, mut v)
-            v.scroll(page_key(w, f.tab), ui.Box { w: .Fill, h: .Fill }) { mut v =>
-                page(w, f, mut v)
+            header(w, f, mut v)
+            if w.tabs[f.tab].page is .Some(own) && own.fills {
+                v.col(page_key(w, f.tab), ui.Box { w: .Fill, h: .Fill }) { mut v => own_page(w, own, f, draw, mut v) }
+            } else {
+                v.scroll(page_key(w, f.tab), ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    if w.tabs[f.tab].page is .Some(own) { own_page(w, own, f, draw, mut v) } else { page(w, f, mut v) }
+                }
             }
         }
     }
 }
 
-priv fn column_box(t: wlkr_ui.Theme) -> ui.Box {
-    ui.Box { w: .Fill, max_w: t.native.column_w + 2.0 * reach(t) }
+priv fn column(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> f32 {
+    if w.tabs[f.tab].page is .Some(own) && own.wide { f.theme.native.wide_w } else { f.theme.native.column_w }
 }
 
-priv fn header(title: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn column_box(t: wlkr_ui.Theme, wide: f32) -> ui.Box {
+    ui.Box { w: .Fill, max_w: wide + 2.0 * reach(t) }
+}
+
+fn column_room(t: wlkr_ui.Theme, window: f32, wide: f32) -> f32 {
+    std.num.min(window - t.prism.layout_sidebar_w - t.prism.space_2 - 2.0 * t.prism.space_5, wide)
+}
+
+fn own_id(w: wlkr_ui.Window, tab: u64) -> ui.Id { page_id(w, tab).child("body").child("column") }
+
+priv fn own_page(w: wlkr_ui.Window, own: wlkr_ui.Page, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let side = p.space_5 - reach(t)
+    let foot = if own.fills { p.space_5 } else if w.notice is .Some(_) { p.space_8 + t.native.notice_h } else { p.space_8 }
+    let tall: ui.Sizing = if own.fills { .Fill } else { .Hug }
+    v.col("body", ui.Box { h: tall, align: .Center, pad: ui.Insets { left: side, top: p.space_2, right: side, bottom: foot } }) { mut v =>
+        v.col("column", column_box(t, column(w, f)).with_h(tall).with_pad_xy(reach(t), 0.0)) { mut v =>
+            let pace = motion.Spring { duration: p.duration_slow, bounce: 0.0 }
+            let here = own.parts.any({ x => x.key == f.landed })
+            let seen = v.spring("landed", if here { 1.0 } else { 0.0 }, motion.Token { enter: pace, exit: pace })
+            let at = ui.Rect.new(f.landed_at.x - p.space_2, f.landed_at.y - p.space_1, f.landed_at.w + 2.0 * p.space_2, f.landed_at.h + 2.0 * p.space_1)
+            let _ = v.paint_rect(ui.PaintRect { at, fill: washed(t.panel(), p.fill_hover, seen), radius: p.radius_md })
+            let room = ui.Size.new(column_room(t, f.view.w - f.room, column(w, f)), f.view.h - 2.0 * p.space_2 - t.native.header_h - p.space_2 - foot)
+            let pen = wlkr_ui.Pen.new(w.tabs[f.tab].key, f, t.panel(), room, 0.0, 0.0, p.space_2)
+            v.col("own", ui.Box { h: tall }) { mut v => draw(pen, mut v) }
+        }
+    }
+}
+
+priv fn aside(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let .Some(a) = (if w.tabs[f.tab].aside is .Some(_) { w.tabs[f.tab].aside } else { w.aside }) else { return }
+    let t = f.theme
+    let p = t.prism
+    let title = v.measure_text(w.tabs[f.tab].label, font(SEMIBOLD, p.text_xl))
+    let dot_w = if a.mood is .Some(_) { 2.0 * p.space_2 } else { 0.0 }
+    let room = column_room(t, f.view.w - f.room, column(w, f)) - std.f32.ceil(title) - p.space_4 - dot_w
+    let wide = std.num.min(std.f32.ceil(v.measure_text(a.text, font(REGULAR, p.text_sm))) + p.control_border, room)
+    v.row("aside", ui.Box { w: .Hug, align: .Center, gap: p.space_2 }) { mut v =>
+        if a.mood is .Some(mood) { dot(t, mood, mut v) }
+        let ink = v.style(words(REGULAR, p.text_sm, t.soft(t.panel())))
+        v.text_box("words", a.text, .Fixed { pt: wide }, .Hug, ink)
+    }
+}
+
+priv fn header(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     let lift = t.native.header_h - 2.0 * (t.native.lights_center - p.space_2)
     let side = p.space_5 - reach(t)
     v.stack("header", ui.Box { h: .Fixed { pt: t.native.header_h } }) { mut v =>
         v.col("place", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: lift } }) { mut v =>
-            v.row("column", column_box(t).with_h(.Fill).with_align(.Center).with_pad_xy(reach(t), 0.0)) { mut v =>
+            v.row("column", column_box(t, column(w, f)).with_h(.Fill).with_align(.Center).with_gap(p.space_4).with_pad_xy(reach(t), 0.0)) { mut v =>
                 let style = v.style(words(SEMIBOLD, p.text_xl, p.content_primary))
-                v.text_box("title", title, .Fill, .Hug, style)
+                v.text_box("title", w.tabs[f.tab].label, .Fill, .Hug, style)
                 v.describe_heading()
+                aside(w, f, mut v)
             }
         }
         v.col("edge", ui.Box { h: .Fill, justify: .End }) { mut v =>
@@ -53,7 +103,7 @@ priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>)
     let side = p.space_5 - reach(t)
     let edge = ui.Insets { left: side, top: p.space_2, right: side, bottom: p.space_8 }
     v.col("body", ui.Box { align: .Center, pad: edge }) { mut v =>
-        v.col("column", column_box(t)) { mut v =>
+        v.col("column", column_box(t, t.native.column_w)) { mut v =>
             for i in 0..w.tabs[f.tab].sections.len() {
                 if i > 0 { v.row_at("gap", i, ui.Box { h: .Fixed { pt: p.space_4 } }) { mut _v => } }
                 section(w.tabs[f.tab].sections[i], i, f, mut v)

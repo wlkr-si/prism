@@ -4,6 +4,7 @@ namespace wlkr_ui
 pub struct Hit {
     pub tab: u64
     pub at: Option<(u64, u64)>
+    pub part: Option<u64> = .None
 }
 
 @derive(Copy)
@@ -16,6 +17,14 @@ pub fn results(w: wlkr_ui.Window, query: str) -> Vec<wlkr_ui.Hit> {
         if terms.len() > 0 {
             let score = rank(terms, folded(w.tabs[i].label), [])
             if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .None }, score }) }
+        }
+        if w.tabs[i].page is .Some(page) {
+            for p in 0..page.parts.len() {
+                if page.parts[p].label.is_empty() { continue }
+                let score = if terms.is_empty() { 1 } else { rank(terms, folded(page.parts[p].label), [folded(w.tabs[i].label), folded(page.parts[p].also)]) }
+                if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .None, part: .Some(p) }, score }) }
+            }
+            continue
         }
         for s in 0..w.tabs[i].sections.len() {
             for r in 0..w.tabs[i].sections[s].rows.len() {
@@ -79,4 +88,11 @@ priv fn push_bare(mut out: str, c: std.text.Char) {
         .Some(.Single(a)) => push_bare(mut out, a)
         .None => if std.text.mark_kind(c) is .None { out.push_char(c) }
     }
+}
+
+
+fn Hit.label(h: wlkr_ui.Hit, tab: wlkr_ui.Tab) -> Option<str> {
+    if h.part is .Some(i) && tab.page is .Some(page) { return .Some(page.parts[i].label.clone()) }
+    let .Some((s, r)) = h.at else { return .None }
+    .Some(tab.sections[s].rows[r].label.clone())
 }

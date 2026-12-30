@@ -23,7 +23,7 @@ fn control(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
         .Switch { on } => switch(r, on, f, mut v)
         .Choice { at, of } => choice(r, at, of, f, mut v)
         .Picker { at, of } => picker(r, at, of, f, mut v)
-        .Field { text, hint } => field(r, text, hint, f, mut v)
+        .Field { text, hint } => row_field(r, text, hint, f, mut v)
         .Keys { text } => keys(text, f, mut v)
     }
 }
@@ -71,16 +71,15 @@ priv fn switch(r: wlkr_ui.Row, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_u
 
 priv fn choice_room(t: wlkr_ui.Theme, window: f32) -> f32 {
     let p = t.prism
-    let column = std.num.min(window - p.layout_sidebar_w - p.space_2 - 2.0 * p.space_5, t.native.column_w)
-    column - t.native.label_min_w - p.space_4 - t.halo()
+    column_room(t, window, t.native.column_w) - t.native.label_min_w - p.space_4 - t.halo()
 }
 
-priv fn choice_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, spare: f32, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing {
+priv fn choice_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, spare: f32, least: f32, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing {
     let p = t.prism
     let wide = p.space_0_5
     for item in of { wide += std.f32.ceil(v.measure_text(item.label, font(MEDIUM, p.control_text_sm))) + 2.0 * p.control_px_sm + p.space_0_5 }
-    if wide <= choice_room(t, t.native.window_min_w) { return .Hug }
-    let room = choice_room(t, v.width() - spare)
+    if wide <= choice_room(t, std.num.min(t.native.window_min_w, least)) { return .Hug }
+    let room = choice_room(t, v.vp().w - spare)
     if wide <= room { .Hug } else { .Fixed { pt: room + 2.0 * t.halo() } }
 }
 
@@ -91,7 +90,7 @@ priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
     let lit = false
     for item in of { if f.focus == track_id.child(item.key) { lit = true } }
     let ring = v.style(t.ring(lit && f.landed != r.key, p.radius_md))
-    let w = choice_width(of, t, f.room, mut v)
+    let w = choice_width(of, t, f.room, f.least, mut v)
     let each: ui.Sizing = if w is .Hug { .Hug } else { .Fill }
     v.row("ring", ui.Box { w, style: ring }) { mut v =>
         let under = wash(t.panel(), p.fill_subtle)
@@ -147,7 +146,7 @@ priv fn picker(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
     }
 }
 
-priv fn field(r: wlkr_ui.Row, text: str, hint: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn row_field(r: wlkr_ui.Row, text: str, hint: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     let id = v.scope_id().child("ring").child("press")
@@ -155,18 +154,7 @@ priv fn field(r: wlkr_ui.Row, text: str, hint: str, f: wlkr_ui.Frame, mut v: ui.
     let awake = glow(mut v, t, "awake", v.is_hovered(id))
     let ring = v.style(t.ring(false, p.radius_md))
     v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
-        let bg = if typing > 0.0 { washed(t.panel(), p.fill_hover, typing) } else { washed(t.panel(), p.fill_subtle, awake) }
-        let style = v.style(ui.Style {
-            bg: .Some(bg)
-            hover_bg: .Some(bg)
-            pressed_bg: .Some(bg)
-            radius: p.radius_md
-            pad: ui.Insets.xy(p.space_2, 0.0)
-            font: font(MEDIUM, p.control_text_sm)
-            text_align: .Some(.Right)
-            color: .Some(if text.len() == 0 { t.quiet(wash(t.panel(), p.fill_hover)) } else { p.content_primary })
-            caret_ink: .Some(p.focus_ring)
-        })
+        let style = v.style(field_style(t, t.quiet(wash(t.panel(), p.fill_hover)), text, p.control_text_sm, typed_wash(t.panel(), t, typing, awake)))
         let spec = ui.FieldSpec { w: .Fixed { pt: t.native.field_w }, h: .Fixed { pt: p.control_h_sm }, style }
         v.field("press", hint, text, spec, |move typed| wlkr_ui.Event.Set(wlkr_ui.Change { key: r.key.clone(), value: .Text(typed) }))
         v.describe_label(r.label)

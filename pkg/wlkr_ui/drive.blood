@@ -13,6 +13,9 @@ pub enum Step {
     Size { w: u32, h: u32 }
     System(bool)
     Wait(u64)
+    See(str)
+    Slide { name: str, dx: f32, dy: f32 }
+    Folder(str)
     Ask(str)
 }
 
@@ -20,8 +23,8 @@ pub struct Order {
     pub verb: wlkr_ui.Verb
     pub json: bool = false
     pub out: str = ""
-    pub w: f32
-    pub h: f32
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
     pub steps: Vec<wlkr_ui.Step> = []
     pub live: bool = false
     pub front: bool = false
@@ -34,6 +37,7 @@ pub struct Order {
 
 pub enum Act {
     Frame(u64)
+    Rest
     Feed(ui.Input)
     Done
 }
@@ -49,6 +53,8 @@ pub struct Drive {
     tries: u64 = 0
     inputs: Vec<ui.Input> = []
     until: u64 = 0
+    since: u64 = 0
+    looking: bool = false
     rest: wlkr_ui.Spot = wlkr_ui.Spot {}
     down: bool = false
     fed: u64 = 0
@@ -67,6 +73,9 @@ const FRAME_NS: u64 = 16_666_667
 const SETTLE_FRAMES: u64 = 600
 const MOST_TRIES: u64 = 8
 const STEP_NS: u64 = 12_000_000_000
+const PATIENT_NS: u64 = 10_000_000_000
+const LOOKING_NS: u64 = 30_000_000_000
+const SLIDES: u64 = 4
 
 @derive(std.Json)
 pub struct Note {
@@ -130,7 +139,18 @@ pub struct Shot {
     pub dark: bool
     pub screen: Vec<wlkr_ui.Seen>
     pub names: Vec<str>
+    @std.Json(omit_empty) pub would: Vec<str>
     @std.Json(omit_empty) pub note: str
+}
+
+@derive(std.Json)
+pub struct PartSeen {
+    pub key: str
+    pub role: str
+    pub label: str
+    @std.Json(omit_empty) pub value: str
+    @std.Json(omit_empty) pub state: Vec<str>
+    pub drawn: bool
 }
 
 @derive(std.Json)
@@ -173,6 +193,11 @@ pub struct Status {
     pub width: i64
     pub height: i64
     pub settings: Vec<wlkr_ui.Setting>
+    @std.Json(omit_empty) pub parts: Vec<wlkr_ui.PartSeen>
+    @std.Json(omit_empty) pub aside: str
+    @std.Json(omit_empty) pub notice: str
+    pub waiting: bool
+    @std.Json(omit_empty) pub would: Vec<str>
     @std.Json(omit_empty) pub note: str
 }
 
@@ -209,24 +234,28 @@ fn Guide.own() -> wlkr_ui.Guide {
             note("help", "Say all this in words.")
         ]
         steps: [
-            note("press:NAME", "Scroll to it if needed and click its centre.")
+            note("press:NAME", "Scroll to it if needed and click its centre. On a part that takes text, that puts the cursor there.")
             note("key:CHORD", "Press keys, such as cmd+k, down, shift+tab, return, escape, cmd+2 or pagedown.")
-            note("type:TEXT", "Type into the focused field.")
+            note("type:TEXT", "Type into the focused field. A real line break in TEXT is the Return key.")
             note("set:KEY=VALUE", "Change a setting by its row key.")
             note("wheel:POINTS", "Scroll the middle of the page. Positive goes down.")
             note("move:NAME", "Scroll to it if needed and rest the pointer on it.")
             note("size:WxH", "Resize the window.")
             note("system:light or system:dark", "Act as if macOS changed its appearance. Not with --live.")
             note("wait:MS", "Let time pass. As the last step it catches the screen midway.")
+            note("waitfor:WORDS", "Wait until those words are on screen, for 30 seconds at most. Capitals do not matter.")
+            note("slide:NAME=X,Y", "Press a part that can be dragged, move that many points right and down, and let go.")
+            note("folder:PATH", "Answer the app when it asks for a folder. Without this step it hears that nobody chose one.")
         ]
         names: [
             note("search", "The search button.")
             note("tab.KEY", "A tab.")
             note("ROW", "A switch, picker or field, by its row key.")
             note("ROW.OPTION", "A segmented choice, or an option in an open menu.")
+            note("PART", "A part of an app's own page, of what is open over it, or an action of the notice at its foot, by the app's key. status --json lists them.")
             note("query", "The field of an open search.")
             note("result.N", "A result of an open search, counted from 1.")
-            note("away", "The space around an open menu or search. A press there closes it.")
+            note("away", "The space around an open menu, search or sheet. A press there closes it.")
         ]
         errors: [
             refusal(2, "bad_command", "The command or an option is wrong.")
@@ -238,6 +267,8 @@ fn Guide.own() -> wlkr_ui.Guide {
             refusal(4, "covered", "Something lies over it.")
             refusal(4, "not_pressable", "It is on screen and does not take a press.")
             refusal(4, "read_only", "That row only shows something.")
+            refusal(4, "not_seen", "The words waited for did not appear in time.")
+            refusal(4, "not_asked", "The app has not asked for a folder.")
             refusal(4, "no_field", "No field is focused to type into.")
             refusal(1, "no_resources", "The app is not inside its bundle.")
             refusal(1, "missing_font", "A font is not in the bundle.")
@@ -264,16 +295,26 @@ fn Guide.own() -> wlkr_ui.Guide {
 fn wrong(exit: u8, code: str, message: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit, code: code.clone(), message: message.clone() } }
 
 fn size_of(text: str) -> (u32, u32) fails { wlkr_ui.Fault } {
-    let native = wlkr_ui.Native {}
     let sides = text.split("x")
     if sides.len() == 2 {
         let w = std.num.parse_u64(sides[0]) ?? 0
         let h = std.num.parse_u64(sides[1]) ?? 0
-        if w >= native.window_min_w.to_u64() && h >= native.window_min_h.to_u64() && w <= 4096 && h <= 4096 {
-            return (w.to_u32(), h.to_u32())
+        if w > 0 && h > 0 && w <= MOST_SIDE && h <= MOST_SIDE { return (w.to_u32(), h.to_u32()) }
+    }
+    fail wrong(2, "bad_value", "The size \"$text\" should be WxH in points, $MOST_SIDE at most each way.")
+}
+
+const MOST_SIDE: u64 = 4_096
+
+fn Order.fit(o: wlkr_ui.Order, win: wlkr_ui.Window) fails { wlkr_ui.Fault } {
+    let least = win.size
+    let asked: Vec<(f32, f32)> = if o.w > 0.0 { [(o.w, o.h)] } else { [] }
+    for s in o.steps { if s is .Size { w, h } { asked.push((w.to_f32(), h.to_f32())) } }
+    for (w, h) in asked {
+        if w < least.min_w || h < least.min_h {
+            fail wrong(2, "bad_value", "The size \"${w.to_u64()}x${h.to_u64()}\" should be WxH in points, from ${least.min_w.to_u64()}x${least.min_h.to_u64()} to ${MOST_SIDE}x$MOST_SIDE.")
         }
     }
-    fail wrong(2, "bad_value", "The size \"$text\" should be WxH in points, from ${native.window_min_w.to_u64()}x${native.window_min_h.to_u64()} to 4096x4096.")
 }
 
 fn chord_of(text: str) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
@@ -320,15 +361,26 @@ pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.
     let kind = text[0..colon]
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
     if colon < text.len() && !rest.is_empty() && tool.kinds.contains(kind) { return .Ask(text.clone()) }
-    let known: Vec<str> = ["press", "key", "type", "set", "wheel", "move", "size", "system", "wait"]
+    let known: Vec<str> = ["press", "key", "type", "set", "wheel", "move", "size", "system", "wait", "waitfor", "slide", "folder"]
     if !known.contains(kind) || colon == text.len() {
-        fail wrong(2, "bad_step", "\"$text\" is not a step. Steps are press:NAME, key:CHORD, type:TEXT, set:KEY=VALUE, wheel:POINTS, move:NAME, size:WxH, system:light, system:dark and wait:MS.")
+        fail wrong(2, "bad_step", "\"$text\" is not a step. Steps are press:NAME, key:CHORD, type:TEXT, set:KEY=VALUE, wheel:POINTS, move:NAME, size:WxH, system:light, system:dark, wait:MS, waitfor:WORDS, slide:NAME=X,Y and folder:PATH.")
     }
     if rest.is_empty() { fail wrong(2, "bad_value", "The step \"$text\" needs something after the colon.") }
     match kind {
         "press" => .Press(move rest)
         "move" => .Move(move rest)
         "type" => .Type(move rest)
+        "waitfor" => .See(move rest)
+        "folder" => .Folder(move rest)
+        "slide" => {
+            let equals = rest.find("=") ?? 0
+            let after = rest[std.num.min(equals + 1, rest.len())..].clone()
+            let sides = after.split(",")
+            let far: Vec<f32> = []
+            for s in sides { if (try std.num.parse_f64(s)) is .Ok(x) { far.push(x.to_f32()) } }
+            if equals == 0 || sides.len() != 2 || far.len() != 2 { fail wrong(2, "bad_value", "The step \"$text\" should be slide:NAME=X,Y in points.") }
+            .Slide { name: rest[0..equals].clone(), dx: far[0], dy: far[1] }
+        }
         "key" => chord_of(rest)?
         "size" => {
             let (w, h) = size_of(rest)?
@@ -356,10 +408,7 @@ pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.
     }
 }
 
-pub fn Order.of(verb: wlkr_ui.Verb) -> wlkr_ui.Order {
-    let native = wlkr_ui.Native {}
-    wlkr_ui.Order { verb, w: native.window_w, h: native.window_h }
-}
+pub fn Order.of(verb: wlkr_ui.Verb) -> wlkr_ui.Order { wlkr_ui.Order { verb } }
 
 pub fn Order.read(args: Vec<str>, tool: wlkr_ui.Tool) -> Result<wlkr_ui.Order, wlkr_ui.Fault> { try read_order(args, tool) }
 
@@ -421,6 +470,7 @@ fn Order.limit(o: wlkr_ui.Order) -> u64 {
         ns += STEP_NS + (match s {
             .Wait(ms) => ms * 1_000_000
             .Type(text) => text.len() * 2 * FRAME_NS
+            .See(_) => LOOKING_NS
             _ => 0
         })
     }
@@ -436,7 +486,7 @@ fn find_stop(stops: Vec<wlkr_ui.Stop>, name: str) -> Option<ui.Id> {
     .None
 }
 
-fn Desk.place(mut d: wlkr_ui.Desk, name: str) -> Option<ui.Rect> fails { wlkr_ui.Fault } {
+fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> fails { wlkr_ui.Fault } {
     let stops = wlkr_ui.stops(d.live.win, d.live.frame)
     let .Some(id) = find_stop(stops, name) else {
         if find_stop(wlkr_ui.under(d.live.win, mut d.live.frame), name) is .Some(_) {
@@ -452,10 +502,11 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str) -> Option<ui.Rect> fails { wlkr_ui
     d.drive.tries = 0
     let .Some(whole) = d.w.rect_of(id) else { fail wrong(4, "not_pressable", "\"$name\" is listed but not drawn.") }
     let edge = d.live.frame.theme.prism.space_4
-    let around = id == away_id("menu") || id == away_id("palette")
+    let around = id == away_id("menu") || id == away_id("palette") || id == away_id("over")
     let r = if around { ui.Rect.new(whole.x, whole.bottom() - edge, edge, edge) } else { whole }
     let x = r.x + r.w / 2.0
     let y = r.y + r.h / 2.0
+    if !presses && d.takes(id) is .Nothing { return .Some(r) }
     match d.w.pick(.Control, x, y) {
         .Some(p) => {
             if p.target.owner.key != id.bits { fail wrong(4, "covered", "Something else lies over the centre of \"$name\".") }
@@ -463,6 +514,18 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str) -> Option<ui.Rect> fails { wlkr_ui
         .None => fail wrong(4, "not_pressable", "Nothing takes a press at the centre of \"$name\".")
     }
     .Some(r)
+}
+
+fn Desk.takes(d: wlkr_ui.Desk, id: ui.Id) -> wlkr_ui.Takes {
+    for s in d.live.frame.parts { if s.id == id { return s.takes } }
+    for s in d.live.frame.over { if s.id == id { return s.takes } }
+    .Press
+}
+
+fn Desk.sees(d: wlkr_ui.Desk, words: str) -> bool {
+    let want = std.text.lower(words)
+    for n in d.screen() { if std.text.lower(n.text).contains(want) || std.text.lower(n.value).contains(want) { return true } }
+    false
 }
 
 fn change_of(win: wlkr_ui.Window, key: str, value: str) -> wlkr_ui.Change fails { wlkr_ui.Fault } {
@@ -518,11 +581,17 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
         d.drive.now += FRAME_NS
         return .Frame(d.drive.now)
     }
+    if !waits && d.live.win.waiting && ui.WindowHost.now_ns() < d.drive.since + PATIENT_NS { return .Rest }
     if ended { return .Done }
     let step = d.order.steps[d.drive.at].clone()
     d.drive.held = step is .Wait(_)
     try {
-        if d.take_step(step)? { d.drive.at += 1 }
+        let done = d.take_step(step)?
+        if d.drive.looking { return .Rest }
+        if done {
+            d.drive.at += 1
+            d.drive.since = ui.WindowHost.now_ns()
+        }
         d.drive.frames = std.num.max(d.drive.frames, 1)
         d.drive.spent = 0
         .Frame(d.drive.now)
@@ -537,7 +606,7 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
 fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     match step {
         .Press(name) | .Move(name) => {
-            let .Some(r) = d.place(name)? else { return false }
+            let .Some(r) = d.place(name, step is .Press(_))? else { return false }
             let x = r.x + r.w / 2.0
             let y = r.y + r.h / 2.0
             d.drive.inputs.push(.Move { x, y })
@@ -549,12 +618,33 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
         }
         .Key { key, mods } => d.drive.inputs.push(.Key { key, mods })
         .Type(text) => {
-            if d.w.field_route(d.w.focused()) is .None { fail wrong(4, "no_field", "No field is focused, so \"$text\" has nowhere to go. Press one first.") }
+            if d.w.field_route(d.w.focused()) is .None && !(d.takes(d.w.focused()) is .Raw) { fail wrong(4, "no_field", "No field is focused, so \"$text\" has nowhere to go. Press one first.") }
             for c in text.chars() {
                 let ch: u32 = c
-                d.drive.inputs.push(.Key { key: if ch == 32 { .Space } else { .Char { ch } } })
+                d.drive.inputs.push(.Key { key: if ch == 32 { .Space } else if ch == '\n' { .Enter } else { .Char { ch } } })
             }
         }
+        .See(words) => {
+            let now = ui.WindowHost.now_ns()
+            if !d.drive.looking { d.drive.since = now }
+            d.drive.looking = !d.sees(words)
+            if d.drive.looking && now > d.drive.since + LOOKING_NS {
+                d.drive.looking = false
+                fail wrong(4, "not_seen", "\"$words\" did not appear within ${LOOKING_NS / 1_000_000_000} seconds.")
+            }
+            return !d.drive.looking
+        }
+        .Slide { name, dx, dy } => {
+            let .Some(r) = d.place(name, true)? else { return false }
+            let x = r.x + r.w / 2.0
+            let y = r.y + r.h / 2.0
+            d.drive.inputs.push(.Move { x, y })
+            d.drive.inputs.push(.Down { x, y })
+            for i in 1..=SLIDES { d.drive.inputs.push(.Move { x: x + dx * i.to_f32() / SLIDES.to_f32(), y: y + dy * i.to_f32() / SLIDES.to_f32() }) }
+            d.drive.inputs.push(.Up { x: x + dx, y: y + dy })
+            d.drive.inputs.push(.Move { x: d.drive.rest.x, y: d.drive.rest.y })
+        }
+        .Folder(path) => if !d.choose(.Some(path.clone())) { fail wrong(4, "not_asked", "The app has not asked for a folder, so \"$path\" answers nothing.") }
         .Set { key, value } => {
             let c = change_of(d.live.win, key, value)?
             let cmds = ui.Cmds.new<wlkr_ui.Event>()
@@ -687,12 +777,36 @@ pub fn settings(win: wlkr_ui.Window) -> Vec<wlkr_ui.Setting> {
     out
 }
 
+fn Desk.parts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.PartSeen> {
+    let out: Vec<wlkr_ui.PartSeen> = []
+    let spots = d.live.frame.parts.clone()
+    if d.live.win.over is .Some(_) { spots = d.live.frame.over.clone() }
+    if d.live.win.notice is .Some(n) { for a in n.actions { spots.push(wlkr_ui.Named { key: a.key.clone(), id: notice_action(a.key), takes: .Press }) } }
+    let bytes = d.w.a11y.curr.name_bytes()
+    for s in spots {
+        let x = wlkr_ui.PartSeen { key: s.key.clone(), role: "", label: "", value: "", state: [], drawn: !s.id.is_none() }
+        if d.w.a11y.node(s.id) is .Some(n) {
+            x.role = role_name(n.role.raw())
+            x.label = label_of(bytes, n.label_at, n.label_len)
+            x.value = label_of(bytes, n.value_at, n.value_len)
+            x.state = state_of(n.flags, s.id == d.w.focused())
+        }
+        out.push(move x)
+    }
+    out
+}
+
 fn Desk.opened(d: wlkr_ui.Desk) -> wlkr_ui.Opened {
     let f = d.live.frame
     let (kind, query, at, lead): (str, str, u64, str) = match (f.query, f.menu) {
         (.Some(q), _) => ("search", q.clone(), f.aim, "result.")
         (.None, .Some(m)) => ("menu", m.clone(), f.point, "$m.")
-        (.None, .None) => return wlkr_ui.Opened { kind: "", query: "", at: "", items: [] }
+        (.None, .None) => {
+            let .Some(o) = d.live.win.over else { return wlkr_ui.Opened { kind: "", query: "", at: "", items: [] } }
+            let at = ""
+            for s in f.over { if s.id == d.w.focused() { at = s.key.clone() } }
+            return wlkr_ui.Opened { kind: "over", query: o.key.clone(), at: move at, items: [note(x.key, x.label) for x in d.parts()] }
+        }
     }
     let items: Vec<wlkr_ui.Note> = []
     for s in wlkr_ui.stops(d.live.win, f) {
@@ -723,6 +837,11 @@ pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
         width: whole(d.w.vp().w - f.room)
         height: whole(d.w.vp().h)
         settings: wlkr_ui.settings(win)
+        parts: d.parts()
+        aside: if win.tabs[f.tab].aside is .Some(a) { a.text.clone() } else if win.aside is .Some(a) { a.text.clone() } else { "" }
+        notice: if win.notice is .Some(n) { n.text.clone() } else { "" }
+        waiting: win.waiting
+        would: d.would.clone()
         note: d.note.clone()
     }
 }
@@ -759,6 +878,7 @@ fn Answer.screen(mut a: wlkr_ui.Answer, s: wlkr_ui.Shot) {
         if !n.name.is_empty() { line.push(" [${n.name}]") }
         a.say("${line} at ${n.x},${n.y} ${n.w}x${n.h}")
     }
+    for x in s.would { a.say("would $x") }
 }
 
 fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
@@ -768,6 +888,17 @@ fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
         a.say("${s.open.kind} open on \"${s.open.query}\"")
         for n in s.open.items { a.say("  ${n.name} ${n.about}${if n.name == s.open.at { " (selected)" } else { "" }}") }
     }
+    if !s.aside.is_empty() { a.say("beside the title \"${s.aside}\"") }
+    if !s.notice.is_empty() { a.say("notice \"${s.notice}\"") }
+    if s.waiting { a.say("still waiting for something") }
+    for x in s.parts {
+        let line = "${x.key}: ${x.role} \"${x.label}\""
+        if !x.value.is_empty() { line.push(" = ${x.value}") }
+        if !x.state.is_empty() { line.push(" (${std.text.join(x.state, ", ")})") }
+        if !x.drawn { line.push(" listed and not drawn") }
+        a.say(line)
+    }
+    for x in s.would { a.say("would $x") }
     for x in s.settings {
         let line = "${x.key} = ${x.value}"
         if !x.options.is_empty() { line.push(" of ${std.text.join(x.options, ", ")}") }
@@ -792,6 +923,7 @@ pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, st
         dark: d.live.frame.theme.dark
         screen: d.screen()
         names: names_of(wlkr_ui.stops(d.live.win, d.live.frame))
+        would: d.would.clone()
         note: d.note.clone()
     }
 }
@@ -826,6 +958,7 @@ pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost,
 }
 
 pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
+    d.errands.close()
     d.door.close()
     d.sh.close()
     let last = d.said.clone() ?? a
