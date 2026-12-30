@@ -16,7 +16,7 @@ export type Ramp = { name: string; steps: [step: string, hex: string][] }
 export const ramps: Ramp[] = [
   { name: "gray", steps: [
     ["0", "#ffffff"], ["25", "#f7f7f7"], ["50", "#fafafa"], ["100", "#f3f3f3"], ["150", "#ebebeb"], ["200", "#dedede"], ["300", "#c4c4c4"],
-    ["400", "#a0a0a0"], ["500", "#8a8a8a"], ["550", "#757575"], ["600", "#696969"], ["700", "#4d4d4d"], ["800", "#343434"], ["850", "#262626"],
+    ["400", "#a0a0a0"], ["500", "#8a8a8a"], ["550", "#707070"], ["600", "#696969"], ["700", "#4d4d4d"], ["800", "#343434"], ["850", "#262626"],
     ["900", "#191919"], ["925", "#141414"], ["950", "#0a0a0a"], ["1000", "#010101"],
   ] },
   { name: "green", steps: [
@@ -58,7 +58,7 @@ export const colour: Group[] = [
     { name: "content-inverse", value: { light: c("gray", "0"), dark: c("gray", "1000") }, role: "Text on a primary action fill." },
   ] },
   { id: "border", title: "Border", description: "Hairlines that separate and outline.", tokens: [
-    { name: "border-subtle", value: { light: c("gray", "150"), dark: c("gray", "850") }, role: "Dividers inside a surface, where space alone is not enough." },
+    { name: "border-subtle", value: { light: mix("content-primary", 8), dark: mix("content-primary", 15) }, role: "Dividers inside a surface, where space alone is not enough. A wash, so it shows on a menu as well as on the page." },
     { name: "border-default", value: { light: c("gray", "200"), dark: c("gray", "800") }, role: "The line under a field, and the edge of a floating panel." },
     { name: "border-strong", value: { light: c("gray", "300"), dark: c("gray", "700") }, role: "That line under the pointer." },
   ] },
