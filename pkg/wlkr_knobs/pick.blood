@@ -1,0 +1,83 @@
+namespace wlkr_knobs
+
+fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+    let p = t.prism
+    let wide = v.width() - l.frame.room
+    let cover = v.style(ui.Style { overlay: true })
+    v.stack("picking", ui.Box { w: .Fixed { pt: wide }, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, asks("knobs:rest"))
+        let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+        v.rect("glass", ui.Box { w: .Fill, h: .Fill, style: clear })
+        v.on_input_masked(ui.InputMask.of(.Move).with(.Down).with(.Leave)) { move e =>
+            match e.kind {
+                .Move => .Send(asks("over:${e.x},${e.y}"))
+                .Down { button, .. } => if button is .Left { .Send(asks("take:${e.x},${e.y}")) } else { .Take }
+                .Leave => .Send(asks("over:"))
+                _ => .Pass
+            }
+        }
+        if k.panel.aim is .Some(a) {
+            let far = p.focus_width + p.focus_offset
+            let left = std.num.max(a.rect.x - far, 0.0)
+            let top = std.num.max(a.rect.y - far, 0.0)
+            let across = std.num.min(a.rect.right() + far, wide) - left
+            let down = std.num.min(a.rect.bottom() + far, v.height()) - top
+            v.col("line.place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left, top, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.decorative()
+                let line = v.style(ui.Style { overlay: true, blocks_input: false, radius: p.radius_md + p.focus_offset, border_w: p.focus_width, border: .Some(p.focus_ring) })
+                v.rect("line", ui.Box { w: .Fixed { pt: across }, h: .Fixed { pt: down }, style: line })
+            }
+            let face = wlkr_ui.font(wlkr_ui.MEDIUM, p.text_xs)
+            let tag_w = std.f32.ceil(v.measure_text(a.name, face)) + 2.0 * p.space_2
+            let tag_h = p.space_5
+            let above = top - p.space_1 - tag_h
+            let y = if above >= p.space_1 { above } else if top + down + p.space_1 + tag_h <= v.height() { top + down + p.space_1 } else { top + p.space_2 }
+            let x = std.num.max(std.num.min(left, wide - tag_w - p.space_1), p.space_1)
+            v.col("tag.place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.decorative()
+                let tag = v.style(ui.Style { overlay: true, blocks_input: false, bg: .Some(p.action_primary), radius: p.radius_sm, pad: ui.Insets.xy(p.space_2, 0.0) })
+                v.row("tag", ui.Box { w: .Fixed { pt: tag_w }, h: .Fixed { pt: tag_h }, align: .Center, style: tag }) { mut v =>
+                    let words = v.style(wlkr_ui.words(wlkr_ui.MEDIUM, p.text_xs, p.action_primary_ink))
+                    v.text("name", a.name, words)
+                }
+            }
+        }
+    }
+}
+
+fn under(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, x: f32, y: f32) -> Option<wlkr_knobs.Aim> {
+    let best: Option<wlkr_knobs.Aim> = .None
+    let least = std.f32.INFINITY
+    for part in parts(l) {
+        let .Some(r) = scene.rect_of(part.id) else { continue }
+        if x < r.x || x >= r.right() || y < r.y || y >= r.bottom() || r.w * r.h >= least { continue }
+        if !shows(l, scene, part.id, y) { continue }
+        least = r.w * r.h
+        best = .Some(wlkr_knobs.Aim { name: part.name.clone(), rect: r })
+    }
+    best
+}
+
+priv fn shows(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, id: ui.Id, y: f32) -> bool {
+    let page = wlkr_ui.page_id(l.win, l.frame.tab)
+    if !wlkr_ui.within(scene, id, page) { return true }
+    let .Some(r) = scene.rect_of(page) else { return true }
+    y >= r.y && y < r.bottom()
+}
+
+fn spot_of(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, name: str) -> Option<(f32, f32)> {
+    for part in parts(l) {
+        if part.name != name { continue }
+        let r = scene.rect_of(part.id)?
+        for down in 1..SPOTS {
+            for along in 1..SPOTS {
+                let x = r.x + r.w * along.to_f32() / SPOTS.to_f32()
+                let y = r.y + r.h * down.to_f32() / SPOTS.to_f32()
+                if under(l, scene, x, y) is .Some(a) && a.name == name { return .Some((x, y)) }
+            }
+        }
+    }
+    .None
+}
+
+const SPOTS: u64 = 12

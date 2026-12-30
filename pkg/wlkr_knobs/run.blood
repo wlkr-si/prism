@@ -1,7 +1,10 @@
 namespace wlkr_knobs
 
 impl wlkr_ui.Side for wlkr_knobs.Knobs {
-    fn draw(k: Self, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) { if k.open { panel(k, l, mut v) } }
+    fn draw(k: Self, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) {
+        toggle(k, l, mut v)
+        if k.open { panel(k, l, mut v) }
+    }
 }
 
 @inline
@@ -24,6 +27,57 @@ pub fn main<S>(
 
 pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } {
     for text in move desk.asked() {
-        try { k.hear(text, mut desk, k.clone())? } catch { e => desk.refuse(move e) }
+        try { k.hear(text, mut desk)? } catch { e => desk.refuse(move e) }
     }
+    if k.open && !desk.stale { k.keep_up(mut desk) }
+}
+
+priv fn screen_of(l: wlkr_ui.Live) -> str { "${l.frame.tab} ${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark}" }
+
+fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
+    let screen = screen_of(desk.live)
+    if k.held.is_none() && screen != k.panel.screen {
+        k.panel.screen = move screen
+        k.panel.seen = seen(desk.live)
+        k.panel.stale = true
+    }
+    let focus = desk.live.frame.focus
+    if focus != k.panel.focus {
+        k.panel.focus = focus
+        for line in k.panel.lines.clone() {
+            if line_id(k, line) == focus && k.panel.at != .Some(line) {
+                k.panel.at = .Some(line)
+                k.panel.stale = true
+            }
+        }
+    }
+    if !k.panel.stale { return }
+    k.panel.stale = false
+    k.panel.lines = k.lines()
+    desk.live.frame.extra = k.stops()
+    desk.live.frame.extra_list = list_id()
+    desk.w.invalidate()
+}
+
+priv fn seen(l: wlkr_ui.Live) -> Vec<bool> {
+    let out = [false for _i in 0..count()]
+    let any = false
+    for part in parts(l) {
+        for at in uses(l, part) {
+            out[at] = true
+            any = true
+        }
+    }
+    if any { out } else { [] }
+}
+
+priv fn Knobs.stops(k: wlkr_knobs.Knobs) -> Vec<wlkr_ui.Stop> {
+    let out: Vec<wlkr_ui.Stop> = []
+    if !k.target.is_empty() { out.push(wlkr_ui.Stop { name: "knobs.all", id: tool_id("all"), tabs: true }) }
+    for name in ["pick", "undo", "reset", "copy"] { out.push(wlkr_ui.Stop { name: "knobs.$name", id: tool_id(name), tabs: true }) }
+    out.push(wlkr_ui.Stop { name: "knobs.filter", id: filter_id(), tabs: true })
+    let lines = k.panel.lines
+    let at: Option<wlkr_knobs.Line> = if k.panel.at is .Some(line) && lines.contains(line) { k.panel.at } else if lines.is_empty() { .None } else { .Some(lines[0]) }
+    for line in lines { out.push(wlkr_ui.Stop { name: line_name(k, line), id: line_id(k, line), tabs: at == .Some(line) }) }
+    out
 }

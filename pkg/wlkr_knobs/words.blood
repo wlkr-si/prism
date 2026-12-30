@@ -26,7 +26,7 @@ pub fn spelled(at: u64) -> str {
     out
 }
 
-priv fn trimmed(x: f32) -> str {
+fn trimmed(x: f32) -> str {
     let thousandths = (x * MILLIS.to_f32()).round().to_i64()
     let size = if thousandths < 0 { 0 - thousandths } else { thousandths }
     let out = if thousandths < 0 { "-" } else { "" }
@@ -41,11 +41,17 @@ priv fn trimmed(x: f32) -> str {
 
 pub fn is_time(at: u64) -> bool { name(at).starts_with("duration_") || name(at).ends_with("_s") }
 
-fn is_bare(at: u64) -> bool { name(at).starts_with("weight_") || name(at).ends_with("_scale") || name(at).ends_with("_opacity") || name(at).ends_with("_rows") }
+fn is_grade(at: u64) -> bool { name(at).starts_with("weight_") }
+
+fn is_share(at: u64) -> bool { name(at).ends_with("_scale") || name(at).ends_with("_opacity") }
+
+fn is_bare(at: u64) -> bool { is_grade(at) || is_share(at) || name(at).ends_with("_rows") }
 
 fn channel(x: f32) -> u32 { ui.linear_to_srgb_u8(x).to_u32() }
 
-fn packed(c: ui.Color) -> u32 { (channel(c.r) << 16) | (channel(c.g) << 8) | channel(c.b) }
+fn joined(r: f32, g: f32, b: f32) -> u32 { (channel(r) << 16) | (channel(g) << 8) | channel(b) }
+
+fn packed(c: ui.Color) -> u32 { joined(c.r, c.g, c.b) }
 
 pub fn hex(c: ui.Color) -> str {
     let all = packed(c)
