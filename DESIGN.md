@@ -55,6 +55,21 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 ## Components
 
+Use the piece that already does the job. If none does, add it to the package with a rule here, never to one app.
+
+| Job | Piece |
+|---|---|
+| The whole window | `wlkr_ui.Window` |
+| A place in the rail | `wlkr_ui.Tab` |
+| A titled group, or an untitled one | `wlkr_ui.Section` |
+| On or off | `Row.switch` |
+| One of a few short words | `Row.choice` |
+| One of many, or of longer words | `Row.picker` |
+| Something a person types | `Row.field`, with `with_hint` for the words shown while it is empty |
+| A shortcut to read | `Row.keys` |
+| A line under a label | `with_detail` |
+| Other words that should find the row in search | `with_also` |
+
 **Search row.** It opens search and must not read as another tab. It has no box. Its glass is smaller than the tab icons and its row is shorter. (Shane, 2026-12-30. Spaceman for the smaller glass.)
 
 - ⌘K sits on a soft fill with no outline. (Shane, 2026-12-30)
@@ -92,3 +107,23 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 - Don't put a box or a line around a group. Give it more space. (Prism)
 - Don't use Blood's own `ui.kit` controls. Their colours cannot be changed. (Ours, on Blood 0.0.28)
 - Don't bring a window forward unless the person asks for it. (Shane's rules for agent-operable apps)
+
+## Words
+
+- Short, plain and true, with some wit. Cut any line that repeats what the layout shows. (Prism)
+- Sentence case for every tab, heading, label and option. Names keep their capitals, such as Dock and WLKR.SI. (Hex and Spaceman)
+- A detail is one short sentence that adds something the label does not say. It keeps its full stop. (Hex and Spaceman for the one line. They leave the full stop off, and keeping it is ours.)
+- No introduction above a group, and no "on" or "off" beside a switch. (Hex and Spaceman)
+- Use "…", one character, for something in progress and for a button that asks for more before it acts. (Hex and Spaceman)
+
+## Check your work
+
+```sh
+node tools/check.mjs                                        # raw colours, sizes, corners and timings
+node tools/tokens.mjs --check                               # Prism's values have not drifted
+tools/demo shot small.png --size 700x540 system:light       # the smallest window
+tools/demo shot open.png system:dark                        # as it opens
+tools/demo shot large.png --size 1200x900 system:dark
+```
+
+Take the same pictures before and after a change, then look at each one at full size. A picture proves layout. It does not prove the real window, the trackpad or VoiceOver, so say when nobody has tried those.
