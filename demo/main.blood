@@ -27,23 +27,23 @@ fn item(key: str, label: str) -> wlkr_ui.Item { wlkr_ui.Item.new(key.clone(), la
 fn general(s: State) -> wlkr_ui.Tab {
     wlkr_ui.Tab { key: "general", label: "General", icon: "gearshape", sections: [
         wlkr_ui.Section { title: "Starting", rows: [
-            wlkr_ui.Row.switch("login", "Open at login", s.login, "Up before you are.", "start launch boot")
+            wlkr_ui.Row.switch("login", "Open at login", s.login).with_detail("Up before you are.").with_also("start launch boot")
             wlkr_ui.Row.choice("first", "Open to", s.first, [item("first", "First tab"), item("last", "Last tab")])
-            wlkr_ui.Row.field("name", "Window name", s.name, "Untitled", "Call it something. It answers to anything.", "title")
+            wlkr_ui.Row.field("name", "Window name", s.name).with_hint("Untitled").with_detail("Call it something. It answers to anything.").with_also("title")
         ] }
         wlkr_ui.Section { title: "Windows", rows: [
             wlkr_ui.Row.picker("size", "New windows", s.size, [
                 item("same", "As I left it"), item("small", "Small"), item("medium", "Medium"), item("large", "Large")
             ])
-            wlkr_ui.Row.switch("top", "Keep on top", s.top, "Over everything, even the important things.", "float above")
-            wlkr_ui.Row.switch("linger", "Stay running when closed", s.linger, "", "quit background")
+            wlkr_ui.Row.switch("top", "Keep on top", s.top).with_detail("Over everything, even the important things.").with_also("float above")
+            wlkr_ui.Row.switch("linger", "Stay running when closed", s.linger).with_also("quit background")
         ] }
         wlkr_ui.Section { title: "Sound", rows: [
-            wlkr_ui.Row.switch("sounds", "Play sounds", s.sounds, "A soft click. Nothing with a melody.", "audio mute")
+            wlkr_ui.Row.switch("sounds", "Play sounds", s.sounds).with_detail("A soft click. Nothing with a melody.").with_also("audio mute")
             wlkr_ui.Row.choice("volume", "Volume", s.volume, [item("quiet", "Quiet"), item("medium", "Medium"), item("loud", "Loud")])
         ] }
         wlkr_ui.Section { title: "Updates", rows: [
-            wlkr_ui.Row.switch("updates", "Update by itself", s.updates, "Overnight, so you never meet.", "upgrade version")
+            wlkr_ui.Row.switch("updates", "Update by itself", s.updates).with_detail("Overnight, so you never meet.").with_also("upgrade version")
             wlkr_ui.Row.picker("channel", "Releases", s.channel, [item("steady", "Steady"), item("early", "Early"), item("raw", "Straight off the bench")])
         ] }
     ] }
@@ -52,12 +52,13 @@ fn general(s: State) -> wlkr_ui.Tab {
 fn appearance(s: State) -> wlkr_ui.Tab {
     wlkr_ui.Tab { key: "appearance", label: "Appearance", icon: "circle.lefthalf.filled", sections: [
         wlkr_ui.Section { rows: [
-            wlkr_ui.Row.choice("appearance", "Theme", s.appearance, [item("light", "Light"), item("dark", "Dark"), item("system", "System")], "System follows your Mac through the day.", "mode night colour")
-            wlkr_ui.Row.choice("text", "Text size", s.text, [item("small", "Small"), item("medium", "Medium"), item("large", "Large")], "", "font")
+            wlkr_ui.Row.choice("appearance", "Theme", s.appearance, [item("light", "Light"), item("dark", "Dark"), item("system", "System")])
+                .with_detail("System follows your Mac through the day.").with_also("mode night colour")
+            wlkr_ui.Row.choice("text", "Text size", s.text, [item("small", "Small"), item("medium", "Medium"), item("large", "Large")]).with_also("font")
         ] }
         wlkr_ui.Section { title: "On your Mac", rows: [
             wlkr_ui.Row.switch("dock", "Show in the Dock", s.dock)
-            wlkr_ui.Row.switch("menubar", "Show in the menu bar", s.menubar, "It is crowded up there.", "icon")
+            wlkr_ui.Row.switch("menubar", "Show in the menu bar", s.menubar).with_detail("It is crowded up there.").with_also("icon")
         ] }
     ] }
 }
@@ -77,9 +78,9 @@ fn shortcuts() -> wlkr_ui.Tab {
 fn labs(s: State) -> wlkr_ui.Tab {
     wlkr_ui.Tab { key: "labs", label: "Labs", icon: "flask", sections: [
         wlkr_ui.Section { rows: [
-            wlkr_ui.Row.switch("snap", "Snap to edges", s.snap, "Windows find the side of the screen and stay there.", "tile")
-            wlkr_ui.Row.switch("undo", "Undo a closed window", s.undo, "Brings back the one you did not mean.", "reopen")
-            wlkr_ui.Row.switch("drift", "Drift", s.drift, "Unused windows wander off. Slowly.", "idle")
+            wlkr_ui.Row.switch("snap", "Snap to edges", s.snap).with_detail("Windows find the side of the screen and stay there.").with_also("tile")
+            wlkr_ui.Row.switch("undo", "Undo a closed window", s.undo).with_detail("Brings back the one you did not mean.").with_also("reopen")
+            wlkr_ui.Row.switch("drift", "Drift", s.drift).with_detail("Unused windows wander off. Slowly.").with_also("idle")
         ] }
     ] }
 }

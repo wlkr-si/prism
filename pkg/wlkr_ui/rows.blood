@@ -1,23 +1,32 @@
 namespace wlkr_ui
 
-pub fn Row.switch(move key: str, move label: str, on: bool, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
-    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Switch(on) }
+priv fn plain(move key: str, move label: str, move control: wlkr_ui.Control) -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, control: move control }
 }
 
-pub fn Row.choice(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
-    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Choice { at: at.clone(), of: move of } }
+pub fn Row.switch(move key: str, move label: str, on: bool) -> wlkr_ui.Row { plain(move key, move label, .Switch { on }) }
+
+pub fn Row.choice(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>) -> wlkr_ui.Row {
+    plain(move key, move label, .Choice { at: at.clone(), of: move of })
 }
 
-pub fn Row.picker(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
-    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Picker { at: at.clone(), of: move of } }
+pub fn Row.picker(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>) -> wlkr_ui.Row {
+    plain(move key, move label, .Picker { at: at.clone(), of: move of })
 }
 
-pub fn Row.field(move key: str, move label: str, text: str, move hint: str, move detail: str = "", move also: str = "") -> wlkr_ui.Row {
-    wlkr_ui.Row { key: move key, label: move label, detail: move detail, also: move also, control: .Field { text: text.clone(), hint: move hint } }
+pub fn Row.field(move key: str, move label: str, text: str) -> wlkr_ui.Row {
+    plain(move key, move label, .Field { text: text.clone(), hint: "" })
 }
 
-pub fn Row.keys(move key: str, move label: str, move text: str) -> wlkr_ui.Row {
-    wlkr_ui.Row { key: move key, label: move label, control: .Keys(move text) }
+pub fn Row.keys(move key: str, move label: str, move text: str) -> wlkr_ui.Row { plain(move key, move label, .Keys { text: move text }) }
+
+pub fn Row.with_detail(move r: wlkr_ui.Row, move detail: str) -> wlkr_ui.Row { wlkr_ui.Row { detail: move detail, ..r } }
+
+pub fn Row.with_also(move r: wlkr_ui.Row, move also: str) -> wlkr_ui.Row { wlkr_ui.Row { also: move also, ..r } }
+
+pub fn Row.with_hint(move r: wlkr_ui.Row, move hint: str) -> wlkr_ui.Row {
+    let text = if r.control is .Field { text, .. } { text.clone() } else { return move r }
+    wlkr_ui.Row { control: .Field { text: move text, hint: move hint }, ..r }
 }
 
 pub fn Item.new(move key: str, move label: str) -> wlkr_ui.Item { wlkr_ui.Item { key: move key, label: move label } }

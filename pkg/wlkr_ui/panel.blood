@@ -7,7 +7,7 @@ fn section_id(w: wlkr_ui.Window, tab: u64, section: u64) -> ui.Id {
 }
 
 fn row_id(w: wlkr_ui.Window, tab: u64, section: u64, row: u64) -> ui.Id {
-    section_id(w, tab, section).child(w.tabs[tab].sections[section].rows[row].key)
+    section_id(w, tab, section).child("rows").child(w.tabs[tab].sections[section].rows[row].key)
 }
 
 fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
@@ -75,7 +75,7 @@ priv fn section(s: wlkr_ui.Section, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Eve
             v.describe_heading()
         }
     }
-    for r in s.rows { row(r, f, mut v) }
+    v.col("rows", ui.Box {}) { mut v => for r in s.rows { row(r, f, mut v) } }
 }
 
 priv fn row(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {

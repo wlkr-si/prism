@@ -178,6 +178,7 @@ pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.E
         after.again = true
     }
     anchor(win, mut f, mut w)
+    if f.follow(mut w) { after.again = true }
     if after.again { w.invalidate() }
     after
 }
