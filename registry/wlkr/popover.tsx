@@ -93,8 +93,8 @@ const styles = stylex.create({
   },
   body: { paddingBlock: space[2], paddingInline: control.pxMd },
   /** Rows that bring their own padding run to the panel's inner edge, still clear of a title. */
-  flush: { paddingBlock: 0, paddingInline: 0 },
-  flushTitled: { paddingBlock: `${space[2]} 0`, paddingInline: 0 },
+  flush: { "--wlkr-nested-corner": `calc(${radius.lg} - ${space[1]})`, paddingBlock: 0, paddingInline: 0 },
+  flushTitled: { "--wlkr-nested-corner": `calc(${radius.lg} - ${space[1]})`, paddingBlock: `${space[2]} 0`, paddingInline: 0 },
 })
 
 /** Panels render in a portal, so remember where they were opened from: a forced light or dark panel, or a sheet they must stack above. */

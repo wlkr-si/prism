@@ -65,7 +65,7 @@ const styles = stylex.create({
     borderWidth: 0,
     borderStyle: "none",
     borderColor: "currentColor",
-    borderRadius: radius.sm,
+    borderRadius: `calc(${radius.md} - ${space["0_5"]})`,
     backgroundColor: { default: "transparent", [media.hover]: { default: "transparent", ":hover": { default: color.fillHover, ":disabled": "transparent" } } },
     color: { default: color.contentSecondary, [media.hover]: { default: color.contentSecondary, ":hover": { default: color.contentPrimary, ":disabled": color.contentSecondary } } },
     font: "inherit",

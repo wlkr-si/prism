@@ -238,7 +238,7 @@ const styles = stylex.create({
     minHeight: "var(--wlkr-command-menu-h)",
     paddingBlock: space["0_5"],
     paddingInline: "var(--wlkr-command-menu-px)",
-    borderRadius: radius.md,
+    borderRadius: `calc(${radius.lg} - ${space[1]})`,
     color: color.contentSecondary,
     fontSize: "var(--wlkr-command-menu-text)",
     fontWeight: weight.medium,

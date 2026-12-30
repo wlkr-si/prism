@@ -43,7 +43,7 @@ Components use roles, so the theme switches without a single `dark:` rule. `.dar
 | Controls | `control-h-{xs,sm,md,lg}` (24, 28, 32, 36px), with `control-px-*`, `control-text-*`, `control-icon-*` and `control-gap-*`. Every control (button, input, select, segmented, chip, combobox) uses this one scale, so equal sizes line up. Also `control-border`, `focus-width`, `focus-offset`, `press-scale` and `disabled-opacity`. `control-field-text-*` and `control-hit` are for touch screens: see Touch. |
 | Space | `space-{0_5,1,1_5,2,2_5,3,4,5,6,8,10,12,16,20}`, a 4px grid |
 | Type | `text-{xs,sm,md,lg,xl,2xl,3xl,4xl,5xl}` (12, 13, 14, 16, 18, 24, 30, 48, 64px), `weight-{regular,medium,semibold}` and `font-mono`. The sizes are the ones ui.shadcn.com uses for the same roles: `text-md` is the default, `text-xs` the smallest, `text-sm` only for compact controls and dense link lists. `text-2xs` equals `text-xs` and is not used in new code |
-| Radius | `radius-md` (4px) for controls, `radius-lg` (6px) for overlays, `radius-xl` (8px) for panels, `radius-full` for pills. Corners are tight on purpose |
+| Radius | `radius-md` (4px) for controls, `radius-lg` (6px) for overlays, `radius-xl` (8px) for panels, `radius-full` for pills. Corners are tight on purpose. See Nested corners |
 | Elevation | `shadow-raised`, `shadow-overlay`, `shadow-dialog` and `z-*` |
 | Motion | `duration-{instant,fast,base,slow,slower}` and `ease-{out,in-out,spring}` |
 | Layout | `layout-header-h` (56px), `layout-rail-w` (56px), `layout-sidebar-w` (192px), `layout-panel-w` (288px), `layout-statusbar-h` (36px), `layout-gutter` (24px), `layout-gutter-sm` (16px) and `layout-break-{panel,sidebar,rail}` (1100, 900, 640px) |
@@ -76,12 +76,16 @@ A card or a tile has no surface unless it asks for one. With `tint` it is `surfa
 
 Set titles in `text-lg` with `weight-semibold` and captions in `text-md` with `content-secondary`. A caption straight after the header sits close to its title. Stat sets its label and its optional note in `text-md`. Use `text-2xl` and tabular figures in the page font for the value. `font-mono` is for code, ids, axis ticks and small readouts, never for a headline figure.
 
+## Nested corners
+
+When a rounded shape sits closer to a rounded corner than that corner's own radius, its radius is the outer radius minus the gap, so the two curves run parallel. Write it as the sum, such as `` `calc(${radius.lg} - ${space[1]})` ``, never as a number or the nearest token. A panel that holds whole buttons sets `--wlkr-nested-corner`, as a flush Popover does, and Button follows it. With a gap as large as the outer radius or larger, the inner shape is free and keeps its own token.
+
 ## Overlay pattern
 
 Combobox, Menu, Picker, Popover, Tooltip and Dialog share these rules for floating panels.
 
 - Use `surface-overlay` and `radius-lg`, with no border and no shadow.
-- Give the panel `space-1` inner padding. Where it has options, use the matching control height and `radius-md` for each row. Use `fill-hover` for the active row and `content-primary` for selected text.
+- Give the panel `space-1` inner padding. Where it has options, use the matching control height and a nested corner, `calc(radius-lg - space-1)`, for each row. Use `fill-hover` for the active row and `content-primary` for selected text.
 - Layer the panel at `z-overlay`. On open and close, transition opacity and a small translate or scale with `duration-base` and `ease-out`. Remove the transition and transform when reduced motion is requested.
 
 A searchable Picker puts a combobox field above a scrolling listbox in its popover. Keep DOM focus in the search field during keyboard navigation and use `aria-activedescendant` to identify the active option. Name each option group, open on the selected row, and return focus to the trigger on selection or Escape. Open instantly from the keyboard. On coarse pointers, keep the keyboard closed until the field is tapped and give rows at least 44px of height.
