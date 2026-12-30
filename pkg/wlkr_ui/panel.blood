@@ -55,7 +55,7 @@ priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>)
     v.col("body", ui.Box { align: .Center, pad: edge }) { mut v =>
         v.col("column", column_box(t)) { mut v =>
             for i in 0..w.tabs[f.tab].sections.len() {
-                if i > 0 { v.row_at("gap", i, ui.Box { h: .Fixed { pt: p.space_10 } }) { mut _v => } }
+                if i > 0 { v.row_at("gap", i, ui.Box { h: .Fixed { pt: p.space_4 } }) { mut _v => } }
                 section(w.tabs[f.tab].sections[i], i, f, mut v)
             }
         }
