@@ -1,0 +1,7 @@
+Package {
+    name: "demo"
+    entry: "demo.main"
+    deps: [
+        Dep { name: "wlkr_ui", allow_ffi: true }
+    ]
+}
