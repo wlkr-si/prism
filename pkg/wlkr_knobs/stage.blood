@@ -376,6 +376,25 @@ priv fn node(mut out: Vec<u64>, decl: ui.engine.Decl, i: u64, f: wlkr_ui.Frame) 
     }
 }
 
+priv fn across_or_down(decl: ui.engine.Decl, i: u64, wide: bool) -> ui.Sizing { if wide { decl.w[i] } else { decl.h[i] } }
+
+priv fn filled(mut out: Vec<u64>, decl: ui.engine.Decl, at: u64, wide: bool) {
+    if !(across_or_down(decl, at, wide) is .Fill) { return }
+    let around: Vec<u64> = []
+    loop (i: u64 = at) {
+        if decl.parent[i] == ui.NO_NODE { break }
+        let up = decl.parent[i].to_u64()
+        around.push(bits(if wide { decl.pad[up].left } else { decl.pad[up].top }))
+        around.push(bits(if wide { decl.pad[up].right } else { decl.pad[up].bottom }))
+        if across_or_down(decl, up, wide) is .Fixed { pt } {
+            around.push(bits(pt))
+            for x in around { out.push(x) }
+            break
+        }
+        continue(up)
+    }
+}
+
 priv fn backdrop(mut out: Vec<u64>, decl: ui.engine.Decl, at: u64) {
     loop (i: u64 = at) {
         if decl.styles[decl.style[i].to_u64()].bg is .Some(c) && c.a > 0.0 {
@@ -402,6 +421,10 @@ fn Stage.seen(s: wlkr_knobs.Stage, seeker: u64, at: u64) -> Vec<u64> {
     }
     for echo in s.poses[at].echo {
         if decl.find(echo) is .Some(i) && (i < root || i.to_u64() >= end) { node(mut out, decl, i.to_u64(), s.poses[at].live.frame) }
+    }
+    if decl.styles[decl.style[from].to_u64()].bg is .Some(_) {
+        filled(mut out, decl, from, true)
+        filled(mut out, decl, from, false)
     }
     backdrop(mut out, decl, from)
     out
