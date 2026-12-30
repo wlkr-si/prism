@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises"
+import { colourOf } from "../../values/tokens.ts"
 
 const source = await readFile("registry/wlkr/site-footer.tsx", "utf8")
 const read = name => {
@@ -19,7 +20,7 @@ p span,p a{color:var(--wlkr-content-secondary,color-mix(in srgb,currentColor 65%
 p a{position:relative;text-decoration:none;border-radius:2px;transition:color 120ms cubic-bezier(.23,1,.32,1)}
 p a::before{content:"";position:absolute;inset:${read("linkReach")}}
 p a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-@media (hover:hover) and (pointer:fine){.home:hover .dot{fill:var(--wlkr-brand,#33f282)}p a:hover{color:inherit}}
+@media (hover:hover) and (pointer:fine){.home:hover .dot{fill:var(--wlkr-brand,${colourOf("brand")})}p a:hover{color:inherit}}
 @media (prefers-reduced-motion:no-preference){.home:active{transform:scale(.97)}svg{transition:clip-path ${read("reveal")} cubic-bezier(.5,0,.2,1)}.waiting{clip-path:${read("hidden")};transition:none}}
 @media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){.home:hover .dot{transform:${read("turn")}}}`
 

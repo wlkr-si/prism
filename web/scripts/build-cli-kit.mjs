@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Offline maintainer tooling. Source modules are parsed, never evaluated.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { link, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -28,7 +27,7 @@ export function safePath(path) {
 export function readBlob(repo, commit, path) {
   safePath(path);
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Expected full immutable commit');
-  const entry = git(repo, ['ls-tree', commit, '--', path], 'utf8').trim();
+  const entry = git(repo, ['ls-tree', '--full-tree', commit, '--', path], 'utf8').trim();
   const match = /^(100644|100755) blob ([a-f0-9]{40})\t(.+)$/.exec(entry);
   if (!match || match[3] !== path) throw new Error('Expected regular Git blob: ' + path);
   const size = Number(git(repo, ['cat-file', '-s', match[2]], 'utf8').trim());
@@ -49,7 +48,6 @@ export function checkGraph(sources) {
   if (Object.keys(sources).sort().join('\n') !== Object.keys(GRAPH).sort().join('\n')) throw new Error('Unexpected source graph');
   for (const [path, permitted] of Object.entries(GRAPH)) {
     const source = sources[path].bytes.toString('utf8');
-    // Conservative rejection also catches commented examples; the fixed release has none.
     if (/\b(?:require|createRequire)\s*(?:(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)\s*)*\(/.test(source) || /\bimport\s*(?:(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)\s*)*\(/.test(source)) throw new Error('Dynamic/CommonJS imports prohibited: ' + path);
     const imports = JSON.parse(execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--experimental-vm-modules', '--input-type=module', '-e', parser], { input: JSON.stringify({ source, typescript: path.endsWith('.ts') }), encoding: 'utf8', maxBuffer: MAX_BLOB * 2 }));
     if ([...new Set(imports)].sort().join('\n') !== [...permitted].sort().join('\n')) throw new Error('Unexpected imports: ' + path);
@@ -129,7 +127,6 @@ export function makeKit(sources, license) {
 }
 export async function writeNew(output, bytes) {
   const target = resolve(output);
-  // Hard linking a completed sibling file is atomic and never overwrites any target.
   const temporary = await mkdtemp(join(dirname(target), '.wlkr-cli-kit-'));
   try {
     const file = join(temporary, 'archive.zip');

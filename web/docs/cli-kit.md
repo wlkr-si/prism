@@ -5,7 +5,7 @@ The maintainer generator packages the public **v0.12.0** source at
 working tree, fetches, installs dependencies or uploads anything. This is
 archive tooling; it does not change the gallery, registry or package version.
 
-With Node 24+ and Git, from this checkout:
+With Node 24+ and Git, from `web/` in a checkout:
 
     node scripts/build-cli-kit.mjs --output /an/existing/directory/wlkr-cli-v0.12.0.zip
 

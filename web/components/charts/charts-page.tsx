@@ -85,7 +85,7 @@ export async function ChartsPage({ tab }: { tab: Tab }) {
             </section>}
             <p className={s.links}>
               {installTarget(entry).startsWith(SITE) && <a href={installTarget(entry).slice(SITE.length)}>Registry JSON</a>}
-              <a href={`${REPOSITORY}/blob/main/${entry.source ?? `registry/wlkr/${entry.slug}.tsx`}`}>Source on GitHub</a>
+              <a href={`${REPOSITORY}/blob/main/web/${entry.source ?? `registry/wlkr/${entry.slug}.tsx`}`}>Source on GitHub</a>
             </p>
           </div>
         </section>)}

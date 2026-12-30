@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import { homeShareImage } from "@/lib/share-image"
+import { colourOf } from "../../values/tokens"
 import "./globals.css"
 import "./stylex.css"
 const geist = localFont({ src: "../public/fonts/geist-latin-wght-normal.woff2", variable: "--font-geist-sans", display: "swap" })
@@ -25,8 +26,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#010101" },
+    { media: "(prefers-color-scheme: light)", color: colourOf("surface-page", "light") },
+    { media: "(prefers-color-scheme: dark)", color: colourOf("surface-page", "dark") },
   ],
 }
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

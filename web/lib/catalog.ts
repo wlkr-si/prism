@@ -5,7 +5,7 @@ import { isChart } from "./charts"
 import { blockKinds, categories, type BlockEntry, type BlockKind, type CatalogEntry, type CategoryId } from "./component-meta"
 
 export const SITE = "https://ui.wlkr.si"
-export const REPOSITORY = "https://github.com/wlkr-si/ui"
+export const REPOSITORY = "https://github.com/wlkr-si/prism"
 
 /** Already in catalog order: category, then `order`, then name. */
 const catalog: CatalogEntry[] = metas.map(([slug, meta]) => ({ ...meta, slug }))

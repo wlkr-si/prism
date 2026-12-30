@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises"
 import ts from "typescript"
-import { motion } from "../lib/tokens.ts"
+import { motion } from "../../values/tokens.ts"
 
 const token = name => motion.find(each => each.name === name).value
 const options = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, removeComments: true }

@@ -1,6 +1,8 @@
 
-export const DEFAULT_BACKGROUND = "#FFFFFF"
-export const DEFAULT_TEXT = "#010101"
+import { colourOf } from "../../values/tokens"
+
+export const DEFAULT_BACKGROUND = colourOf("surface-page").toUpperCase()
+export const DEFAULT_TEXT = colourOf("content-primary").toUpperCase()
 
 export type ContrastPair = { background: string; text: string }
 

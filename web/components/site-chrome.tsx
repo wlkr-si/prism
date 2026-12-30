@@ -27,7 +27,7 @@ export async function SiteHeader({ searchHotkey = true, newButton = true }: { se
     <MainNav />
     <div className={s.tools}>
       <div className={s.search}><SiteSearch hotkey={searchHotkey} items={searchItems} /></div>
-      <GithubStar repository="wlkr-si/ui" count={null} className={s.github} />
+      <GithubStar repository="wlkr-si/prism" count={null} className={s.github} />
       <ThemeToggle />
       {newButton && <Button asChild size="sm" xstyle={layout.new}><Link href="/create" prefetch={false}><Plus aria-hidden="true" />New</Link></Button>}
     </div>
@@ -35,5 +35,5 @@ export async function SiteHeader({ searchHotkey = true, newButton = true }: { se
 }
 
 export function SiteFooter() {
-  return <Signature github="https://github.com/wlkr-si/ui" />
+  return <Signature github="https://github.com/wlkr-si/prism" />
 }

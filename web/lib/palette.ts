@@ -4,7 +4,7 @@
  *  Every contrast figure comes from the Contrast tool's own maths in lib/contrast.ts. */
 import { contrastRatio, generateAAOptions, parseOpaqueHex, type RGB } from "@/lib/contrast"
 import { fonts, getFont } from "@/lib/fonts"
-import { chartSeries, radius as radiusTokens, ramps } from "@/lib/tokens"
+import { chartSeries, colourOf, radius as radiusTokens, ramps } from "../../values/tokens"
 
 /* ---------- Colour maths: sRGB hex and OKLCH, for generating shades ---------- */
 
@@ -75,7 +75,7 @@ export const grayStep = (gray: string, step: string) => grayRamp(gray).find(([s]
 
 /* ---------- Accent ---------- */
 
-export const defaultAccent = "33f282"
+export const defaultAccent = colourOf("brand").slice(1)
 const greenRamp = ramps.find(ramp => ramp.name === "green")!.steps as Ramp
 const accentSteps = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"]
 const accentLightness = [0.97, 0.94, 0.89, 0.83, 0.76, 0.68, 0.58, 0.49, 0.41, 0.33]
@@ -95,7 +95,7 @@ export function accentRamp(hex: string): Ramp {
 }
 
 export const accents = [
-  { value: "33f282", label: "Green" },
+  { value: defaultAccent, label: "Green" },
   { value: "6ea8ff", label: "Blue" },
   { value: "b29cff", label: "Violet" },
   { value: "ff7ac2", label: "Pink" },
@@ -176,8 +176,8 @@ function onPage(color: Oklch, page: string, direction: 1 | -1): string {
 /** A curated set from a list of hues, alternating lighter and darker so neighbouring series separate. */
 function hueSet(hues: number[], chroma: number): Pair[] {
   return hues.map((h, i) => ({
-    light: onPage({ l: i % 2 ? 0.62 : 0.5, c: chroma, h }, "#ffffff", -1),
-    dark: onPage({ l: i % 2 ? 0.64 : 0.78, c: chroma, h }, "#010101", 1),
+    light: onPage({ l: i % 2 ? 0.62 : 0.5, c: chroma, h }, colourOf("surface-page", "light"), -1),
+    dark: onPage({ l: i % 2 ? 0.64 : 0.78, c: chroma, h }, colourOf("surface-page", "dark"), 1),
   }))
 }
 
@@ -185,8 +185,8 @@ function hueSet(hues: number[], chroma: number): Pair[] {
 function accentChart(hex: string): Pair[] {
   const { c, h } = rgbToOklch(rgb(hex))
   return [0.4, 0.6, 0.48, 0.68, 0.34, 0.54, 0.44, 0.64].map(l => ({
-    light: onPage({ l, c: Math.max(c, 0.08), h }, "#ffffff", -1),
-    dark: onPage({ l: l + 0.22, c: Math.max(c, 0.08), h }, "#010101", 1),
+    light: onPage({ l, c: Math.max(c, 0.08), h }, colourOf("surface-page", "light"), -1),
+    dark: onPage({ l: l + 0.22, c: Math.max(c, 0.08), h }, colourOf("surface-page", "dark"), 1),
   }))
 }
 

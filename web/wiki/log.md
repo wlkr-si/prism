@@ -34,3 +34,4 @@
 - 2026-12-23: Decision (Shane, in session): one footer for every project, copied from Anomaly's: the wordmark, then ©year WLKR.SI · GitHub · X, under every page. No other links and never "Part of WLKR.SI".
 - 2026-12-23: Decision (Shane, in session): the footer is always below the fold. The app or page fills the first screen and you scroll to reach the footer.
 - 2026-12-23: Decision (Shane, in session): the studio's design system is called Prism (WLKR Prism in full). It is the taste and feeling on board.wlkr.si, more emotion than rules. wlkr/ui is the framework under it, so its tokens and rules are now called the foundations. The address /system and the file docs/design-system.md keep their names.
+- 2026-12-30: The repository is now wlkr-si/prism (it was wlkr-si/ui). The web project moved to web/ and the token values to values/tokens.ts. Older entries name paths without web/.

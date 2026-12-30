@@ -1,6 +1,6 @@
 # wlkr/ui
 
-React components for interfaces with a little more character: pixel objects, animated text, accessible actions and a public shadcn-compatible registry. The framework under [Prism](https://board.wlkr.si), the WLKR.SI design system.
+React components for interfaces with a little more character: pixel objects, animated text, accessible actions and a public shadcn-compatible registry. This folder is the web side of [Prism](../README.md), the WLKR.SI design system; wlkr/ui is a second name for the same thing. Run every command below from `web/`.
 
 [ui.wlkr.si](https://ui.wlkr.si) · [Docs](https://ui.wlkr.si/docs) · [Components](https://ui.wlkr.si/components) · [Blocks](https://ui.wlkr.si/blocks) · [Charts](https://ui.wlkr.si/charts) · [Typeset](https://ui.wlkr.si/typeset) · [Create](https://ui.wlkr.si/create) · [Component API](docs/page-components.md) · [Motion API](docs/motion-components.md) · [Contribute](https://github.com/wlkr-si/.github/blob/main/CONTRIBUTING.md)
 
@@ -24,9 +24,9 @@ Use your project's configured import alias. Components are copied into your sour
 
 The gallery and focused tools use primary-domain canonical and social metadata with static, page-specific 1200×630 previews. Next.js renders these previews during the static build from the approved local mark and Geist font; no image service is called.
 
-The gallery is available at **ui.wlkr.si**. The focused [contrast checker](https://ui.wlkr.si/contrast) previews opaque colour pairs, checks WCAG text thresholds, and shares pairs by URL. Optional AA text mixes never change the selected colour until applied. The current source is [wlkr-si/ui](https://github.com/wlkr-si/ui). Dated release and consumer-installation evidence is kept in [verification](docs/verification.md); a source or documentation commit does not itself deploy the gallery.
+The gallery is available at **ui.wlkr.si**. The focused [contrast checker](https://ui.wlkr.si/contrast) previews opaque colour pairs, checks WCAG text thresholds, and shares pairs by URL. Optional AA text mixes never change the selected colour until applied. The current source is [wlkr-si/prism](https://github.com/wlkr-si/prism/tree/main/web). Dated release and consumer-installation evidence is kept in [verification](docs/verification.md); a source or documentation commit does not itself deploy the gallery.
 
-The private package is version 0.44.0. See [the changelog](CHANGELOG.md) for what each release changed; distribution remains GitHub source and the public registry, not an npm package.
+The package is private and its version is in `package.json`. See [the changelog](CHANGELOG.md) for what each release changed; distribution remains GitHub source and the public registry, not an npm package.
 
 ## Pixels CLI
 
@@ -95,7 +95,7 @@ pnpm start --port 3100
 
 `pnpm build` rebuilds the registry before Next.js and exports the entire site to `out/`. `pnpm dev --port 3100` runs Next.js development mode. `pnpm start --port 3100` previews the exported assets through the local Cloudflare runtime; build first. The `public/r/` files and `public/registry.json` are generated and committed for static hosting. Rebuild whenever registry sources change. Source preview reads the same original files at build time; there is no component renderer or installer service.
 
-Public pull requests and `main` pushes use the [public release-check workflow](docs/ci.md), with read-only contents permission, exact tool versions and an explicit public-repository gate. It runs the existing checks without deployment, Actions caches or artifact uploads. Local validation does not establish a hosted GitHub result.
+Public pull requests and `main` pushes that touch `web/`, `values/` or the workflow use the [public release-check workflow](docs/ci.md), with read-only contents permission, exact tool versions and an explicit public-repository gate. It runs the existing checks without deployment, Actions caches or artifact uploads. Local validation does not establish a hosted GitHub result.
 
 ## Install into another React project
 
@@ -300,13 +300,13 @@ Paper white `#ffffff`, ink `#010101`, neutral secondary text, and WLKR green `#3
 - Icons: [Lucide](https://lucide.dev), ISC.
 - Typeface: [Geist](https://vercel.com/font), SIL Open Font License, bundled with `public/fonts/OFL.txt`.
 - The WLKR.SI name, symbol, favicon, and licensed Geist font come from the [WLKR.SI brand suite](https://wlkr.si/brand). Branding remains WLKR.SI property; no rights to its marks are granted by the source license.
-- Original component code: MIT, see `LICENSE`.
+- Original component code: MIT, see [`LICENSE`](../LICENSE).
 
-The public site runs on its own Cloudflare static Worker, `wlkr-ui`, at `ui.wlkr.si`. The main website and its Worker remain unchanged. See [release verification](docs/verification.md) for the exact published source revision and acceptance evidence. Source is published in the public [wlkr-si/ui repository](https://github.com/wlkr-si/ui).
+The public site runs on its own Cloudflare static Worker, `wlkr-ui`, at `ui.wlkr.si`. The main website and its Worker remain unchanged. See [release verification](docs/verification.md) for the exact published source revision and acceptance evidence. Source is published in the public [wlkr-si/prism repository](https://github.com/wlkr-si/prism).
 
 ## Static Cloudflare release
 
-See [the deployment runbook](docs/deployment.md). `pnpm deploy:check` builds and validates the upload without publishing. `pnpm run deploy` requires a clean committed checkout, rebuilds and checks it, then activates the separate `wlkr-ui` static Worker and verifies the exact receipt plus all registry hashes on `ui.wlkr.si`. Failed releases restore and verify the previous version when deployment ownership is certain; observed conflicts stop further writes. See the runbook for the local lock and non-atomic provider concurrency limitation.
+See [the deployment runbook](docs/deployment.md). `pnpm deploy:check` builds and validates the upload without publishing. `pnpm run deploy` requires `web/` and `values/` to be committed, rebuilds and checks it, then activates the separate `wlkr-ui` static Worker and verifies the exact receipt plus all registry hashes on `ui.wlkr.si`. Failed releases restore and verify the previous version when deployment ownership is certain; observed conflicts stop further writes. See the runbook for the local lock and non-atomic provider concurrency limitation.
 
 ## GitHub star
 

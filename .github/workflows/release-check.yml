@@ -2,8 +2,10 @@ name: Public release checks
 
 on:
   pull_request:
+    paths: ['web/**', 'values/**', '.github/workflows/release-check.yml']
   push:
     branches: [main]
+    paths: ['web/**', 'values/**', '.github/workflows/release-check.yml']
 
 permissions:
   contents: read
@@ -15,16 +17,19 @@ concurrency:
 jobs:
   release-check:
     name: Release check
-    # Avoid GitHub's loose comparison treating missing/null private metadata as false.
     if: ${{ github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
           set-safe-directory: false
 

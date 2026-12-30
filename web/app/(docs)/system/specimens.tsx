@@ -1,5 +1,5 @@
 import { Activity, ArrowDownRight, ArrowUpRight, FileText, House, Settings } from "lucide-react"
-import { chartSeries, layoutSize } from "@/lib/tokens"
+import { chartSeries, layoutSize } from "../../../../values/tokens"
 
 const pixels = (name: string) => layoutSize.find(token => token.name === name)?.value as string
 

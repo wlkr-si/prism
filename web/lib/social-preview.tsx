@@ -3,21 +3,19 @@ import { ImageResponse } from "next/og"
 import type { ReactElement, ReactNode } from "react"
 import { contrastRatio, parseOpaqueHex } from "./contrast"
 import { starterMask } from "./pixel-mask"
-import { ramps } from "./tokens"
-
-const tone = (ramp: string, step: string) => ramps.find(item => item.name === ramp)?.steps.find(([name]) => name === step)?.[1] ?? "#000000"
+import { colourOf } from "../../values/tokens"
 
 const ink = {
-  page: tone("gray", "1000"),
-  raised: tone("gray", "925"),
-  overlay: tone("gray", "850"),
-  quiet: tone("gray", "800"),
-  primary: tone("gray", "25"),
-  secondary: tone("gray", "400"),
-  tertiary: tone("gray", "500"),
-  brand: tone("green", "400"),
-  white: tone("gray", "0"),
-  black: tone("gray", "1000"),
+  page: colourOf("gray-1000"),
+  raised: colourOf("gray-925"),
+  overlay: colourOf("gray-850"),
+  quiet: colourOf("gray-800"),
+  primary: colourOf("gray-25"),
+  secondary: colourOf("gray-400"),
+  tertiary: colourOf("gray-500"),
+  brand: colourOf("green-400"),
+  white: colourOf("gray-0"),
+  black: colourOf("gray-1000"),
 }
 
 const svg = (path: string) => "data:image/svg+xml;base64," + readFileSync(path).toString("base64")

@@ -4,11 +4,12 @@ import { ChoiceControl } from "@/components/playground-controls"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { normalizeInk } from "@/lib/pixel-mask"
+import { colourOf } from "../../values/tokens"
 
-const colours = [{ value: "theme", label: "Theme" }, { value: "#010101", label: "Black" }, { value: "#ffffff", label: "White" }, { value: "#33f282", label: "Green" }, { value: "#2563eb", label: "Blue" }, { value: "custom", label: "Custom" }]
+const colours = [{ value: "theme", label: "Theme" }, { value: colourOf("gray-1000"), label: "Black" }, { value: colourOf("gray-0"), label: "White" }, { value: colourOf("brand"), label: "Green" }, { value: "#2563eb", label: "Blue" }, { value: "custom", label: "Custom" }]
 export function MaskInkControl({ ink, onChange }: { ink: string | null; onChange: (ink: string | null) => void }) {
   const [custom, setCustom] = React.useState(false)
-  const [draft, setDraft] = React.useState(ink || "#010101")
+  const [draft, setDraft] = React.useState(ink || colourOf("gray-1000"))
   const [error, setError] = React.useState("")
   const value = custom || ink !== null && !colours.some(colour => colour.value === ink) ? "custom" : ink || "theme"
   return <div className="mask-ink-control"><ChoiceControl label="Ink" value={value} options={colours} onChange={value => { if (value === "custom") setCustom(true); else { setCustom(false); onChange(value === "theme" ? null : value) } }} />

@@ -1,5 +1,3 @@
-// Runs `next dev` and keeps StyleX's CSS current. Turbopack reruns PostCSS only when a CSS file's content changes,
-// so when a component changes this bumps the revision comment in app/stylex.css, and puts it back to 0 on exit.
 import { spawn } from "node:child_process"
 import { readFileSync, watch, writeFileSync } from "node:fs"
 
@@ -8,7 +6,7 @@ const write = rev => writeFileSync(target, readFileSync(target, "utf8").replace(
 let rev = 0
 let timer
 const bump = () => { clearTimeout(timer); timer = setTimeout(() => write(++rev), 120) }
-for (const dir of ["registry", "components", "app", "lib"]) {
+for (const dir of ["registry", "components", "app", "lib", "../values"]) {
   watch(dir, { recursive: true }, (_, name) => { if (name && /\.(ts|tsx)$/.test(name)) bump() })
 }
 

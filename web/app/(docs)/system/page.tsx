@@ -4,7 +4,7 @@ import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import { SITE, getCatalog } from "@/lib/catalog"
 import { chartHref } from "@/lib/charts"
-import { chartColour, chartSize, colour, control, elevation, layout, layoutSize, motion, radius, ramps, space, type, type Group, type Token } from "@/lib/tokens"
+import { chartColour, chartSize, colour, control, elevation, layout, layoutSize, motion, radius, ramps, space, type, type Group, type Token } from "../../../../values/tokens"
 import { Board } from "./board"
 import { BreakSpecimen, ChartSpecimen, FrameSpecimen } from "./specimens"
 import { boards } from "@/lib/system-boards"
@@ -73,7 +73,7 @@ function systemMarkdown(total: number, onSystem: string[]) {
   }).join("\n")
   return [
     "# Foundations",
-    "Every value a component may use, from lib/tokens.ts. Components use the roles, never the palette.",
+    "Every value a component may use, from values/tokens.ts. Components use the roles, never the palette.",
     "## Palette",
     ramps.map(ramp => `- ${ramp.name}: ${ramp.steps.map(([step, hex]) => `${step} ${hex}`).join(", ")}`).join("\n"),
     "## Colour roles",

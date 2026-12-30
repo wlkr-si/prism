@@ -1,17 +1,6 @@
-/** The WLKR design tokens: the single source for every colour, size, space, shadow and motion value.
- *
- *  Two layers:
- *  - Primitives are raw values with no meaning (`gray-600` is #696969). Components never use them directly.
- *  - Semantic tokens name a role (`content-secondary`) and point at a primitive per theme.
- *
- *  `scripts/tokens-build.mjs` turns this file into `registry/wlkr/tokens.css` (used by the site) and the `theme`
- *  registry item (installed into other projects). The /system page renders it. Change values here, nowhere else. */
-
 export type Themed = { light: string; dark: string }
 export type Token = { name: string; value: string | Themed; coarse?: string; role?: string }
 export type Ramp = { name: string; steps: [step: string, hex: string][] }
-
-/* ---------- Primitives ---------- */
 
 export const ramps: Ramp[] = [
   { name: "gray", steps: [
@@ -33,15 +22,12 @@ export const ramps: Ramp[] = [
   ] },
 ]
 
-/** The moving rim on glow buttons and other once-per-screen accents. */
 export const spectrum = "linear-gradient(90deg,#ff6d1b,#ffee55,#5bff89,#4d8aff,#6b5fff,#ff64f9,#ff6565,#ff6d1b)"
 
 const c = (ramp: string, step: string) => `var(--wlkr-${ramp}-${step})`
 const mix = (token: string, percent: number) => `color-mix(in srgb, var(--wlkr-${token}) ${percent}%, transparent)`
 
 export type Group = { id: string; title: string; description: string; tokens: Token[] }
-
-/* ---------- Semantic colour ---------- */
 
 export const colour: Group[] = [
   { id: "surface", title: "Surface", description: "What things sit on. Pick by depth, never by colour.", tokens: [
@@ -85,12 +71,8 @@ export const colour: Group[] = [
   ] },
 ]
 
-/* ---------- Charts ---------- */
-
 const themed = (name: string, light: string, dark: string, role: string): Token => ({ name, value: { light, dark }, role })
 
-/** Series colours start from the Bach Bench lab hues, re-stepped per theme. The first six separate in every pair,
- *  including for red-green colour blindness, and all eight separate from their neighbours. Assign them in order. */
 export const chartSeries: Token[] = [
   themed("chart-1", "#0c5dd6", "#5e9afd", "First series."),
   themed("chart-2", "#ef6734", "#fd6325", "Second series."),
@@ -119,8 +101,6 @@ export const chartSize: Token[] = [
   { name: "chart-bar-radius", value: "4px", role: "The rounded data end of a bar. The baseline end stays square." },
 ]
 
-/* ---------- Layout ---------- */
-
 export const layoutSize: Token[] = [
   { name: "layout-header-h", value: "56px", role: "The app header." },
   { name: "layout-rail-w", value: "56px", role: "The icon rail." },
@@ -132,8 +112,6 @@ export const layoutSize: Token[] = [
   { name: "layout-gutter-sm", value: "16px", role: "The gutter on narrower frames." },
 ]
 
-/** Screen widths, in pixels, at which a frame sheds a region: at this width and below, that region gives way.
- *  Media and container queries cannot read CSS variables, so components write the number; the token lint checks it. */
 export const breakpoints = { panel: 1100, sidebar: 900, rail: 640 }
 
 export const layout: Token[] = [
@@ -142,8 +120,6 @@ export const layout: Token[] = [
   { name: "layout-break-sidebar", value: `${breakpoints.sidebar}px`, role: "The sidebar goes into a drawer." },
   { name: "layout-break-rail", value: `${breakpoints.rail}px`, role: "The rail goes into the same drawer." },
 ]
-
-/* ---------- Scales ---------- */
 
 export const space: Token[] = [
   ["0.5", "2px"], ["1", "4px"], ["1.5", "6px"], ["2", "8px"], ["2.5", "10px"], ["3", "12px"], ["4", "16px"],
@@ -176,7 +152,6 @@ export const type: Token[] = [
   { name: "font-mono", value: "ui-monospace, SFMono-Regular, Menlo, monospace", role: "Code, ids, axis ticks and small readouts. Headline figures use the page font with tabular figures." },
 ]
 
-/** One scale shared by every control (button, input, select, segmented, chip, combobox) so they line up. */
 export const control: Token[] = [
   { name: "control-h-xs", value: "24px" }, { name: "control-h-sm", value: "28px" }, { name: "control-h-md", value: "32px" }, { name: "control-h-lg", value: "36px" },
   { name: "control-px-xs", value: "8px" }, { name: "control-px-sm", value: "10px" }, { name: "control-px-md", value: "12px" }, { name: "control-px-lg", value: "12px" },
@@ -209,14 +184,12 @@ export const motion: Token[] = [
   { name: "ease-spring", value: "cubic-bezier(.3, 1.3, .5, 1)", role: "A small overshoot, for playful snaps." },
 ]
 
-/** Everything with a single value, for the generator. */
 export const flat: Token[] = [
   ...space, ...radius, ...type, ...control, ...elevation, ...motion, ...chartSize, ...layout,
   { name: "spectrum", value: spectrum },
   { name: "color-scheme", value: { light: "light", dark: "dark" }, role: "The browser theme for native controls and pickers." },
 ]
 
-/** shadcn/ui's own names, kept so stock shadcn components installed beside WLKR ones theme with them. */
 export const shadcnAliases: Record<string, string> = {
   background: "surface-page", foreground: "content-primary",
   card: "surface-raised", "card-foreground": "content-primary",
@@ -229,4 +202,16 @@ export const shadcnAliases: Record<string, string> = {
   brand: "brand", "brand-foreground": "brand-ink", success: "success", warning: "warning",
   "control-surface": "surface-sunken",
   "chart-1": "chart-1", "chart-2": "chart-2", "chart-3": "chart-3", "chart-4": "chart-4", "chart-5": "chart-5",
+}
+
+const primitives = new Map<string, string>(ramps.flatMap(ramp => ramp.steps.map(([step, value]) => [`${ramp.name}-${step}`, value] as const)))
+
+export function colourOf(name: string, mode: keyof Themed = "light"): string {
+  const primitive = primitives.get(name)
+  if (primitive) return primitive
+  const token = [...colour, chartColour].flatMap(group => group.tokens).find(each => each.name === (shadcnAliases[name] ?? name))
+  if (!token) throw new Error(`values/tokens.ts has no colour called ${name}.`)
+  const value = typeof token.value === "string" ? token.value : token.value[mode]
+  const target = value.match(/^var\(--wlkr-([a-z0-9-]+)\)$/)?.[1]
+  return target ? colourOf(target, mode) : value
 }

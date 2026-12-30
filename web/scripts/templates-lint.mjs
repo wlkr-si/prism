@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import ts from "typescript"
-import { colour, flat } from "../lib/tokens.ts"
+import { colour, flat } from "../../values/tokens.ts"
 import { blockKinds } from "../lib/component-meta.ts"
 
 const tokens = new Set([...flat, ...colour.flatMap(group => group.tokens)].map(token => `--wlkr-${token.name}`))

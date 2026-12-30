@@ -1,17 +1,12 @@
-// Fails the build when a component marked `system: true` styles itself with anything but WLKR tokens.
-// Rules and the reasoning behind them: docs/design-system.md.
 import { readFile, readdir } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
 import ts from "typescript"
-import { breakpoints } from "../lib/tokens.ts"
+import { breakpoints, colourOf } from "../../values/tokens.ts"
 
 const THEME = "https://ui.wlkr.si/r/theme.json"
 const slugs = (await readdir("registry/meta")).filter(file => file.endsWith(".ts")).map(file => file.slice(0, -3))
 const problems = []
 let checked = 0
-
-// Media queries cannot read variables, so screen widths are written out and must be the layout break tokens.
-// "min-width: 901px" is the other side of "max-width: 900px", so a minimum may also be one pixel past a break.
 const widths = Object.values(breakpoints)
 const widthQuery = /(?:(min-width|max-width|width)\s*(?::|[<>]=?)\s*(\d*\.?\d+)(px|r?em))|(?:(\d*\.?\d+)(px|r?em)\s*[<>]=?\s*width)/g
 function strayWidths(prelude) {
@@ -46,12 +41,10 @@ for (const slug of slugs) {
     for (const [prelude] of text.matchAll(/@media[^{]*/g)) {
       for (const width of strayWidths(prelude)) report(line, `@media: screen width ${width} is not a layout break (${widths.join("px, ")}px); use one of the --wlkr-layout-break-* values.`)
     }
-    // Split declarations; a component's own knobs (--wlkr-<slug>-*) may hold literal values for effects unique to it.
     for (const declaration of text.split(/[;{}]/)) {
       const colon = declaration.indexOf(":")
       const property = colon > 0 ? declaration.slice(0, colon).trim() : ""
       const value = colon > 0 ? declaration.slice(colon + 1) : ""
-      // Selector fragments like ".x:hover" also contain a colon; only real property names pass.
       if (!value.trim() || !/^(--)?[a-z-][a-z0-9-]*$/i.test(property)) continue
       const ownKnob = own.test(property)
       const say = message => report(line, `${property}: ${message}`)
@@ -71,9 +64,6 @@ for (const slug of slugs) {
     }
   })
 }
-
-// StyleX components: every literal inside stylex.create and stylex.keyframes must be a token reference, a keyword or a
-// small structural number. A component's own effect values live in one `const local = { ... }` object above the styles.
 function lintStylex(file, source, report) {
   if (/<style[\s>]/.test(source)) report(1, "a StyleX component must not render a <style> tag; put the styles in stylex.create.")
   if (/from "@\/lib\/utils"/.test(source)) report(1, "StyleX components merge with stylex.props, not cn().")
@@ -183,11 +173,56 @@ function lintFields(file, source, report) {
   }
 }
 
+const standIns = { "muted #f3f3f3": "color-mix(in srgb, var(--wlkr-content-primary) 6%, transparent)", "muted-foreground #6b6b6b": "#696969" }
+const literals = {
+  "components/demos/pixel-image-demo.tsx": { "#010101": "gray-1000", "#33f282": "brand", "#ffffff": "gray-0" },
+  "registry/wlkr/pixel-trail.tsx": { "#010101": "gray-1000", "#33f282": "brand" },
+  "registry/wlkr/toaster.tsx": { "#087d3d": "green-700", "#ff938a": "red-300", "#b42318": "red-700" },
+}
+const marks = ["app/icon.svg", "public/wlkr-mark.svg", "public/wlkr-mark-dark.svg", "public/brand/wlkr-si-name-dark.svg"]
+const source = "values/tokens.ts"
+const long = hex => (hex.length === 4 ? "#" + [...hex.slice(1)].map(digit => digit + digit).join("") : hex).toLowerCase()
+let matched = 0
+
+async function lintColours(file, strict) {
+  const text = (await readFile(file, "utf8")).replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\n]/g, " ")).replace(/^\s*\/\/.*$/gm, "")
+  const seen = new Set()
+  const check = (match, name, hex, say) => {
+    seen.add(match.index + match[0].lastIndexOf(hex))
+    const mode = /\.dark\b[^#\n]*$/.test(text.slice(Math.max(0, match.index - 40), match.index)) ? "dark" : "light"
+    const value = colourOf(name, mode)
+    if (value === (standIns[`${name} ${long(hex)}`] ?? long(hex))) return matched++
+    problems.push(`${file}:${text.slice(0, match.index).split("\n").length}  ${say}: ${source} now gives ${name} as ${value}. Change the colour in web/${file}.`)
+  }
+  for (const match of text.matchAll(/var\(--(?:wlkr-)?([a-z0-9-]+),\s*(#[0-9a-f]{3,8})\b/gi)) check(match, match[1], match[2], `var(--${match[1]}, ${match[2]})`)
+  for (const match of text.matchAll(/"--([a-z0-9-]+)"(?:(?!"--)[^#\n])*?"(#[0-9a-f]{3,8})"/gi)) {
+    if (!/^#000[0-9a-f]?$|^#000000$/i.test(match[2])) check(match, match[1], match[2], `default ${match[2]} for --${match[1]}`)
+  }
+  for (const match of text.matchAll(/#[0-9a-f]{3,8}\b/gi)) {
+    const [hex] = match
+    if (seen.has(match.index) || /^#000[0-9a-f]?$|^#000000$/i.test(hex)) continue
+    const name = literals[file]?.[long(hex)]
+    if (name) check(match, name, hex, hex)
+    else if (strict) problems.push(`${file}:${text.slice(0, match.index).split("\n").length}  ${hex}: a colour written by hand must be the fallback of its token, or be listed under literals in web/scripts/tokens-lint.mjs.`)
+  }
+}
+
+for (const file of await readdir("registry/wlkr")) if (/\.(tsx?|css)$/.test(file) && !file.startsWith("tokens.")) await lintColours(`registry/wlkr/${file}`, true)
+for (const file of await readdir("components/demos")) await lintColours(`components/demos/${file}`, false)
+const black = colourOf("gray-1000"), white = colourOf("gray-0")
+for (const file of marks) {
+  for (const [hex] of (await readFile(file, "utf8")).matchAll(/#[0-9a-f]{6}\b/gi)) {
+    if ([black, white].includes(hex.toLowerCase())) matched++
+    else problems.push(`${file}  ${hex}: ${source} now gives black as ${black} and white as ${white}. Change the colour in web/${file}.`)
+  }
+}
+
 const hatches = (await readFile("registry/wlkr/slots.css", "utf8")).split("\n").filter(line => /\{/.test(line) && !line.trim().startsWith("/*"))
 console.log(`Escape hatches: ${hatches.length} plain CSS rule${hatches.length === 1 ? "" : "s"} outside StyleX, in registry/wlkr/slots.css:\n${hatches.map(rule => "  " + rule.trim()).join("\n")}`)
 
 if (problems.length) {
-  console.error(`Token lint: ${problems.length} problem${problems.length === 1 ? "" : "s"} in system components.\n\n${problems.join("\n")}\n\nSee docs/design-system.md.`)
+  console.error(`Token lint: ${problems.length} problem${problems.length === 1 ? "" : "s"}.\n\n${problems.join("\n")}\n\nSee docs/design-system.md.`)
   process.exit(1)
 }
 console.log(`Token lint: ${checked} system component${checked === 1 ? "" : "s"} use only WLKR tokens.`)
+console.log(`Colour lint: ${matched} colours written by hand match ${source}.`)

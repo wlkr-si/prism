@@ -1,6 +1,6 @@
 # Release verification
 
-The current installation namespace is `https://ui.wlkr.si/r/{name}.json`. The gallery’s [build receipt](https://ui.wlkr.si/build-info.json) identifies the deployed commit and asset hashes. The source repository is [wlkr-si/ui](https://github.com/wlkr-si/ui).
+The current installation namespace is `https://ui.wlkr.si/r/{name}.json`. The gallery’s [build receipt](https://ui.wlkr.si/build-info.json) identifies the deployed commit and asset hashes. The source repository is [wlkr-si/prism](https://github.com/wlkr-si/prism).
 
 Chronological acceptance for the standalone `wlkr/ui` checkout. Initial local checks preceded the public release recorded below.
 

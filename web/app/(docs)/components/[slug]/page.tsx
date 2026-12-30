@@ -128,7 +128,7 @@ export default async function ComponentPage({ params }: Props) {
       {source && sourcePath && <section id="source" aria-labelledby="source-title">
         <h2 id="source-title">Source</h2>
         <SourcePanel code={source} highlightedCode={sourceMarkup ?? undefined} filename={sourcePath.split("/").at(-1)} language={language} />
-        <p className="doc-links">{target.startsWith(SITE) && <a className="text-link" href={target.slice(SITE.length)}>Registry JSON</a>}<a className="text-link" href={`${REPOSITORY}/blob/main/${sourcePath}`}>GitHub</a></p>
+        <p className="doc-links">{target.startsWith(SITE) && <a className="text-link" href={target.slice(SITE.length)}>Registry JSON</a>}<a className="text-link" href={`${REPOSITORY}/blob/main/web/${sourcePath}`}>GitHub</a></p>
       </section>}
 
       {related.length > 0 && <section aria-labelledby="related-title">

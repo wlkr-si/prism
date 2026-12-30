@@ -20,7 +20,7 @@ The site is a Next.js static export. Server components read original source at b
 - `workers.dev` and version preview URLs are disabled.
 - Compatibility date `2026-10-07` matches the runtime bundled with the pinned Wrangler version; assets require no later runtime behavior.
 
-This checkout publishes source to `wlkr-si/ui` through `origin`; the official starter is preserved as `upstream`.
+Source is published to `wlkr-si/prism`; the web project is its `web/` folder and the official starter is preserved as the `upstream` remote. Run every command on this page from `web/`.
 
 ## Prepare
 
@@ -46,7 +46,7 @@ The guarded release command inherits the caller's existing Wrangler environment 
 `pnpm run deploy` now performs this sequence:
 
 1. Acquire an exclusive local Git lock, then run `release:check` (build, lint, TypeScript, clean generated registry, and exported-file checks).
-2. Validate the local receipt against HEAD, the complete catalog, all local registry bytes, and the required page and social preview digests. Capture the current deployment ID and its single version serving 100% of traffic. Refuse split/unknown traffic.
+2. Validate the local receipt against the source commit (the last commit that touched `web/` or `values/`), the complete catalog, all local registry bytes, and the required page and social preview digests. Capture the current deployment ID and its single version serving 100% of traffic. Refuse split/unknown traffic.
 3. Before any upload, verify the existing exact public receipt and every recorded registry, page, and image SHA-256 hash on `ui.wlkr.si`. Recheck that the captured deployment has not changed. This snapshot is the rollback baseline.
 4. Upload the candidate without activating it. Read its version ID from pinned Wrangler's output, then recheck the original deployment ID immediately before activation. Activate only that candidate at 100%, using a unique `ui-release:<run ID>` deployment message.
 5. Require the active deployment's version and unique message to match this run. Verify the entire exact candidate receipt (including source commit and build time), every registry, page, and image hash on `ui.wlkr.si`, and receipt stability after the hash checks. Recheck the deployment ID before accepting success.
@@ -69,7 +69,7 @@ Run the release gate without publishing or authenticating:
 pnpm release:check
 ```
 
-It requires committed source, builds the registry and static site, lints, type-checks, and confirms that generated registry files match what is committed and that every expected export exists. It makes no Cloudflare or public-host requests.
+It requires `web/` and `values/` to be committed (changes elsewhere in the repository do not block it), removes `out/` and the build cache first so a stale stylesheet cannot ship, then builds the registry and static site, lints, type-checks, and confirms that generated registry files match what is committed and that every expected export exists. It makes no Cloudflare or public-host requests.
 
 ## Verify the public release
 
@@ -87,7 +87,7 @@ References: [Next.js static exports](https://nextjs.org/docs/app/guides/static-e
 
 ## Source repository
 
-The public source repository is [wlkr-si/ui](https://github.com/wlkr-si/ui). `origin` points to that repository; `upstream` preserves the official registry starter. Pushing reviewed source is separate from deployment and does not authorize a Worker or website release.
+The public source repository is [wlkr-si/prism](https://github.com/wlkr-si/prism). `upstream` preserves the official registry starter. Pushing reviewed source is separate from deployment and does not authorize a Worker or website release.
 
 ## Managed studio domain
 
@@ -98,5 +98,7 @@ Manage domain changes through the studio registry. Worker-version rollbacks rest
 Cloudflare [documents](https://developers.cloudflare.com/workers/wrangler/configuration/#routes-and-domains) that omitting both `route` and `routes` leaves route management outside Wrangler. The source config deliberately follows that model so separately managed aliases survive code releases.
 
 ## Release receipts
+
+The receipt's `sourceCommit` is the last commit that touched `web/` or `values/`, so work elsewhere in the repository neither blocks a release nor makes a build stale. Naming it needs full history, and `pnpm run deploy` refuses a shallow clone.
 
 New candidates require hashes for `/`, `/pixels` and `/contrast`, plus the existing registry and three social previews. Receipts from before 0.39.0 also list `/animation`. Historical one-, two- and three-page receipts remain valid for baseline and rollback verification; a new candidate missing a page is rejected. Verification still compares exact source, build time and bytes on `ui.wlkr.si`, with up to twenty sweeps separated by three seconds to allow propagation. Receipt mismatch errors identify the expected and observed revisions and build times. No write or rollback ownership guard is relaxed.

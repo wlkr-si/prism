@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 import { open, readFile, unlink } from "node:fs/promises"
 import { isDeepStrictEqual } from "node:util"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { SOURCE_COMMIT } from "./source.mjs"
 
 const GALLERY_URL = "https://ui.wlkr.si"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -10,7 +11,6 @@ const sha = bytes => createHash("sha256").update(bytes).digest("hex")
 export class ConflictError extends Error {}
 
 export function processAdapter(command, args, spawn = spawnSync) {
-  // Inherit the caller's Wrangler authentication/environment; never inspect tokens.
   try {
     const result = spawn(command, args, { env: process.env, encoding: "utf8", timeout: command === "pnpm" && (args[0] === "release:check" || args.includes("upload")) ? 600_000 : 120_000, maxBuffer: 10 * 1024 * 1024 })
     return { status: result.status, stdout: result.stdout || "", stderr: result.error?.message || result.stderr || "" }
@@ -53,8 +53,8 @@ function owned(deployment, version, message) {
 
 export async function localReceipt(run = processAdapter, read = readFile) {
   const receipt = validateReceipt(JSON.parse(await read("out/build-info.json", "utf8")))
-  const revision = required(await run("git", ["rev-parse", "HEAD"]), "Read source revision").trim()
-  if (receipt.sourceCommit !== revision) throw new Error("Build receipt does not match HEAD; rebuild before deployment.")
+  const revision = required(await run("git", SOURCE_COMMIT), "Read source revision").trim()
+  if (receipt.sourceCommit !== revision) throw new Error("Build receipt does not match the last commit of web/ or values/; rebuild before deployment.")
   const catalog = JSON.parse(await read("out/registry.json", "utf8"))
   const paths = ["/registry.json", "/r/registry.json", ...catalog.items.map(item => `/r/${item.name}.json`)].sort()
   if (!isDeepStrictEqual(paths, Object.keys(receipt.registrySha256).sort())) throw new Error("Build receipt does not match the complete registry catalog.")
@@ -134,7 +134,6 @@ export async function release({ run = processAdapter, readCandidate = () => loca
     return { sourceCommit: candidate.sourceCommit, version, deployment: active.id, previousVersion: priorVersion, previousDeployment: previous.id, hosts: [GALLERY_URL] }
   } catch (failure) {
     if (failure instanceof ConflictError) throw failure
-    // Reconcile even a failed CLI command: the provider may have activated it.
     let active
     for (let attempt = 0; attempt < (activationAttempted ? 3 : 1); attempt++) {
       try { active = await current() }
@@ -148,7 +147,7 @@ export async function release({ run = processAdapter, readCandidate = () => loca
       throw new Error(`${failure.message}\nPrior release is still observed and verified (${priorVersion}). ${activationAttempted ? `Activation outcome may be delayed; inspect marker ${message} before retrying.` : "No traffic activation occurred."}`)
     }
     if (!version || !owned(active, version, message)) throw new ConflictError(`${failure.message}\nCurrent deployment ${active.id} is not owned by this run. No rollback; inspect candidate ${version || "unknown"} and prior version ${priorVersion}.`)
-    await assertCurrent(active) // Immediate ownership/ID guard before the unconditional provider write.
+    await assertCurrent(active)
     let rollback
     try { rollback = await wrangler(["versions", "deploy", `${priorVersion}@100`, "--yes", "--message", rollbackMessage]) }
     catch (error) { rollback = { status: null, stderr: error.message } }
@@ -183,6 +182,7 @@ export async function withReleaseLock(path, action) {
 async function main() {
   if (process.argv.length > 2) throw new Error("Usage: pnpm run deploy (uses existing Wrangler environment; no command arguments).")
   process.chdir(fileURLToPath(new URL("../", import.meta.url)))
+  if (required(processAdapter("git", ["rev-parse", "--is-shallow-repository"]), "Read clone depth").trim() !== "false") throw new Error("Release needs the full Git history to name its source commit. Run git fetch --unshallow first.")
   const path = required(processAdapter("git", ["rev-parse", "--git-path", "wlkr-ui-release.lock"]), "Resolve release lock").trim()
   const result = await withReleaseLock(path, () => release())
   console.log(JSON.stringify(result, null, 2))
