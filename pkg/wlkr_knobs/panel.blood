@@ -1,0 +1,12 @@
+namespace wlkr_knobs
+
+fn panel(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) {
+    let t = k.base.side(l.frame.theme.dark)
+    let edge = ui.Insets { left: v.width() - l.frame.room, top: 0.0, right: 0.0, bottom: 0.0 }
+    v.col("knobs", ui.Box { w: .Fill, h: .Fill, pad: edge }) { mut v =>
+        let style = v.style(ui.Style { bg: .Some(t.rail()) })
+        v.col("side", ui.Box { w: .Fill, h: .Fill, style }) { mut v =>
+            v.button("undo", "Undo", .Ask("knobs:undo"))
+        }
+    }
+}

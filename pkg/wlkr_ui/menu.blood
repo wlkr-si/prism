@@ -28,7 +28,7 @@ priv fn menu_of(key: str, label: str, at: str, of: Vec<wlkr_ui.Item>, w: wlkr_ui
     let tall = std.num.min(need, if under { below } else { above })
     let top = if under { f.anchor.bottom() + p.space_1 } else { f.anchor.y - p.space_1 - tall }
     let cover = v.style(ui.Style { overlay: true })
-    v.stack("menu", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+    v.stack("menu", ui.Box { w: across(f, mut v), h: .Fill, style: cover }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Close)
         v.key(.Tab, ui.Mods {}, .Close)
         v.key(.Up, ui.Mods {}, .Point(-1))

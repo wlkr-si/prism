@@ -2,6 +2,7 @@ namespace wlkr_ui
 
 pub const PRISM_SOURCE: str = "3606b59c831c5e6ddf86af3983c20f2754d79e3a9c0700da45492848fb873ff9"
 
+@derive(wlkr_ui.Tokens)
 pub struct Prism {
     pub surface_page: ui.Color,
     pub surface_sunken: ui.Color,

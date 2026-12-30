@@ -45,7 +45,7 @@ function parse(name, text, theme, seen = []) {
   }
   if ((m = /^#([0-9a-fA-F]{6})$/.exec(text))) return { type: "ui.Color", rgb: m[1].toLowerCase(), alpha: 1 }
   if (text === "transparent") return { type: "ui.Color", clear: true }
-  if ((m = /^color-mix\(in srgb, (var\(--wlkr-[\w-]+\)) (\d*\.?\d+)%, transparent\)$/.exec(text))) {
+  if ((m = /^color-mix\(in srgb, (var\(--wlkr-[\w-]+\)|#[0-9a-fA-F]{6}) (\d*\.?\d+)%, transparent\)$/.exec(text))) {
     const colour = parse(name, m[1], theme, seen)
     if (colour.type !== "ui.Color" || colour.clear) fail(name, `mixes something that is not a colour: ${text}`)
     return { ...colour, alpha: colour.alpha * Number(m[2]) / 100 }
@@ -95,6 +95,7 @@ const text = [
   "",
   `pub const PRISM_SOURCE: str = "${createHash("sha256").update(readFileSync(source)).digest("hex")}"`,
   "",
+  "@derive(wlkr_ui.Tokens)",
   "pub struct Prism {",
   ...fields.map(f => `    pub ${f.name}: ${f.type}${f.light === f.dark ? ` = ${f.light}` : ""},`),
   "}",

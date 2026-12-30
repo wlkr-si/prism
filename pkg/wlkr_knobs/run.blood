@@ -1,0 +1,29 @@
+namespace wlkr_knobs
+
+impl wlkr_ui.Side for wlkr_knobs.Knobs {
+    fn draw(k: Self, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) { if k.open { panel(k, l, mut v) } }
+}
+
+@inline
+pub fn main<S>(
+    move app: S,
+    describe: |S| -> wlkr_ui.Window from {},
+    change: |mut S, move wlkr_ui.Change| -> (),
+) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_knobs.tool())
+    let k = wlkr_knobs.Knobs.new()
+    if desk.order.verb is .Open { desk.live.asks.push("knobs:open") }
+    while desk.running {
+        for c in move desk.due() { change(mut app, move c) }
+        k.listen(mut desk)
+        if desk.stale { desk.show(describe(app)) }
+        if desk.running { desk.turn(k) }
+    }
+    desk.finish(if desk.order.verb is .Tool && desk.fault.is_none() { k.answer(desk) } else { desk.answer() })
+}
+
+pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } {
+    for text in move desk.asked() {
+        try { k.hear(text, mut desk, k.clone())? } catch { e => desk.refuse(move e) }
+    }
+}

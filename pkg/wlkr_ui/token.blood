@@ -1,0 +1,90 @@
+namespace wlkr_ui
+
+@derive(Copy, Eq)
+pub enum Worth {
+    Colour(ui.Color)
+    Number(f32)
+    Curve(motion.Ease)
+}
+
+pub trait Token {
+    fn read(v: Self) -> wlkr_ui.Worth
+    fn put(mut v: Self, to: wlkr_ui.Worth)
+}
+
+impl wlkr_ui.Token for f32 {
+    fn read(v: Self) -> wlkr_ui.Worth { .Number(v) }
+    fn put(mut v: Self, to: wlkr_ui.Worth) { if to is .Number(x) { v = x } }
+}
+
+impl wlkr_ui.Token for ui.Color {
+    fn read(v: Self) -> wlkr_ui.Worth { .Colour(v) }
+    fn put(mut v: Self, to: wlkr_ui.Worth) { if to is .Colour(x) { v = x } }
+}
+
+impl wlkr_ui.Token for motion.Ease {
+    fn read(v: Self) -> wlkr_ui.Worth { .Curve(v) }
+    fn put(mut v: Self, to: wlkr_ui.Worth) { if to is .Curve(x) { v = x } }
+}
+
+pub fn token_none() -> wlkr_ui.Worth { .Number(0.0) }
+
+pub fn token_read<T: wlkr_ui.Token>(v: T) -> wlkr_ui.Worth { wlkr_ui.Token.read<T>(v) }
+
+pub fn token_put<T: wlkr_ui.Token>(mut v: T, to: wlkr_ui.Worth) { wlkr_ui.Token.put<T>(mut v, to) }
+
+@deriver(wlkr_ui.derive_tokens, uses: [wlkr_ui.token_none, wlkr_ui.token_read, wlkr_ui.token_put])
+pub trait Tokens {
+    fn count() -> u64
+    fn name(i: u64) -> str
+    fn at(v: Self, i: u64) -> wlkr_ui.Worth
+    fn put(mut v: Self, i: u64, to: wlkr_ui.Worth)
+}
+
+@budget(max_steps: 4000000)
+pub fn derive_tokens(s: std.meta.Schema) -> std.meta.DerivePlan fails { std.meta.Refused } {
+    let fields = s.fields()
+    if fields.len() == 0 { fail std.meta.Refused { field: "", reason: "wlkr_ui.Tokens needs a struct with at least one token" } }
+    let b = std.meta.builder(s)
+    let names: Vec<std.meta.MatchArm> = []
+    let reads: Vec<std.meta.MatchArm> = []
+    let puts: Vec<std.meta.MatchArm> = []
+    let from = std.meta.param(mut b, 0u32)
+    let into = std.meta.param(mut b, 0u32)
+    let to = std.meta.param(mut b, 2u32)
+    for i in 0..fields.len() {
+        let field = fields[i].name
+        let word = std.meta.str_lit(mut b, field)
+        let name_at = std.meta.push_pat(mut b, std.meta.PatNode.U64 { value: i })
+        names.push(std.meta.arm(mut b, name_at, word))
+        let own = std.meta.field_expr(mut b, from, field)
+        let read = quote { wlkr_ui.token_read($own) }
+        let read_at = std.meta.push_pat(mut b, std.meta.PatNode.U64 { value: i })
+        reads.push(std.meta.arm(mut b, read_at, read))
+        let slot = std.meta.field_expr(mut b, into, field)
+        let put = quote { wlkr_ui.token_put(mut $slot, $to) }
+        let put_at = std.meta.push_pat(mut b, std.meta.PatNode.U64 { value: i })
+        puts.push(std.meta.arm(mut b, put_at, put))
+    }
+    let no_name = std.meta.wild_pat(mut b)
+    let nothing = std.meta.str_lit(mut b, "")
+    names.push(std.meta.arm(mut b, no_name, nothing))
+    let no_read = std.meta.wild_pat(mut b)
+    let zero = quote { wlkr_ui.token_none() }
+    reads.push(std.meta.arm(mut b, no_read, zero))
+    let no_put = std.meta.wild_pat(mut b)
+    let done = std.meta.unit(mut b)
+    puts.push(std.meta.arm(mut b, no_put, done))
+    let first = std.meta.param(mut b, 0u32)
+    let second = std.meta.param(mut b, 1u32)
+    let count_body = std.meta.u64_lit(mut b, fields.len())
+    let name_body = std.meta.match_expr(mut b, first, names)
+    let at_body = std.meta.match_expr(mut b, second, reads)
+    let put_body = std.meta.match_expr(mut b, second, puts)
+    std.meta.emit(b, [
+        std.meta.ImplFn { name: "count", overflow: .Default, body: count_body }
+        std.meta.ImplFn { name: "name", overflow: .Default, body: name_body }
+        std.meta.ImplFn { name: "at", overflow: .Default, body: at_body }
+        std.meta.ImplFn { name: "put", overflow: .Default, body: put_body }
+    ])
+}

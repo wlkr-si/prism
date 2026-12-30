@@ -2,7 +2,10 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-app="$root/build/Demo.app"
+case "${WLKR_DEMO:-}" in
+  knobs) app="$root/build/Knobs.app" entry=demo.knobs.main id=si.wlkr.demo.knobs ;;
+  *) app="$root/build/Demo.app" entry=demo.main id=si.wlkr.demo ;;
+esac
 bin="$app/Contents/MacOS/Demo"
 
 make_app() (
@@ -12,7 +15,7 @@ make_app() (
   trap 'rm -rf "$work"' EXIT
   chmod 755 "$work"
   mkdir -p "$work/Contents/MacOS" "$work/Contents/Resources"
-  blood build demo.main -o "$work/Contents/MacOS/Demo"
+  blood build "$entry" -o "$work/Contents/MacOS/Demo"
   cp pkg/wlkr_ui/fonts/*.ttf pkg/wlkr_ui/fonts/OFL.txt demo/icon/icon.png demo/icon/icon.icns "$work/Contents/Resources/"
   version=$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' demo/main.blood)
   [ -n "$version" ]
@@ -23,7 +26,7 @@ make_app() (
 <dict>
   <key>CFBundleExecutable</key><string>Demo</string>
   <key>CFBundleIconFile</key><string>icon</string>
-  <key>CFBundleIdentifier</key><string>si.wlkr.demo</string>
+  <key>CFBundleIdentifier</key><string>$id</string>
   <key>CFBundleName</key><string>Demo</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version%%-*}</string>

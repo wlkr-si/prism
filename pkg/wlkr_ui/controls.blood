@@ -75,12 +75,12 @@ priv fn choice_room(t: wlkr_ui.Theme, window: f32) -> f32 {
     column - t.native.label_min_w - p.space_4 - t.halo()
 }
 
-priv fn choice_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing {
+priv fn choice_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, spare: f32, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing {
     let p = t.prism
     let wide = p.space_0_5
     for item in of { wide += std.f32.ceil(v.measure_text(item.label, font(MEDIUM, p.control_text_sm))) + 2.0 * p.control_px_sm + p.space_0_5 }
     if wide <= choice_room(t, t.native.window_min_w) { return .Hug }
-    let room = choice_room(t, v.width())
+    let room = choice_room(t, v.width() - spare)
     if wide <= room { .Hug } else { .Fixed { pt: room + 2.0 * t.halo() } }
 }
 
@@ -91,7 +91,7 @@ priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
     let lit = false
     for item in of { if f.focus == track_id.child(item.key) { lit = true } }
     let ring = v.style(t.ring(lit && f.landed != r.key, p.radius_md))
-    let w = choice_width(of, t, mut v)
+    let w = choice_width(of, t, f.room, mut v)
     let each: ui.Sizing = if w is .Hug { .Hug } else { .Fill }
     v.row("ring", ui.Box { w, style: ring }) { mut v =>
         let under = wash(t.panel(), p.fill_subtle)

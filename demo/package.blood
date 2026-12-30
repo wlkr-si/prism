@@ -3,6 +3,7 @@ Package {
     entry: "demo.main"
     deps: [
         Dep { name: "wlkr_ui", allow_ffi: true }
+        Dep { name: "wlkr_knobs", allow_ffi: true }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]
 }

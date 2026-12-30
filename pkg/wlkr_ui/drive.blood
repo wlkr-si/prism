@@ -1,7 +1,7 @@
 namespace wlkr_ui
 
 @derive(Copy, Eq)
-pub enum Verb { Open, Shot, Status, Help, Describe }
+pub enum Verb { Open, Shot, Status, Help, Describe, Tool }
 
 pub enum Step {
     Press(str)
@@ -13,6 +13,7 @@ pub enum Step {
     Size { w: u32, h: u32 }
     System(bool)
     Wait(u64)
+    Ask(str)
 }
 
 pub struct Order {
@@ -57,6 +58,21 @@ pub struct Refusal {
     pub exit: u8
     pub code: str
     pub about: str
+}
+
+pub struct Tool {
+    pub word: str = ""
+    pub kinds: Vec<str> = []
+    pub commands: Vec<wlkr_ui.Note> = []
+    pub steps: Vec<wlkr_ui.Note> = []
+    pub names: Vec<wlkr_ui.Note> = []
+    pub errors: Vec<wlkr_ui.Refusal> = []
+}
+
+pub struct Answer {
+    pub out: str = ""
+    pub err: str = ""
+    pub exit: u8 = 0
 }
 
 @derive(std.Json)
@@ -147,7 +163,16 @@ fn note(name: str, about: str) -> wlkr_ui.Note { wlkr_ui.Note { name: name.clone
 
 fn refusal(exit: u8, code: str, about: str) -> wlkr_ui.Refusal { wlkr_ui.Refusal { exit, code: code.clone(), about: about.clone() } }
 
-pub fn Guide.new() -> wlkr_ui.Guide {
+pub fn Guide.new(tool: wlkr_ui.Tool) -> wlkr_ui.Guide {
+    let g = wlkr_ui.Guide.own()
+    for n in tool.commands { g.commands.push(n.clone()) }
+    for n in tool.steps { g.steps.push(n.clone()) }
+    for n in tool.names { g.names.push(n.clone()) }
+    for e in tool.errors { g.errors.push(e.clone()) }
+    g
+}
+
+fn Guide.own() -> wlkr_ui.Guide {
     wlkr_ui.Guide {
         commands: [
             note("open", "Open the window. No arguments does the same.")
@@ -252,10 +277,11 @@ fn chord_of(text: str) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
     .Key { key, mods }
 }
 
-pub fn Step.read(text: str) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
+pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
     let colon = text.find(":") ?? text.len()
     let kind = text[0..colon]
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
+    if colon < text.len() && !rest.is_empty() && tool.kinds.contains(kind) { return .Ask(text.clone()) }
     let known: Vec<str> = ["press", "key", "type", "set", "wheel", "move", "size", "system", "wait"]
     if !known.contains(kind) || colon == text.len() {
         fail wrong(2, "bad_step", "\"$text\" is not a step. Steps are press:NAME, key:CHORD, type:TEXT, set:KEY=VALUE, wheel:POINTS, move:NAME, size:WxH, system:light, system:dark and wait:MS.")
@@ -297,21 +323,21 @@ pub fn Order.of(verb: wlkr_ui.Verb) -> wlkr_ui.Order {
     wlkr_ui.Order { verb, w: native.window_w, h: native.window_h }
 }
 
-pub fn Order.read(args: Vec<str>) -> Result<wlkr_ui.Order, wlkr_ui.Fault> { try read_order(args) }
+pub fn Order.read(args: Vec<str>, tool: wlkr_ui.Tool) -> Result<wlkr_ui.Order, wlkr_ui.Fault> { try read_order(args, tool) }
 
-fn read_order(args: Vec<str>) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
+fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
     let o = wlkr_ui.Order.of(.Open)
     if args.is_empty() { return move o }
     let word = args[0].clone()
-    o.verb = match word {
+    o.verb = if !tool.word.is_empty() && word == tool.word { .Tool } else { match word {
         "open" => .Open
         "shot" => .Shot
         "status" => .Status
         "describe" => .Describe
         "help" | "--help" | "-h" => .Help
         _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, shot, status, describe and help.")
-    }
-    let offscreen = o.verb is .Shot | .Status
+    } }
+    let offscreen = o.verb is .Shot | .Status | .Tool
     let i: u64 = 1
     while i < args.len() {
         let arg = args[i].clone()
@@ -326,13 +352,15 @@ fn read_order(args: Vec<str>) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
         } else if o.verb is .Shot && o.out.is_empty() && o.steps.is_empty() && arg.ends_with(".png") && !arg.contains(":") {
             o.out = move arg
         } else if offscreen && !arg.starts_with("--") {
-            o.steps.push(Step.read(arg)?)
+            o.steps.push(Step.read(arg, tool)?)
         } else {
             fail wrong(2, "bad_command", "\"$word\" does not take \"$arg\".")
         }
     }
     move o
 }
+
+pub fn Desk.play(mut d: wlkr_ui.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i) } }
 
 fn names_of(stops: Vec<wlkr_ui.Stop>) -> Vec<str> { [s.name.clone() for s in stops] }
 
@@ -459,10 +487,12 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
             d.drive.inputs.push(.Wheel { x: r.x + r.w / 2.0, y: r.y + r.h / 2.0, dy, precise: true })
         }
         .Size { w, h } => {
-            d.sh.set_logical_size(w, h)
-            d.drive.inputs.push(.Resize { width: w.to_f32(), height: h.to_f32() })
+            let wide = w.to_f32() + d.live.frame.room
+            d.sh.set_logical_size(wide.to_u32(), h)
+            d.drive.inputs.push(.Resize { width: wide, height: h.to_f32() })
         }
         .System(dark) => d.drive.system = dark
+        .Ask(text) => d.live.asks.push(text.clone())
         .Wait(ms) => d.drive.frames = (ms * 1_000_000 + FRAME_NS - 1) / FRAME_NS
     }
     true
@@ -611,60 +641,61 @@ pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
         focus: move focus
         open: d.opened()
         scroll: wlkr_ui.Scroll { at: whole(d.w.eph.scroll_at(page, d.w.now_ns).x), most: whole(most) }
-        width: whole(d.w.vp().w)
+        width: whole(d.w.vp().w - f.room)
         height: whole(d.w.vp().h)
         settings: wlkr_ui.settings(win)
     }
 }
 
-fn say(line: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln(line) }
-
-fn tell<T: std.Json>(value: T) needs { std.sys.Stdio } {
-    std.sys.Stdio.write_out(std.bytes.of_str("${std.json.encode(value)}\n")) catch {
-        std.sys.IoError { .. } => say("The answer could not be written to stdout.")
-    }
+pub fn Answer.say(mut a: wlkr_ui.Answer, line: str) {
+    a.err.push(line)
+    a.err.push("\n")
 }
 
-fn say_guide() needs { std.sys.Stdio } {
-    let g = wlkr_ui.Guide.new()
-    say("Everything but open runs offscreen. Words go to stderr and --json goes to stdout.")
-    say("\nCommands")
-    for n in g.commands { say("  ${n.name}\n      ${n.about}") }
-    say("\nSteps, taken in order")
-    for n in g.steps { say("  ${n.name}\n      ${n.about}") }
-    say("\nNames")
-    for n in g.names { say("  ${n.name}\n      ${n.about}") }
-    say("\nExit codes")
-    say("  0 done")
-    for e in g.errors { say("  ${e.exit} ${e.code}: ${e.about}") }
+pub fn Answer.tell<T: std.Json>(mut a: wlkr_ui.Answer, value: T) {
+    a.out.push(std.json.encode(value))
+    a.out.push("\n")
 }
 
-fn say_screen(s: wlkr_ui.Shot) needs { std.sys.Stdio } {
-    say("${s.picture} ${s.width}x${s.height} ${s.tab} ${if s.dark { "dark" } else { "light" }}")
+fn Answer.guide(mut a: wlkr_ui.Answer, g: wlkr_ui.Guide) {
+    a.say("Everything but open runs offscreen. Words go to stderr and --json goes to stdout.")
+    a.say("\nCommands")
+    for n in g.commands { a.say("  ${n.name}\n      ${n.about}") }
+    a.say("\nSteps, taken in order")
+    for n in g.steps { a.say("  ${n.name}\n      ${n.about}") }
+    a.say("\nNames")
+    for n in g.names { a.say("  ${n.name}\n      ${n.about}") }
+    a.say("\nExit codes")
+    a.say("  0 done")
+    for e in g.errors { a.say("  ${e.exit} ${e.code}: ${e.about}") }
+}
+
+fn Answer.screen(mut a: wlkr_ui.Answer, s: wlkr_ui.Shot) {
+    a.say("${s.picture} ${s.width}x${s.height} ${s.tab} ${if s.dark { "dark" } else { "light" }}")
     for n in s.screen {
         let line = "${n.role} \"${n.text}\""
         if !n.value.is_empty() { line.push(" = ${n.value}") }
         if !n.state.is_empty() { line.push(" (${std.text.join(n.state, ", ")})") }
         if !n.name.is_empty() { line.push(" [${n.name}]") }
-        say("${line} at ${n.x},${n.y} ${n.w}x${n.h}")
+        a.say("${line} at ${n.x},${n.y} ${n.w}x${n.h}")
     }
 }
 
-fn say_status(s: wlkr_ui.Status) needs { std.sys.Stdio } {
-    say("${s.name} ${s.version}, ${s.tab} tab, ${s.appearance} appearance, ${if s.dark { "dark" } else { "light" }}")
-    say("focus ${if s.focus.is_empty() { "nowhere" } else { s.focus }}, scrolled ${s.scroll.at} of ${s.scroll.most}, ${s.width}x${s.height}")
+fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
+    a.say("${s.name} ${s.version}, ${s.tab} tab, ${s.appearance} appearance, ${if s.dark { "dark" } else { "light" }}")
+    a.say("focus ${if s.focus.is_empty() { "nowhere" } else { s.focus }}, scrolled ${s.scroll.at} of ${s.scroll.most}, ${s.width}x${s.height}")
     if !s.open.kind.is_empty() {
-        say("${s.open.kind} open on \"${s.open.query}\"")
-        for n in s.open.items { say("  ${n.name} ${n.about}${if n.name == s.open.at { " (selected)" } else { "" }}") }
+        a.say("${s.open.kind} open on \"${s.open.query}\"")
+        for n in s.open.items { a.say("  ${n.name} ${n.about}${if n.name == s.open.at { " (selected)" } else { "" }}") }
     }
     for x in s.settings {
         let line = "${x.key} = ${x.value}"
         if !x.options.is_empty() { line.push(" of ${std.text.join(x.options, ", ")}") }
-        say("${line} (${x.tab}: ${x.label})")
+        a.say("${line} (${x.tab}: ${x.label})")
     }
 }
 
-fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env } fails { wlkr_ui.Fault } {
+pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env } fails { wlkr_ui.Fault } {
     let path = if d.order.out.is_empty() {
         std.path.join(std.sys.Env.var("TMPDIR") ?? "/tmp", "${std.text.ascii_lower_str(d.live.win.name).replace(" ", "-")}-shot.png")
     } else { d.order.out.clone() }
@@ -680,26 +711,38 @@ fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sy
     }
 }
 
-pub fn Desk.finish(mut d: wlkr_ui.Desk) -> u8 needs { ui.WindowHost, std.sys.Env, std.sys.Stdio } {
+pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env } {
+    let a = wlkr_ui.Answer {}
     let json = d.order.json
     if d.fault.is_none() {
         match d.order.verb {
-            .Open => {}
-            .Help => say_guide()
-            .Describe => if json { tell(wlkr_ui.Guide.new()) } else { say_guide() }
-            .Status => if json { tell(d.status()) } else { say_status(d.status()) }
+            .Open | .Tool => {}
+            .Help => a.guide(wlkr_ui.Guide.new(d.tool))
+            .Describe => if json { a.tell(wlkr_ui.Guide.new(d.tool)) } else { a.guide(wlkr_ui.Guide.new(d.tool)) }
+            .Status => if json { a.tell(d.status()) } else { a.status(d.status()) }
             .Shot => {
                 try {
                     let shot = d.shoot()?
-                    if json { tell(shot) } else { say_screen(shot) }
+                    if json { a.tell(shot) } else { a.screen(shot) }
                 } catch { e => d.fault = .Some(move e) }
             }
         }
     }
+    let .Some(f) = d.fault.clone() else { return move a }
+    a.say(f.message)
+    if !f.names.is_empty() { a.say("There is ${std.text.join(f.names, ", ")}.") }
+    if json { a.tell(wlkr_ui.Problem { code: f.code.clone(), message: f.message.clone(), names: f.names.clone() }) }
+    a.exit = f.exit
+    move a
+}
+
+pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, std.sys.Stdio } {
     d.sh.close()
-    let .Some(f) = d.fault.clone() else { return 0u8 }
-    say(f.message)
-    if !f.names.is_empty() { say("There is ${std.text.join(f.names, ", ")}.") }
-    if json { tell(wlkr_ui.Problem { code: f.code.clone(), message: f.message.clone(), names: f.names.clone() }) }
-    f.exit
+    if !a.err.is_empty() { std.sys.Stdio.eprintln(a.err.trim_end()) }
+    if !a.out.is_empty() {
+        std.sys.Stdio.write_out(std.bytes.of_str(a.out)) catch {
+            std.sys.IoError { .. } => std.sys.Stdio.eprintln("The answer could not be written to stdout.")
+        }
+    }
+    a.exit
 }

@@ -10,7 +10,7 @@ fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     let edge = ui.Insets { left: p.layout_sidebar_w, top: p.space_2, right: p.space_2, bottom: p.space_2 }
-    v.col("panel", ui.Box { w: .Fill, h: .Fill, pad: edge }) { mut v =>
+    v.col("panel", ui.Box { w: across(f, mut v), h: .Fill, pad: edge }) { mut v =>
         let sheet = v.style(ui.Style { bg: .Some(t.panel()), radius: p.radius_xl, clip_children: true })
         v.col(PAGE, ui.Box { w: .Fill, h: .Fill, style: sheet }) { mut v =>
             header(w.tabs[f.tab].label, f, mut v)

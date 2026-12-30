@@ -14,7 +14,7 @@ fn palette(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
     let hits = results(w, query)
     let veil = v.style(ui.Style { overlay: true, bg: .Some(t.scrim()) })
-    v.stack("palette", ui.Box { w: .Fill, h: .Fill, style: veil }) { mut v =>
+    v.stack("palette", ui.Box { w: across(f, mut v), h: .Fill, style: veil }) { mut v =>
         v.key(.Escape, ui.Mods {}, .Close)
         v.key(.Enter, ui.Mods {}, .Land(f.aim))
         v.key(.Tab, ui.Mods {}, .Aim(1))

@@ -1,0 +1,14 @@
+namespace wlkr_knobs
+
+pub struct Part {
+    pub name: str
+    pub id: ui.Id
+}
+
+pub fn parts(l: wlkr_ui.Live) -> Vec<wlkr_knobs.Part> {
+    let out: Vec<wlkr_knobs.Part> = []
+    for s in wlkr_ui.stops(l.win, l.frame) { out.push(wlkr_knobs.Part { name: s.name.clone(), id: s.id }) }
+    out
+}
+
+pub fn uses(_l: wlkr_ui.Live, _p: wlkr_knobs.Part) -> Vec<u64> { [] }

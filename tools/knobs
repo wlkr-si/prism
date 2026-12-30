@@ -1,0 +1,2 @@
+#!/bin/bash
+WLKR_DEMO=knobs exec "$(dirname "$0")/demo" "$@"

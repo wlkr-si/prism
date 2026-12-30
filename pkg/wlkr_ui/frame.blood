@@ -16,6 +16,7 @@ pub enum Event {
     Over(u64)
     Close
     Set(wlkr_ui.Change)
+    Ask(str)
 }
 
 pub struct Frame {
@@ -38,6 +39,9 @@ pub struct Frame {
     pub near: ui.Id = ui.NO_KEY
     pub back: ui.Id = ui.NO_KEY
     pub landings: u64 = 0
+    pub room: f32 = 0.0
+    pub extra: Vec<wlkr_ui.Stop> = []
+    pub extra_list: ui.Id = ui.NO_KEY
 }
 
 pub struct Stop {
@@ -72,6 +76,12 @@ fn find_row(w: wlkr_ui.Window, tab: u64, key: str) -> Option<(u64, u64)> {
 }
 
 pub fn stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
+    let all = own_stops(w, f)
+    for x in f.extra { all.push(x.clone()) }
+    all
+}
+
+priv fn own_stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
     if f.query is .Some(query) {
         let out: Vec<wlkr_ui.Stop> = [wlkr_ui.Stop { name: "query", id: query_id(), tabs: true }]
         for i in 0..results(w, query).len() { out.push(wlkr_ui.Stop { name: "result.${i + 1}", id: result_id(i), tabs: false }) }
@@ -173,6 +183,7 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
             if f.menu is .Some(_) { f.shut(w) } else { f.settle(w, c) }
             return .Some(move c)
         }
+        .Ask(_) => {}
     }
     .None
 }
@@ -299,7 +310,11 @@ priv fn keyboard(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Eve
     }
 }
 
-pub fn draw(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn across(f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing { if f.room == 0.0 { .Fill } else { .Fixed { pt: v.width() - f.room } } }
+
+pub fn draw<S: wlkr_ui.Side>(l: wlkr_ui.Live, side: S, mut v: ui.View<wlkr_ui.Event>) {
+    let w = l.win
+    let f = l.frame
     let root = v.style(ui.Style { bg: .Some(f.theme.rail()) })
     v.stack("window", ui.Box { w: .Fill, h: .Fill, style: root }) { mut v =>
         keyboard(w, f, mut v)
@@ -307,5 +322,6 @@ pub fn draw(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) 
         panel(w, f, mut v)
         menu(w, f, mut v)
         palette(w, f, mut v)
+        side.draw(l, mut v)
     }
 }

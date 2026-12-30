@@ -225,7 +225,7 @@ function scan(text) {
     }
 
     const dotted = is(i - 1, ".") && !is(i - 2, ")", "]") && !word(i - 2)
-    if (is(i + 1, "(") && (name === "from_rgb" || name === "srgb") && (owner === "Color" || dotted)) {
+    if (is(i + 1, "(") && (name === "from_rgb" || name === "srgb") && (owner === "Color" || dotted) && argumentsOf(i + 1)[0]?.some(j => ["number", "string"].includes(t[j].type))) {
       report(i, "colour", owner ? `Color.${name}` : `.${name}`)
       for (let j = i + 2; j < end(i + 1) && j < t.length; j++) quiet.add(j)
     }

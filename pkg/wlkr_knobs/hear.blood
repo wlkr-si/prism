@@ -1,0 +1,168 @@
+namespace wlkr_knobs
+
+fn note(name: str, about: str) -> wlkr_ui.Note { wlkr_ui.Note { name: name.clone(), about: about.clone() } }
+
+fn refusal(exit: u8, code: str, about: str) -> wlkr_ui.Refusal { wlkr_ui.Refusal { exit, code: code.clone(), about: about.clone() } }
+
+fn wrong(exit: u8, code: str, message: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit, code: code.clone(), message: message.clone() } }
+
+pub fn tool() -> wlkr_ui.Tool {
+    wlkr_ui.Tool {
+        word: "tokens"
+        kinds: ["knobs", "knob", "pick"]
+        commands: [note("tokens [--size WxH] [--json] STEPS...", "Take the steps and tell every token, what changed and the text Copy gives.")]
+        steps: [
+            note("knobs:open, close, undo, redo, reset or copy", "Work the knobs panel.")
+            note("knob:TOKEN=VALUE", "Set a token, such as space_4=20, duration_fast=200ms or content_secondary=#5f5f5f. A colour may end in /40%. The value was puts it back.")
+            note("pick:PART", "Choose a part of the window and get the tokens it uses. pick:none lets go.")
+        ]
+        names: []
+        errors: [refusal(3, "no_such_token", "No token has that name.")]
+    }
+}
+
+pub fn Knobs.hear<S: wlkr_ui.Side>(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk, side: S) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+    let colon = text.find(":") ?? text.len()
+    let kind = text[0..colon].clone()
+    let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
+    let dark = desk.live.frame.theme.dark
+    match kind {
+        "knobs" => k.work(rest, mut desk, side)?
+        "knob" => k.turn(rest, dark)?
+        "pick" => k.pick(rest, desk.live)?
+        _ => fail wrong(2, "bad_step", "\"$text\" is not something the knobs do.")
+    }
+    desk.dress(k.now.light.clone(), k.now.dark.clone())?
+}
+
+fn Knobs.work<S: wlkr_ui.Side>(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk, side: S) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+    match what {
+        "open" | "close" => {
+            k.open = what == "open"
+            desk.widen(if k.open { k.base.light.prism.layout_panel_w } else { 0.0 }, side)
+        }
+        "undo" => { let _ = k.undo() }
+        "redo" => { let _ = k.redo() }
+        "reset" => { let _ = k.reset() }
+        "copy" => {
+            k.copied = true
+            if desk.order.verb is .Open { let _ = desk.sh.clipboard_write(k.paste()) }
+        }
+        _ => fail wrong(2, "bad_value", "The step \"knobs:$what\" should be knobs:open, close, undo, redo, reset or copy.")
+    }
+}
+
+fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live) fails { wlkr_ui.Fault } {
+    if word == "none" {
+        k.target = ""
+        k.uses = []
+        return
+    }
+    let all = parts(l)
+    for p in all {
+        if p.name != word { continue }
+        k.target = word.clone()
+        k.uses = uses(l, p)
+        return
+    }
+    fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is called \"$word\".", names: [p.name.clone() for p in all] }
+}
+
+fn Knobs.turn(mut k: wlkr_knobs.Knobs, text: str, dark: bool) fails { wlkr_ui.Fault } {
+    let cut = text.find("=") ?? text.len()
+    let word = text[0..cut].clone()
+    let .Some(at) = find(word) else {
+        fail wlkr_ui.Fault { exit: 3, code: "no_such_token", message: "No token is called \"$word\". Run tokens to list them." }
+    }
+    if cut == text.len() { fail wrong(2, "bad_value", "The step \"knob:$text\" should be knob:TOKEN=VALUE.") }
+    let value = text[cut + 1..].clone()
+    let was = k.was(dark, at)
+    if value == "was" {
+        k.set(dark, at, was)
+        return
+    }
+    let .Some(to) = heard(at, value, was) else {
+        fail wrong(2, "bad_value", "\"$word\" cannot be \"$value\". It is ${said(at, was)} to begin with, so write it like that.")
+    }
+    k.set(dark, at, to)
+}
+
+@derive(std.Json)
+pub struct TokenSeen {
+    pub name: str
+    pub home: str
+    pub kind: str
+    pub value: str
+    pub was: str
+    pub changed: bool
+    pub themed: bool
+}
+
+@derive(std.Json)
+pub struct ChangeSeen {
+    pub name: str
+    pub home: str
+    @std.Json(omit_empty) pub mode: str
+    pub was: str
+    pub now: str
+}
+
+@derive(std.Json)
+pub struct KnobsSeen {
+    pub ok: bool = true
+    pub open: bool
+    pub dark: bool
+    pub target: str
+    pub uses: Vec<str>
+    pub undo: u64
+    pub redo: u64
+    pub changes: Vec<wlkr_knobs.ChangeSeen>
+    pub copy: str
+    pub tokens: Vec<wlkr_knobs.TokenSeen>
+}
+
+priv fn home_word(at: u64) -> str { if home(at) is .Prism { "prism" } else { "native" } }
+
+pub fn Knobs.seen(k: wlkr_knobs.Knobs, dark: bool) -> wlkr_knobs.KnobsSeen {
+    let tokens: Vec<wlkr_knobs.TokenSeen> = []
+    for at in 0..count() {
+        let now = k.read(dark, at)
+        let was = k.was(dark, at)
+        tokens.push(wlkr_knobs.TokenSeen {
+            name: name(at)
+            home: home_word(at)
+            kind: match was { .Colour(_) => "colour", .Number(_) => if is_time(at) { "time" } else { "number" }, .Curve(_) => "curve" }
+            value: said(at, now)
+            was: said(at, was)
+            changed: now != was
+            themed: !k.shared(at)
+        })
+    }
+    wlkr_knobs.KnobsSeen {
+        open: k.open
+        dark
+        target: k.target.clone()
+        uses: [name(at) for at in k.uses]
+        undo: k.past.len()
+        redo: k.future.len()
+        changes: [wlkr_knobs.ChangeSeen {
+            name: name(c.at), home: home_word(c.at), mode: if c.shared { "" } else if c.dark { "dark" } else { "light" }
+            was: said(c.at, c.was), now: said(c.at, c.now)
+        } for c in k.changes()]
+        copy: k.paste()
+        tokens: move tokens
+    }
+}
+
+pub fn Knobs.answer(k: wlkr_knobs.Knobs, desk: wlkr_ui.Desk) -> wlkr_ui.Answer {
+    let a = wlkr_ui.Answer {}
+    let s = k.seen(desk.live.frame.theme.dark)
+    if desk.order.json {
+        a.tell(s)
+        return move a
+    }
+    for t in s.tokens { a.say("${t.name} = ${t.value}${if t.changed { ", was ${t.was}" } else { "" }} (${t.home}${if t.themed { if s.dark { ", dark" } else { ", light" } } else { "" }})") }
+    if !s.target.is_empty() { a.say("\n${s.target} uses ${std.text.join(s.uses, ", ")}") }
+    if !s.copy.is_empty() { a.say("\n${s.copy}") }
+    move a
+}
