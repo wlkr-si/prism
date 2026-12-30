@@ -1,17 +1,23 @@
 # Changelog
 
+## 0.45.2 — 2026-12-30
+
+- The lightest text grey is a little darker in light mode, so placeholders and hints read at 4.5 to 1 or better on panels as well as on the page.
+- Dividers are a wash now, like the hover fills. They look the same on the page and no longer disappear on menus, popovers and dialogs.
+
 ## 0.45.1 — 2026-12-23
 
 - Cut glass no longer lets stray light run off towards the top right. Some shapes showed it as a bright beam.
 - It is about four times faster on slower graphics, so even the full name on a retina screen stays at 60 frames a second on a 2018 Intel chip.
 
-## 0.44.0 — 2026-12-23
+## 0.45.0 — 2026-12-23
 
 - Cut glass is new. It cuts any SVG shape from crystal and traces real light through it, in light and dark, with the WLKR.SI name and symbol included. The light follows the mouse, sharpens when it stops, then rests.
 - Without React, `cut-glass.js` gives you the same glass as a plain `<wlkr-glass>` element.
 - `pnpm glass` draws the same glass as a 16-bit picture at any size, for wallpapers and artwork.
 - The home page uses it for the sliver above the comparison.
-||||||| 153d301
+
+## 0.44.0 — 2026-12-23
 
 - A Bar Chart bar can say who it belongs to. Give a datum `series`, the same object a Chart Legend takes, and the bar gets its colour and mark, its name in the readout and the table, and comes forward when the legend entry is hovered, focused or tapped.
 - Bars can be links (`href`) or report a pick (`onPick`), by mouse, touch and keyboard.
