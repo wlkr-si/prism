@@ -17,10 +17,17 @@ pub struct Panel {
     pub stale: bool = true
     pub screen: str = ""
     pub seen: Vec<bool> = []
+    pub known: Vec<wlkr_knobs.Known> = []
     pub picking: bool = false
     pub aim: Option<wlkr_knobs.Aim> = .None
     pub focus: ui.Id = ui.NO_KEY
     pub tries: u64 = 0
+    pub lift: Option<wlkr_knobs.Line> = .None
+}
+
+pub struct Known {
+    pub screen: str
+    pub seen: Vec<bool>
 }
 
 pub struct Aim {
@@ -133,12 +140,15 @@ fn Knobs.lines(k: wlkr_knobs.Knobs) -> Vec<wlkr_knobs.Line> {
 fn Knobs.fold(mut k: wlkr_knobs.Knobs, head: u64, shut: bool) {
     if k.panel.shut.contains(head) == shut { return }
     if shut { k.panel.shut.push(head) } else { k.panel.shut.retain { i => i != head } }
+    k.panel.lift = if shut { .None } else { .Some(.Head(head)) }
     k.panel.stale = true
 }
 
 fn Knobs.spread(mut k: wlkr_knobs.Knobs, at: u64) {
     if worth(k.base.light, at) is .Number(_) { return }
-    k.panel.spread = if k.panel.spread == .Some(at) { .None } else { .Some(at) }
+    let open = k.panel.spread == .Some(at)
+    k.panel.spread = if open { .None } else { .Some(at) }
+    k.panel.lift = if open { .None } else { .Some(.Dial(Dial.whole(at))) }
     k.panel.stale = true
 }
 
@@ -150,6 +160,14 @@ fn Knobs.reveal(mut k: wlkr_knobs.Knobs, d: wlkr_knobs.Dial) {
     k.uses = []
     k.panel.stale = true
     k.fold(if k.is_used(d.at) { k.panel.homes[d.at] } else { k.panel.families.len() }, false)
+}
+
+fn under_line(line: wlkr_knobs.Line, next: wlkr_knobs.Line) -> bool {
+    match (line, next) {
+        (_, .Head(_)) => false
+        (.Head(_), _) => true
+        (.Dial(d), .Dial(n)) => n.at == d.at && n.part > 0
+    }
 }
 
 fn Knobs.beside(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line, by: i64) -> wlkr_knobs.Line {

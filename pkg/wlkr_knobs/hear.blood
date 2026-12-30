@@ -223,6 +223,7 @@ fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.D
     let .Some(points) = far else { fail wrong(2, "bad_value", "The step \"$kind:$text\" should be $kind:TOKEN=POINTS.") }
     if worth(k.base.light, d.at) is .Curve(_) && d.part == 0 { fail wrong(4, "not_pressable", "\"$word\" is a curve. Drag one of its numbers, such as $word.x1.") }
     k.show(mut desk)
+    k.learn(desk.live)
     k.reveal(d)
     let id = line_id(k, .Dial(d))
     let ready = !k.panel.stale && wlkr_ui.bring(desk.live.win, desk.live.frame, mut desk.w, id) is .Here

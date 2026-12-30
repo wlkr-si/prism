@@ -34,13 +34,23 @@ pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.
 
 priv fn screen_of(l: wlkr_ui.Live) -> str { "${l.frame.tab} ${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark}" }
 
+priv fn Knobs.knows(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
+    let screen = screen_of(l)
+    for x in k.panel.known { if x.screen == screen { return true } }
+    false
+}
+
+fn Knobs.learn(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
+    let screen = screen_of(l)
+    if screen == k.panel.screen { return }
+    if !k.knows(l) { k.panel.known.push(wlkr_knobs.Known { screen: screen.clone(), seen: seen(l) }) }
+    for x in k.panel.known { if x.screen == screen { k.panel.seen = x.seen.clone() } }
+    k.panel.screen = move screen
+    k.panel.stale = true
+}
+
 fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
-    let screen = screen_of(desk.live)
-    if k.held.is_none() && screen != k.panel.screen {
-        k.panel.screen = move screen
-        k.panel.seen = seen(desk.live)
-        k.panel.stale = true
-    }
+    if k.held.is_none() && (k.panel.screen.is_empty() || k.knows(desk.live) || !desk.w.wants_frame()) { k.learn(desk.live) }
     let focus = desk.live.frame.focus
     if focus != k.panel.focus {
         k.panel.focus = focus
@@ -51,12 +61,31 @@ fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
             }
         }
     }
-    if !k.panel.stale { return }
+    if !k.panel.stale {
+        k.lift(mut desk)
+        return
+    }
     k.panel.stale = false
     k.panel.lines = k.lines()
     desk.live.frame.extra = k.stops()
     desk.live.frame.extra_list = list_id()
     desk.w.invalidate()
+}
+
+fn Knobs.lift(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
+    let .Some(line) = k.panel.lift else { return }
+    let all = k.panel.lines
+    let .Some(at) = all.find_index({ l => l == line }) else { return }
+    let last = at
+    while last + 1 < all.len() && under_line(line, all[last + 1]) { last += 1 }
+    let .Some(end) = desk.w.rect_of(line_id(k, all[last])) else { return }
+    let .Some(top) = desk.w.rect_of(line_id(k, line)) else { return }
+    let .Some(box) = desk.w.rect_of(list_id()) else { return }
+    let .Some(range) = desk.w.scroll_range_of(list_id()) else { return }
+    if last == at { return }
+    k.panel.lift = .None
+    let by = std.num.min(top.y - box.y, end.bottom() - box.bottom() + k.base.light.prism.space_2)
+    if by > 0.0 && desk.w.eph.scroll_wheel_notch(list_id(), by, range.most, desk.w.now_ns) { desk.w.invalidate() }
 }
 
 priv fn seen(l: wlkr_ui.Live) -> Vec<bool> {

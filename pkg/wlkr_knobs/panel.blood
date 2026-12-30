@@ -36,7 +36,7 @@ priv fn head(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, focus: ui.Id, mut v: ui.View
     let edge = ui.Insets { left: if picked { p.space_2 } else { p.space_4 }, top: 2.0 * t.native.lights_center - p.space_12, right: p.space_2, bottom: 0.0 }
     v.row("head", ui.Box { h: .Fixed { pt: p.space_12 }, align: .Center, pad: edge }) { mut v =>
         if picked { button(Button { name: "all", symbol: "chevron.left", label: "All tokens", ask: "pick:none", ready: true }, focus, t, mut v) }
-        let title = v.style(wlkr_ui.words(wlkr_ui.SEMIBOLD, p.text_xl, p.content_primary))
+        let title = v.style(wlkr_ui.words(wlkr_ui.SEMIBOLD, if picked && !k.panel.picking { p.text_lg } else { p.text_xl }, p.content_primary))
         v.text_box("title", if k.panel.picking { "Pick a part" } else if picked { k.target.clone() } else { "Knobs" }, .Fill, .Hug, title)
         v.describe_heading()
         button(Button { name: "pick", symbol: "scope", label: "Pick a part", ask: if k.panel.picking { "knobs:rest" } else { "knobs:pick" }, ready: true, lit: k.panel.picking }, focus, t, mut v)
