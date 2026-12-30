@@ -6,7 +6,7 @@ description: The base window for WLKR.SI Mac apps. Prism's look on the structure
 
 ## Overview
 
-Every WLKR.SI Mac app starts from this window: a rail with search and tabs, one page of settings, and the app's name at the foot. It should feel like the same interface as WLKR.SI's sites, moved into a Mac window.
+Every WLKR.SI Mac app starts from this window: a rail with search and tabs, one page at a time, and the app's name at the foot. It should feel like the same interface as WLKR.SI's sites, moved into a Mac window.
 
 - Prism decides how it looks. Hex and Spaceman decide how it is laid out and how it behaves. Where they clash, Prism wins. (Shane, on the plan: keep the Prism style, with the interface reduced)
 - Light is designed first, and dark is finished before anything ships. (Prism)
@@ -25,7 +25,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 ## Typography
 
-- Geist, in regular, medium and semibold. (Prism)
+- Geist, in regular, medium and semibold. Geist Mono for what a person would type or paste, and `FIGURES` for numbers that stand in a column or change in place. (Prism)
 - The page title is `text_xl` semibold and a section heading is `text_md` semibold. (Prism's scale, in Spaceman's proportions)
 - A row's label is `text_md` regular and its detail is `text_sm` in `content_secondary`. Tabs and control text are `text_sm` medium. (Prism)
 - Make rank with size or ink, never with two styles of the same size side by side. (Spaceman)
@@ -38,6 +38,9 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 - The title and the traffic lights share one centre line, `lights_center`. (Spaceman)
 - Nothing a person presses sits higher than `space_12`. macOS treats that band as the handle that moves the window, so a press there never arrives. (Ours, from Blood 0.0.28's window)
 - The column stops growing at `column_w` and then centres. Labels start on one line and controls end on one line, on every row. (Spaceman)
+- A page an app draws takes the same column, or `wide_w` when it holds a table or figures side by side. The title and the header's right end follow the column. (Ours)
+- A page scrolls as a whole. Only a page that is one tall thing, such as an editor, fills the height and scrolls inside itself. (Ours)
+- Text on a page starts under the title. A wash, a ring or a field's tint reaches out past it by `space_2` or less, so nothing is indented to make room for one. (Ours, after the settings rows)
 - Rows are `row_h` tall, or `row_detail_h` with a detail line. Only space separates them. (Spaceman for the heights, Prism for the space)
 - Between sections, count the heading as part of the gap. Leaving it out made the page too loose once. (Spaceman)
 - A line shows under the header only once the page has scrolled beneath it. (Prism: space, then surface, then line. Spaceman also draws none at rest.)
@@ -45,8 +48,8 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 ## Elevation & Depth
 
-- No shadows and no outlines, floating or not. Menus and the search card are `surface_overlay` and nothing else. (Prism)
-- Search dims the page with `surface_scrim`. A menu does not. (Hex and Spaceman for search as a card, Prism for the scrim)
+- No shadows and no outlines, floating or not. Menus, sheets and the search card are `surface_overlay` and nothing else. (Prism)
+- Search and a sheet in the middle dim the page with `surface_scrim`. A menu does not. (Hex and Spaceman for search as a card, Prism for the scrim)
 
 ## Shapes
 
@@ -67,6 +70,15 @@ Use the piece that already does the job. If none does, add it to the package wit
 |---|---|
 | The whole window | `wlkr_ui.Window` |
 | A place in the rail | `wlkr_ui.Tab` |
+| A page the app draws | `wlkr_ui.Page` |
+| How things stand, on every page | `Window.aside` or `Tab.aside` |
+| What just happened, and a way back | `wlkr_ui.Notice` |
+| A sheet, or a menu under the part that opened it | `wlkr_ui.Over` |
+| An action | `wlkr_ui.button` |
+| A line that can be pressed | `wlkr_ui.press_row` |
+| A line to type in, on a page or a sheet | `wlkr_ui.field` |
+| A heading to land on | `wlkr_ui.heading` |
+| Calm, busy or overloaded | `wlkr_ui.dot` |
 | A titled group, or an untitled one | `wlkr_ui.Section` |
 | On or off | `Row.switch` |
 | One of a few short words | `Row.choice` |
@@ -85,15 +97,33 @@ Use the piece that already does the job. If none does, add it to the package wit
 
 **Foot.** The app's icon, then its name and version on one line, with the WLKR.SI wordmark beneath. The name is semibold ink, the version smaller and quieter, and the wordmark quieter too. There is no "made by". (Shane, 2026-12-30, for the layout. Spaceman for the proportions.)
 
+**Header's right end.** One quiet line in `text_sm` and `content_secondary`, with a dot before it when there is a state to show: `success` for calm, `warning` for busy, `danger` for overloaded. It takes no press, never pushes the title and ends in "…" when it runs out of room. (Shane's brief, 2026-12-30, for the line and the dot. Prism's Status Dot for the size. Ours: the dot does not pulse, because it is always there.)
+
+**Button.** `control_h_sm` tall, the height of the other controls here, with `radius_md` and `text_sm` medium. (Prism's Button)
+
+- Primary is ink, for the one action a page or a sheet exists for. Secondary is a soft fill. Quiet is its label until the pointer comes. (Prism)
+- A press shrinks it to `press_scale`. One that is not available yet fades to `disabled_opacity`, takes no press and Tab skips it. (Prism)
+- In a sheet the buttons end at the right, the primary one last. (Ours, as macOS does)
+
+**Notice.** One line on an ink block over the foot of the page, with up to two underlined actions. (Prism's Toaster. Ours: Prism's corners, no timer and no drag. The app decides when it goes.)
+
+- Say what happened, then offer Undo before Dismiss. The page leaves room under its last row. (Ours)
+
+**Over the page.** One at a time. A menu sits `space_1` from the part that opened it, lines up with its nearer edge and flips when there is no room below. A sheet sits where the search card does. (Ours, from the picker's menu and the search card)
+
+- Escape or a press beside it closes it, and focus goes back to what opened it. (Prism's Dialog)
+- It opens with focus on its first part, so a field is ready for typing. (Prism's Dialog)
+- A menu marks the line in focus with a wash, a sheet with the ring. (Ours, after the picker's menu)
+
 **Settings row.** One label, one control, and at most one line of detail. A row never paints a hover. Only its control reacts. (Spaceman)
 
 - A switch is ink when on and a quiet track when off. (Prism)
 - A segmented choice is for a few short words. Use a picker for more, or for longer ones. (Spaceman for the few, ours for the picker)
-- A field is its words. It takes a wash under the pointer and a stronger one while typing, with a green caret. (Prism)
+- A field is its words, in a row and on a page. It takes a wash under the pointer and a stronger one while typing, with a green caret. On a page Return sends it. (Prism for the look, ours for Return)
 
-**Search card.** ⌘K or ⌘F opens it over the window. Every word typed has to match, in any order, and labels rank first. Return goes to the row, scrolls it into view and washes it for `landing_s`. (Prism for the matching, Spaceman for the landing)
+**Search card.** ⌘K or ⌘F opens it over the window. Every word typed has to match, in any order, and labels rank first. Return goes to the row or the part, scrolls it into view and washes it for `landing_s`. (Prism for the matching, Spaceman for the landing)
 
-**Focus.** One `focus_ring` line, `focus_width` thick, shown for the keyboard only. Tab reaches everything, scrolled away or not. Arrows move inside a group, and Escape lets go. (Prism for the ring, ours for the order)
+**Focus.** One `focus_ring` line, `focus_width` thick, shown for the keyboard only. On ink it takes the ink of the words. Tab reaches everything, scrolled away or not. Arrows move inside a group, and Escape lets go. (Prism for the ring, ours for the order)
 
 **Motion.** Hover, press and switches take `duration_fast`. A landing takes `duration_slow`. Tabs change at once. Reduced motion turns all of it off. (Prism for the timings, Hex and Spaceman for the instant tabs)
 
@@ -127,7 +157,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 ```sh
 node tools/check.mjs                                        # raw colours, sizes, corners and timings
 node tools/tokens.mjs --check                               # Prism's values have not drifted
-tools/corners                                               # corners nest and every press has a name
+tools/corners                                               # corners nest, presses have names and names are drawn
 tools/demo shot small.png --size 700x540 system:light       # the smallest window
 tools/demo shot open.png system:dark                        # as it opens
 tools/demo shot large.png --size 1200x900 system:dark

@@ -1,10 +1,10 @@
 # wlkr-blood-ui
 
-The window every WLKR.SI Mac app starts from, in [Blood](https://github.com/anomalyco/blood) and its native UI. A side rail with search and tabs, one scrolling page of settings, light and dark, all of it reachable by keyboard and by command.
+The window every WLKR.SI Mac app starts from, in [Blood](https://github.com/anomalyco/blood) and its native UI. A side rail with search and tabs, pages of settings or pages an app draws itself, light and dark, all of it reachable by keyboard and by command.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.png">
-  <img src="docs/window-light.png" alt="The demo window: a rail with search and four tabs beside a page of settings" width="860">
+  <img src="docs/window-light.png" alt="The demo window: a rail with search and five tabs beside a page of settings" width="860">
 </picture>
 
 It is an alpha. It needs macOS 15 or later on Apple silicon and Blood 0.0.28, which `blood toolchain install 0.0.28` adds beside any other version.
@@ -60,15 +60,86 @@ pub fn main() -> u8 {
 
 `change` can read and write files or call anything else its `main` provides. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
 
-The app runs from inside a bundle. Its `Resources` folder holds the three Geist files, copied from `pkg/wlkr_ui/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
+The app runs from inside a bundle. Its `Resources` folder holds the three Geist files and `GeistMono-Regular.ttf`, copied from `pkg/wlkr_ui/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
 
 The foot of the rail shows the app's icon, name and version over the WLKR.SI name, which the package draws itself.
 
 A row's key is its name for people and agents, so keep it short, plain and unique in the window. A choice is for a few short words. Use a picker for longer ones.
 
+## Draw a page of your own
+
+A tab can hold a page the app draws with `ui.View`. `wlkr_ui.run` takes the place of `wlkr_ui.main` and adds two things: a `draw`, and a list of wishes that `change` may fill.
+
+```blood
+namespace tally
+
+pub struct State { count: u64 = 0, system: str = "" }
+
+fn describe(s: State) -> wlkr_ui.Window {
+    wlkr_ui.Window { name: "Tally", version: "0.0.0-alpha", icon: "icon.png", waiting: s.system.is_empty(), tabs: [
+        wlkr_ui.Tab.own("tally", "Tally", "number", wlkr_ui.Page { parts: [
+            wlkr_ui.Part.new("system", "Your macOS").with_also("version")
+            wlkr_ui.Part.new("add", "Add one").with_also("count")
+        ] })
+    ] }
+}
+
+fn change(mut s: State, move c: wlkr_ui.Change, mut wishes: Vec<wlkr_ui.Wish>) {
+    match c.value {
+        .Tab(_) => wishes.push(.Run { tag: "system", program: "/usr/bin/sw_vers", args: ["-productVersion"], within_ms: 5_000 })
+        .News(news) => s.system = if news is .Ended { out, .. } { "macOS ${out.trim()}" } else { "Not known" }
+        .Pressed => s.count += 1
+        _ => {}
+    }
+}
+
+fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+    let q = p.theme.prism
+    v.col("page", ui.Box { gap: q.space_4 }) { mut v =>
+        wlkr_ui.heading(p, "system", s.system, mut v)
+        let ink = v.style(wlkr_ui.words(wlkr_ui.REGULAR, q.text_md, p.theme.soft(p.under)))
+        v.text("count", "${s.count} so far", ink)
+        wlkr_ui.button(p, "add", "Add one", .Primary, true, mut v)
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
+        wlkr_ui.run(State {}, |s| describe(s), |mut s, move c, mut wishes| change(mut s, move c, mut wishes), |s, p, mut v| draw(s, p, mut v))
+    }
+}
+```
+
+The package keeps everything around the page: the rail, the header, scrolling, focus, search, the themes and the commands.
+
+- **Parts.** List everything a person can press, type in or land on, in Tab order, and draw it as a node with the same key. From that list come the names for commands, Tab, search by label and other words, and what `status --json` shows. A part with no label stays out of search. `in_group` makes arrows move inside a group that Tab enters once.
+- **The pen.** `p.at` is the tab's key, or the key of what is over the page. `p.theme` has the colours and sizes, `p.under` the colour behind, and `p.room` the space there is.
+- **Pieces.** `button`, `field`, `press_row`, `heading` and `dot` come drawn. For a part of your own, send its change with `v.on_click(wlkr_ui.say(key, .Pressed))`, ask `p.lit` whether to draw the ring and `ring` to draw it. `drags` sends where it was dragged. `listens` sends every key, press and wheel turn as it comes, with typed letters always as text.
+- **Changes.** They arrive in `change` as they do from settings: `.Pressed`, `.Text`, `.Drag`, `.Input`, `.Closed` when what is over the page should go, and `.Tab` when a tab opens, the first one at the start included.
+- **The rest of the window.** `Page { wide: true }` gives a wider column, and `fills: true` the full height with no scrolling. `Window` takes a `size`, an `aside` for the right end of the header (a tab can have its own), a `notice` with up to two actions, one thing `over` the page, under a part or in the middle, and `shortcuts`. ⌘W always closes the window.
+
+### Wishes and news
+
+`change` asks for things by adding them to its list.
+
+| Wish | What happens |
+|---|---|
+| `Send` | One line goes to a Unix socket. News: `.Reply` with all it said, `.Away` or `.Late` |
+| `Run` | A program runs. News: `.Ended` with its exit code (below 0 for a signal) and what it wrote, `.Away` if it did not start, or `.Late`, and then it is stopped |
+| `Wake` | News after that long: `.Due`. A new one with the same tag replaces the old one |
+| `Folder` | macOS asks for a folder. News: `.Chosen`, with nothing in it if nobody chose |
+| `Focus`, `Tab`, `Top`, `Back` | Put focus on a part, open a tab, scroll to the top, or back to where the page was before `Top` |
+| `Copy`, `Open`, `Close` | Copy text, open a whole path or a web address, close the window |
+
+News arrives as a change whose key is the wish's tag and whose value is `.News`. Nothing blocks and there are no threads. A late answer still has its tag, so compare it with what you asked for last.
+
+Set `waiting` while the page is not worth looking at yet, and commands wait for it, 10 seconds at most. Leave it off for readings that keep coming.
+
+When a command takes the step, nothing is copied, opened, chosen or closed. The answer lists it under `would`.
+
 ## The demo
 
-[demo/main.blood](demo/main.blood) is the example to copy. The first run builds it.
+[demo/main.blood](demo/main.blood) is the example to copy, and [demo/chores.blood](demo/chores.blood) for a page of its own. The first run builds it.
 
 ```sh
 tools/demo open                                       # the real window, behind your work
@@ -78,8 +149,12 @@ tools/demo shot out.png press:tab.labs                # a picture, and the scree
 tools/demo shot out.png --size 1200x900 system:dark
 tools/demo status --json key:cmd+k type:theme         # what is going on
 tools/demo status set:appearance=dark press:login
+tools/demo shot chores.png press:tab.chores press:add type:"Water the plant" key:return
+tools/demo status --live waitfor:"9 times"            # until the words are on screen
 tools/demo help                                       # every step, name and exit code
 ```
+
+`waitfor:WORDS` waits until those words are on screen, 30 seconds at most. `slide:NAME=X,Y` drags a part of an app's own page that many points. `folder:PATH` answers an app that asks for a folder.
 
 Only `open` opens a window. Everything else draws offscreen, starts fresh each time and saves nothing but the picture. With `--json`, stdout holds JSON alone. Words always go to stderr.
 
@@ -126,7 +201,7 @@ tools/knobs tokens --json pick:login knob:duration_fast=300ms
 - Copy gives the changed tokens as text for `tokens.ts` or `native.blood`. A Prism token belongs to [wlkr/ui](https://github.com/wlkr-si/ui), so its change is a proposal.
 - Control Option Command K hides and shows the panel.
 
-An app gets the panel from a second `main` that calls `wlkr_knobs.main` where the first calls `wlkr_ui.main`. See [demo/knobs.blood](demo/knobs.blood).
+An app gets the panel from a second `main` that calls `wlkr_knobs.main` where the first calls `wlkr_ui.main`, or `wlkr_knobs.run` for `wlkr_ui.run`. See [demo/knobs.blood](demo/knobs.blood).
 
 ## Check the window
 
@@ -139,8 +214,9 @@ It draws each tab, row, menu and search, hovered, focused and typed into, small 
 
 - a corner that does not nest, with the shape around it, both corners, the gap, the value it should have and the steps to see it
 - anything that takes a press and has no name, because agents press by name
+- any part in the description with nothing drawn behind it
 
-It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away.
+It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`, or `wlkr_check.run` with `draw` as well. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away.
 
 ## Look after it
 
@@ -149,8 +225,9 @@ How it should look, and why, is in [DESIGN.md](DESIGN.md).
 ```sh
 node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism, with wlkr/ui checked out in ../ui
 node tools/check.mjs     # no raw colours, sizes or timings in the code
+node tools/check.mjs ../my-app/window                    # the same for an app's own files or folders
 blood check && blood lint
-tools/corners            # corners nest and every press has a name
+tools/corners            # corners nest, every press has a name and every name is drawn
 demo/icon/make.sh        # icon.png and icon.icns from icon.svg
 ```
 
@@ -158,7 +235,8 @@ The Blood version is pinned in `workspace.blood`.
 
 ## Not here yet
 
-- A tab holds settings rows only. An app cannot draw a page of its own.
+- A page of an app's own has a one-line field and no long text editor, no reader for Markdown and no charts yet.
+- One thing at a time can be over the page, and a menu inside a sheet is not possible.
 - The page scrolls without a scroll bar, and long text in a field is cut without an ellipsis.
 - Bundles from `tools/demo` are signed for the Mac that built them. Signing for other people, updates and releases are up to the app.
 - VoiceOver has labels to read, but nobody has tried the window with it.
