@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.3 — 2026-12-30
+
+- Nested corners run parallel. A row in a Menu, Picker, Combobox or Command menu, and the chosen option in a Segmented, now takes the outer corner minus the gap around it, 2px in each. Buttons in a flush Popover follow it too.
+
 ## 0.45.2 — 2026-12-30
 
 - The lightest text grey is a little darker in light mode, so placeholders and hints read at 4.5 to 1 or better on panels as well as on the page.

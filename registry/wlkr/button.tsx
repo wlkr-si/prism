@@ -62,7 +62,7 @@ const styles = stylex.create({
     borderWidth: control.border,
     borderStyle: "solid",
     borderColor: "transparent",
-    borderRadius: radius.md,
+    borderRadius: `var(--wlkr-nested-corner, ${radius.md})`,
     backgroundColor: "var(--wlkr-button-fill)",
     fontFamily: "inherit",
     fontWeight: weight.medium,

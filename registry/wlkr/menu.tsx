@@ -109,7 +109,7 @@ const styles = stylex.create({
     borderWidth: 0,
     borderStyle: "none",
     borderColor: "currentColor",
-    borderRadius: radius.md,
+    borderRadius: `calc(${radius.lg} - ${space[1]})`,
     // The active row wakes the same way in every floating list: a wash, and its words go to full ink.
     backgroundColor: { default: "transparent", ":focus": color.fillHover },
     color: { default: color.contentSecondary, ":focus": color.contentPrimary },

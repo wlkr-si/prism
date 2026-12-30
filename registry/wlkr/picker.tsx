@@ -189,7 +189,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: control.gapMd,
     paddingInline: control.pxMd,
-    borderRadius: radius.md,
+    borderRadius: `calc(${radius.lg} - ${space[1]})`,
     backgroundColor: { default: null, ":focus-within": color.fillSubtle },
     height: { default: control.hLg, [media.coarse]: local.touchTarget },
   },
@@ -246,7 +246,7 @@ const styles = stylex.create({
     minHeight: control.hMd,
     paddingBlock: space["0_5"],
     paddingInline: control.pxMd,
-    borderRadius: radius.md,
+    borderRadius: `calc(${radius.lg} - ${space[1]})`,
     // The active row wakes the same way in every floating list: a wash, and its words go to full ink.
     backgroundColor: { default: null, ":is([data-highlighted])": color.fillHover },
     color: { default: color.contentSecondary, ":is([data-highlighted])": color.contentPrimary },

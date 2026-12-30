@@ -171,7 +171,7 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     paddingBlock: space["0_5"],
-    borderRadius: radius.md,
+    borderRadius: `calc(${radius.lg} - ${space[1]})`,
     color: color.contentSecondary,
     fontFamily: "inherit",
     fontWeight: weight.medium,
