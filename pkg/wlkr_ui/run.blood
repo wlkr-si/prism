@@ -3,6 +3,7 @@ namespace wlkr_ui
 pub extern service Mac {
     fn dark() -> u64 = "wlkr_ui_system_dark"
     fn still() -> u64 = "wlkr_ui_reduced_motion"
+    fn own_path(mut out: [u8]) -> u64 = "wlkr_ui_own_path"
     fn user() -> u64 = "wlkr_ui_user"
     fn door_folder(name: [u8], mut out: [u8]) -> u64 = "wlkr_ui_door_folder"
     fn door_buffer(line: i32, bytes: u32) = "wlkr_ui_door_buffer"
@@ -299,7 +300,7 @@ pub fn Desk.refuse(mut d: wlkr_ui.Desk, move why: wlkr_ui.Fault) {
         d.fault = .Some(move why)
         d.running = false
     } else if d.playing && !d.aside {
-        d.end(.Some(move why))
+        d.stop(.Some(move why))
     }
 }
 
@@ -386,7 +387,7 @@ pub fn Desk.system(d: wlkr_ui.Desk) -> bool needs { wlkr_ui.Mac } {
     if d.stay is .Window { wlkr_ui.Mac.dark() == 1 } else { d.drive.system }
 }
 
-pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if !d.running { return }
     d.aside = false
     if !(d.stay is .Once) {

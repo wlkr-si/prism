@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 #import <sys/socket.h>
 #import <sys/stat.h>
+#import <libproc.h>
 
 void *blood_mac_nswindow(uint64_t host);
 uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible);
@@ -20,6 +21,8 @@ uint64_t wlkr_ui_reduced_motion(void) {
 }
 
 uint64_t wlkr_ui_user(void) { return geteuid(); }
+
+uint64_t wlkr_ui_own_path(uint8_t *out, size_t room) { return (uint64_t)MAX(0, proc_pidpath(getpid(), out, (uint32_t)room)); }
 
 uint64_t wlkr_ui_door_folder(const uint8_t *name, size_t name_len, uint8_t *out, size_t room) {
     char base[PATH_MAX];
