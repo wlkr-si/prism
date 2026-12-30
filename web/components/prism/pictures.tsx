@@ -1,0 +1,40 @@
+import type { ReactNode } from "react"
+import * as stylex from "@stylexjs/stylex"
+import type { Picture, Scene } from "@/lib/prism/pictures"
+import { color, media, radius, space } from "../../registry/wlkr/tokens.stylex"
+
+const heights = { large: 520, art: 460, row: 250, gallery: 260, cell: 112 }
+
+const styles = stylex.create({
+  row: { display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: space[4], rowGap: space[10], margin: 0, padding: 0, listStyle: "none" },
+  after: { marginBlockStart: space[6] },
+  below: { marginBlockEnd: space[3] },
+  item: (grow: number, basis: string, most: string) => ({ flexGrow: grow, flexShrink: 1, flexBasis: basis, maxWidth: most, minWidth: 0, margin: 0 }),
+  caption: { marginBlockStart: space[3] },
+  picture: { width: "100%", height: "auto", borderRadius: radius.sm, backgroundColor: color.surfaceSunken },
+  day: { display: { default: "block", ":is(.dark *)": "none" } },
+  night: { display: { default: "none", ":is(.dark *)": "block" } },
+  always: { display: "block" },
+  cell: { marginBlockEnd: { default: space[2], [media.railDown]: space[3] } },
+})
+
+function Shot({ picture, shown }: { picture: Picture; shown: keyof Pick<typeof styles, "day" | "night" | "always"> }) {
+  return <img src={picture.src} width={picture.width} height={picture.height} alt={picture.alt} loading="lazy" decoding="async" {...stylex.props(styles.picture, styles[shown])} />
+}
+
+export function Scenes({ scenes, size, captions, after = false }: { scenes: Scene[]; size: keyof typeof heights; captions?: ReactNode[]; after?: boolean }) {
+  const many = size === "gallery"
+  const Row = many ? "ul" : "div"
+  const Item = many ? "li" : captions ? "figure" : "div"
+  return <Row {...stylex.props(styles.row, after && styles.after, size === "cell" ? styles.cell : !captions && styles.below)}>
+    {scenes.map(({ day, night }, index) => {
+      const ratio = day.width / day.height
+      const height = heights[size]
+      return <Item key={day.src} {...stylex.props(styles.item(ratio, `${Math.round(ratio * height)}px`, `${Math.round(ratio * height * (scenes.length > 1 ? 1.5 : 1))}px`))}>
+        <Shot picture={day} shown={night ? "day" : "always"} />
+        {night && <Shot picture={night} shown="night" />}
+        {captions && (many ? <div {...stylex.props(styles.caption)}>{captions[index]}</div> : <figcaption {...stylex.props(styles.caption)}>{captions[index]}</figcaption>)}
+      </Item>
+    })}
+  </Row>
+}

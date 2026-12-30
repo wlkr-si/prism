@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   title: { default: "wlkr/ui", template: "%s — wlkr/ui" },
   description: "React components, a shadcn registry, pixel art and colour contrast tools.",
   alternates: { canonical: "https://ui.wlkr.si/" },
+  icons: { icon: [{ url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" }, { url: "/icon.svg", sizes: "any", type: "image/svg+xml" }], apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" } },
   openGraph: {
     type: "website",
     url: "https://ui.wlkr.si/",

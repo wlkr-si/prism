@@ -6,7 +6,7 @@ import stylex from "@stylexjs/eslint-plugin"
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  { files: ["registry/wlkr/text-link.tsx"], rules: { "@next/next/no-img-element": "off" } },
+  { files: ["registry/wlkr/text-link.tsx", "components/prism/*.tsx"], rules: { "@next/next/no-img-element": "off" } },
   {
     files: ["registry/wlkr/**/*.{ts,tsx}"],
     plugins: { "@stylexjs": stylex },
