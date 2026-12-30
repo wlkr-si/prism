@@ -99,10 +99,10 @@ tools/demo close
 
 - A command answers once the window has settled, and every wait has a limit.
 - The pointer goes back to where the person left it after each command, so a hover from `move:` lasts as long as the command that made it.
-- A press that a step holds ends with its command. If the command is refused, runs out of time or loses its caller, the press is cancelled and the value goes back.
+- A press that a step holds ends with its command. If the command is refused, runs out of time or loses its caller, the press is cancelled and the value goes back, unless a later step had already ended the press.
 - `system:` does not work with `--live`. An open window follows the Mac, and an offscreen session takes the Mac to be light.
 - The command you run saves the picture, so the window never writes to your folders.
-- A window that is not open answers `not_running` with exit code 5. A window where someone is in the middle of a press or a drag, or with too many commands waiting, answers `busy`. A window older than the app on disk can still be read, and refuses steps as `outdated`.
+- A window that is not open answers `not_running` with exit code 5. While someone is in the middle of a press or a drag, the window still answers readings and refuses steps and `close` as `busy`. It also answers `busy` with too many commands waiting. A window older than the app on disk can still be read, and refuses steps as `outdated`.
 - Each copy of an app listens at its own address, worked out from where it is on disk. The address is a socket in a folder only you can open, in your user cache folder. `open --json` prints it.
 
 ## Knobs
@@ -116,7 +116,7 @@ tools/knobs shot out.png system:dark knob:radius_xl=14
 tools/knobs tokens --json pick:login knob:duration_fast=300ms
 ```
 
-- Drag anywhere on a row. A colour or a curve opens when you press it. Right click puts one token back.
+- Drag anywhere on a number or a colour. A colour or a curve opens when you press it, and a curve's four numbers drag. Right click puts one token back.
 - The target picks a part of the window and lists only the tokens it uses.
 - Copy gives the changed tokens as text for `tokens.ts` or `native.blood`. A Prism token belongs to [wlkr/ui](https://github.com/wlkr-si/ui), so its change is a proposal.
 - Control Option Command K hides and shows the panel.

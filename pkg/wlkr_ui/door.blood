@@ -329,15 +329,16 @@ fn Desk.arrive(mut d: wlkr_ui.Desk, args: Vec<str>) needs { wlkr_ui.Mac, std.sys
 
 fn Door.open(d: wlkr_ui.Door, front: bool) -> wlkr_ui.Opening needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
     let ask: Vec<str> = if front { ["open", "--front", "--json"] } else { ["open", "--json"] }
+    let until = std.sys.Clock.now() + OPEN_NS
     loop {
         match try d.ask(ask, REPLY_NS) {
             .Ok(said) => return opening_of(said)?
             .Err(m) => {
-                if m is .Left { continue }
-                if !(m is .Shut) { fail m.fault() }
-                break
+                if m is .Shut { break }
+                if !(m is .Left) || std.sys.Clock.now() > until { fail m.fault() }
             }
         }
+        pause()
     }
     d.launch(front)?
     let now = opening_of(d.answer_soon()?)?

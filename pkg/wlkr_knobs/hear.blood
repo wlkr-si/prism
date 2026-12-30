@@ -15,7 +15,7 @@ pub fn tool() -> wlkr_ui.Tool {
             note("knobs:open, close, undo, redo, reset, copy, pick or rest", "Work the knobs panel. pick starts choosing a part with the pointer and rest stops. copy never touches the clipboard from a command: tokens gives the text. Offscreen it shows the button as it looks after a copy.")
             note("knob:TOKEN=VALUE", "Set a token, such as space_4=20, duration_fast=200ms or content_secondary=#5f5f5f. A colour may end in /40%. The value was puts it back.")
             note("drag:TOKEN=POINTS", "Press the token's row, move that far to the right in steps and let go, opening the panel and scrolling to it first. A colour also has TOKEN.lightness, chroma, hue and alpha, and a curve x1, y1, x2 and y2.")
-            note("hold:TOKEN=POINTS", "The same without letting go, for the steps after it. key:escape puts the value back. With --live the press ends with the command: it lets go where it is and the value stays, or puts the value back if the command is refused, runs out of time or loses its caller.")
+            note("hold:TOKEN=POINTS", "The same without letting go, for the steps after it. key:escape puts the value back. With --live the press ends with the command: it lets go where it is and the value stays, or puts the value back if the command is refused, runs out of time or loses its caller, unless a later step had already ended the press.")
             note("pick:PART", "Choose a part of the window and list the tokens it uses. After knobs:pick this is a real press. pick:none goes back to all.")
             note("aim:PART", "After knobs:pick, rest the pointer on a part to outline it.")
             note("filter:TEXT", "Type into the filter. It searches every token.")

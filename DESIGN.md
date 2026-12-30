@@ -16,7 +16,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 ## Colors
 
-- Use one ink and one green. The green means focus, or a token changed in the knobs. Nothing is green for decoration. (Prism)
+- Use one ink and one green. The green means focus, and in the knobs a changed token or the part about to be picked. Nothing is green for decoration. (Prism)
 - Tell the rail and the page apart by surface alone. In light the rail is `surface_sunken` and the page is `surface_page`. In dark the rail is `surface_page` and the page is `surface_raised`. (Hex and Spaceman for the darker rail, Prism for the surfaces)
 - The open tab is lighter than the rail: the page's own surface in light, a `fill_active` wash in dark. (Shane, first brief, liked this in Hex and Spaceman)
 - Every hover in the rail uses `fill_hover`. A fainter one was "a little too light tbh hard to even see it happening". (Shane, 2026-12-30)
@@ -77,7 +77,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 **Knobs.** The panel beside the window that changes tokens while it runs. It is in the knobs build only. (Shane, first brief: "controllable knobs". Anomaly's rune-knobs for the behaviour.)
 
-- The whole row is the slider. It moves with the pointer, never jumps when grabbed, and stays where it is let go. One drag is one undo. (rune-knobs, Shane: "how that looks and feels")
+- The whole row of a number or a colour is the slider. It moves with the pointer, never jumps when grabbed, and stays where it is let go. One drag is one undo. (rune-knobs, Shane: "how that looks and feels")
 - The panel lists the tokens it finds in the token structs. Never write a second list. (Ours)
 - The panel is drawn with the untouched tokens, so tuning cannot break the tool. (Ours)
 - What Copy gives for a Prism token is a proposal to wlkr/ui. Never write to that repository from here. (Shane's brief, 2026-12-30)
