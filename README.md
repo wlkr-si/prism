@@ -1,2 +1,80 @@
 # wlkr-blood-ui
-The base window and shared interface for WLKR.SI native Mac apps, in Blood.
+
+The window every WLKR.SI Mac app starts from, in [Blood](https://github.com/anomalyco/blood) and its native UI. A side rail with search and tabs, one scrolling page of settings, light and dark, all of it reachable by keyboard and by command.
+
+An app describes its window as data. The drawing, the search, the keyboard order and the commands all read that one description, so nothing can be missing from any of them.
+
+## Use it
+
+In `package.blood`:
+
+```blood
+deps: [
+    Dep { name: "wlkr_ui", allow_ffi: true }
+    Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+]
+```
+
+In `main.blood`:
+
+```blood
+pub struct State { login: bool = true }
+
+fn describe(s: State) -> wlkr_ui.Window {
+    wlkr_ui.Window { name: "Tiny", version: "0.0.0", credit: "Made by WLKR.SI", icon: "icon.png", tabs: [
+        wlkr_ui.Tab { key: "general", label: "General", icon: "gearshape", sections: [
+            wlkr_ui.Section { rows: [wlkr_ui.Row.switch("login", "Open at login", s.login)] }
+        ] }
+    ] }
+}
+
+fn change(mut s: State, move c: wlkr_ui.Change) {
+    if c.key == "login" && c.value is .On(on) { s.login = on }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
+        wlkr_ui.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
+    }
+}
+```
+
+`change` can read and write files or call anything else its `main` provides. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
+
+The app runs from inside a bundle. Its `Resources` folder holds the three Geist files from `pkg/wlkr_ui/fonts` and the icon as a PNG. [tools/demo](tools/demo) makes one.
+
+A row's key is its name for people and agents, so keep it short, plain and unique in the window.
+
+## The demo
+
+[demo/main.blood](demo/main.blood) is the example to copy. The first run builds it.
+
+```sh
+tools/demo open                                       # the real window
+tools/demo shot out.png press:tab.labs                # a picture, and the screen as text
+tools/demo shot out.png --size 1200x900 system:dark
+tools/demo status --json key:cmd+k type:theme         # what is going on
+tools/demo status set:appearance=dark press:login
+tools/demo help                                       # every step, name and exit code
+```
+
+Only `open` opens a window. Everything else draws offscreen, starts fresh each time and saves nothing but the picture. With `--json`, stdout holds JSON alone. Words always go to stderr.
+
+The open window cannot be driven by command yet.
+
+## Look after it
+
+```sh
+node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism
+node tools/check.mjs     # no raw colours, sizes or timings in the code
+blood check && blood lint
+demo/icon/make.sh        # icon.png and icon.icns from icon.svg
+```
+
+The Blood version is pinned in `workspace.blood`.
+
+## Borrowed
+
+The structure and the keyboard manners follow Anomaly's Hex and Spaceman. The look is Prism, the WLKR.SI design system. Type is Geist. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+MIT, see [LICENSE](LICENSE).

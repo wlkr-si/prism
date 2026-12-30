@@ -1,3 +1,130 @@
 namespace demo
 
-pub fn main() -> u8 { 0 }
+pub const VERSION: str = "0.0.0"
+
+pub struct State {
+    login: bool = true
+    first: str = "last"
+    name: str = ""
+    size: str = "same"
+    top: bool = false
+    linger: bool = true
+    sounds: bool = true
+    volume: str = "quiet"
+    updates: bool = true
+    channel: str = "steady"
+    appearance: str = "system"
+    text: str = "medium"
+    dock: bool = true
+    menubar: bool = false
+    drift: bool = false
+    snap: bool = false
+    undo: bool = true
+}
+
+fn item(key: str, label: str) -> wlkr_ui.Item { wlkr_ui.Item.new(key.clone(), label.clone()) }
+
+fn general(s: State) -> wlkr_ui.Tab {
+    wlkr_ui.Tab { key: "general", label: "General", icon: "gearshape", sections: [
+        wlkr_ui.Section { title: "Starting", rows: [
+            wlkr_ui.Row.switch("login", "Open at login", s.login, "Up before you are.", "start launch boot")
+            wlkr_ui.Row.choice("first", "Open to", s.first, [item("first", "First tab"), item("last", "Last tab")])
+            wlkr_ui.Row.field("name", "Window name", s.name, "Untitled", "Call it something. It answers to anything.", "title")
+        ] }
+        wlkr_ui.Section { title: "Windows", rows: [
+            wlkr_ui.Row.picker("size", "New windows", s.size, [
+                item("same", "As I left it"), item("small", "Small"), item("medium", "Medium"), item("large", "Large")
+            ])
+            wlkr_ui.Row.switch("top", "Keep on top", s.top, "Over everything, even the important things.", "float above")
+            wlkr_ui.Row.switch("linger", "Stay running when closed", s.linger, "", "quit background")
+        ] }
+        wlkr_ui.Section { title: "Sound", rows: [
+            wlkr_ui.Row.switch("sounds", "Play sounds", s.sounds, "A soft click. Nothing with a melody.", "audio mute")
+            wlkr_ui.Row.choice("volume", "Volume", s.volume, [item("quiet", "Quiet"), item("medium", "Medium"), item("loud", "Loud")])
+        ] }
+        wlkr_ui.Section { title: "Updates", rows: [
+            wlkr_ui.Row.switch("updates", "Update by itself", s.updates, "Overnight, so you never meet.", "upgrade version")
+            wlkr_ui.Row.picker("channel", "Releases", s.channel, [item("steady", "Steady"), item("early", "Early"), item("raw", "Straight off the bench")])
+        ] }
+    ] }
+}
+
+fn appearance(s: State) -> wlkr_ui.Tab {
+    wlkr_ui.Tab { key: "appearance", label: "Appearance", icon: "circle.lefthalf.filled", sections: [
+        wlkr_ui.Section { rows: [
+            wlkr_ui.Row.choice("appearance", "Theme", s.appearance, [item("light", "Light"), item("dark", "Dark"), item("system", "System")], "System follows your Mac through the day.", "mode night colour")
+            wlkr_ui.Row.choice("text", "Text size", s.text, [item("small", "Small"), item("medium", "Medium"), item("large", "Large")], "", "font")
+        ] }
+        wlkr_ui.Section { title: "On your Mac", rows: [
+            wlkr_ui.Row.switch("dock", "Show in the Dock", s.dock)
+            wlkr_ui.Row.switch("menubar", "Show in the menu bar", s.menubar, "It is crowded up there.", "icon")
+        ] }
+    ] }
+}
+
+fn shortcuts() -> wlkr_ui.Tab {
+    wlkr_ui.Tab { key: "shortcuts", label: "Shortcuts", icon: "keyboard", sections: [
+        wlkr_ui.Section { rows: [
+            wlkr_ui.Row.keys("find", "Search", "⌘K")
+            wlkr_ui.Row.keys("tabs", "Go to a tab", "⌘1 to ⌘4")
+            wlkr_ui.Row.keys("between", "Move between tabs", "↑ ↓")
+            wlkr_ui.Row.keys("next", "Next control", "Tab")
+            wlkr_ui.Row.keys("close", "Close or let go", "Escape")
+        ] }
+    ] }
+}
+
+fn labs(s: State) -> wlkr_ui.Tab {
+    wlkr_ui.Tab { key: "labs", label: "Labs", icon: "flask", sections: [
+        wlkr_ui.Section { rows: [
+            wlkr_ui.Row.switch("snap", "Snap to edges", s.snap, "Windows find the side of the screen and stay there.", "tile")
+            wlkr_ui.Row.switch("undo", "Undo a closed window", s.undo, "Brings back the one you did not mean.", "reopen")
+            wlkr_ui.Row.switch("drift", "Drift", s.drift, "Unused windows wander off. Slowly.", "idle")
+        ] }
+    ] }
+}
+
+pub fn describe(s: State) -> wlkr_ui.Window {
+    wlkr_ui.Window {
+        name: "Window"
+        version: VERSION
+        credit: "Made by WLKR.SI"
+        icon: "icon.png"
+        appearance: wlkr_ui.Appearance.read(s.appearance)
+        tabs: [general(s), appearance(s), shortcuts(), labs(s)]
+    }
+}
+
+pub fn change(mut s: State, move c: wlkr_ui.Change) {
+    match move c.value {
+        .On(on) => match c.key {
+            "login" => s.login = on
+            "top" => s.top = on
+            "linger" => s.linger = on
+            "sounds" => s.sounds = on
+            "updates" => s.updates = on
+            "dock" => s.dock = on
+            "menubar" => s.menubar = on
+            "snap" => s.snap = on
+            "undo" => s.undo = on
+            "drift" => s.drift = on
+            _ => {}
+        }
+        .Pick(to) => match c.key {
+            "first" => s.first = move to
+            "size" => s.size = move to
+            "volume" => s.volume = move to
+            "channel" => s.channel = move to
+            "appearance" => s.appearance = move to
+            "text" => s.text = move to
+            _ => {}
+        }
+        .Text(text) => if c.key == "name" { s.name = move text }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
+        wlkr_ui.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
+    }
+}
