@@ -88,10 +88,10 @@ tools/demo shot now.png --live press:tab.labs
 tools/demo status --live press:name type:Page size:900x700
 ```
 
-To keep one session across commands without a window, open it offscreen and leave it in the background. It ends on `close`.
+To keep one session across commands without a window, open it offscreen, leave it in the background and wait for the line that says the session is open. A command sent before that line may find nothing to talk to. The session ends on `close`.
 
 ```sh
-tools/demo open --offscreen &
+tools/demo open --offscreen &                         # wait for "An offscreen session is open"
 tools/demo status --live press:tab.labs
 tools/demo shot --live                                # still on Labs
 tools/demo close
@@ -99,10 +99,11 @@ tools/demo close
 
 - A command answers once the window has settled, and every wait has a limit.
 - The pointer goes back to where the person left it after each command, so a hover from `move:` lasts as long as the command that made it.
-- `system:` works offscreen only. The open window follows the Mac.
-- A window that is not open answers `not_running` with exit code 5. A window in the middle of a drag answers `busy`. A window older than the app on disk can still be read, and refuses steps as `outdated`.
-- Each copy of an app listens at its own address, worked out from where it is on disk. The address is a socket in a folder only you can open, in your user cache folder. `open` prints it.
-
+- A press that a step holds ends with its command. If the command is refused, runs out of time or loses its caller, the press is cancelled and the value goes back.
+- `system:` does not work with `--live`. An open window follows the Mac, and an offscreen session takes the Mac to be light.
+- The command you run saves the picture, so the window never writes to your folders.
+- A window that is not open answers `not_running` with exit code 5. A window where someone is in the middle of a press or a drag, or with too many commands waiting, answers `busy`. A window older than the app on disk can still be read, and refuses steps as `outdated`.
+- Each copy of an app listens at its own address, worked out from where it is on disk. The address is a socket in a folder only you can open, in your user cache folder. `open --json` prints it.
 
 ## Knobs
 

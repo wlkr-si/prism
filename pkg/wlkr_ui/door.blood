@@ -2,6 +2,7 @@ namespace wlkr_ui
 
 pub struct Door {
     pub path: str = ""
+    folder: str = ""
     app: str = ""
     build: wlkr_ui.Build = wlkr_ui.Build {}
     lock: i32 = -1
@@ -24,7 +25,11 @@ pub struct Call {
     pub args: Vec<str>
     pub folder: str
     pub temp: str
+    pub slot: u64 = 0
 }
+
+@derive(Copy, Eq)
+enum Missed { Shut, Crowded, Slow, Left }
 
 @derive(std.Json)
 pub struct Opening {
@@ -53,9 +58,16 @@ const PAUSE_NS: i64 = 5_000_000
 
 fn no_door(why: str) -> wlkr_ui.Fault { wrong(1, "no_door", "The private folder for commands cannot be used: $why.") }
 
-fn not_running() -> wlkr_ui.Fault {
-    wrong(5, "not_running", "The window is not open. Open it with open, or start a session without a window with open --offscreen.")
+fn Missed.fault(m: wlkr_ui.Missed) -> wlkr_ui.Fault {
+    match m {
+        .Shut => wrong(5, "not_running", "The window is not open. Open it with open, or start a session without a window with open --offscreen.")
+        .Crowded => wrong(4, "busy", "The window is taken up by other commands, or is still opening. Try again in a moment.")
+        .Slow => wrong(1, "no_answer", "The window did not answer in time.")
+        .Left => wrong(1, "no_answer", "The window closed before it answered.")
+    }
 }
+
+fn shot_file(folder: str, slot: u64) -> str { "$folder/shot-$slot.png" }
 
 fn pause() needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.Duration { ns: PAUSE_NS }) }
 
@@ -66,17 +78,24 @@ fn build_at(path: str) -> wlkr_ui.Build needs { std.sys.Fs } {
 
 fn Door.none() -> wlkr_ui.Door { wlkr_ui.Door { heard: std.bytes.Bytes.new() } }
 
-fn Door.find() -> wlkr_ui.Door needs { wlkr_ui.Mac, std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
-    let app = try { std.sys.Fs.resolve(std.sys.Process.self_path()?)? } catch {
-        std.sys.IoError { .. } => fail no_door("this app cannot tell where it is")
-    }
-    let name = "wlkr-ui-${std.hash.fnv1a(std.bytes.of_str(app))}"
+fn Door.find() -> wlkr_ui.Door needs { wlkr_ui.Mac, std.sys.Fs } fails { wlkr_ui.Fault } {
     let room = std.bytes.Bytes.new()
     room.resize(MOST_PATH, 0)
+    let own = wlkr_ui.Mac.own_path(mut room.slice_mut(0, MOST_PATH))
+    let app = if own == 0 { "" } else { room.to_str_range(0, own) ?? "" }
+    if app.is_empty() { fail no_door("this app cannot tell where it is") }
+    let name = "wlkr-ui-${std.hash.fnv1a(std.bytes.of_str(app))}"
     let len = wlkr_ui.Mac.door_folder(std.bytes.of_str(name), mut room.slice_mut(0, MOST_PATH))
     if len == 0 { fail no_door("$name in this user's cache folder is not a folder only they can open") }
     let folder = room.to_str_range(0, len) catch { std.Malformed { .. } => fail no_door("its name cannot be read") }
-    wlkr_ui.Door { path: "$folder/door", build: build_at(app), app: move app, heard: std.bytes.Bytes.new() }
+    wlkr_ui.Door { path: "$folder/door", folder: move folder, build: build_at(app), app: move app, heard: std.bytes.Bytes.new() }
+}
+
+fn Door.kept(d: wlkr_ui.Door) -> bool needs { std.sys.Fs } {
+    let fd = std.sys.Fs.open("${d.path}.lock", .ReadNonBlockNoFollow) catch { std.sys.IoError { .. } => return false }
+    let kept = (try std.sys.Fs.lock(fd, .SharedNonBlocking)).is_err()
+    std.sys.Fs.close_quiet(move fd)
+    kept
 }
 
 fn Door.take(mut d: wlkr_ui.Door) -> bool needs { std.sys.Fs } fails { wlkr_ui.Fault } {
@@ -99,6 +118,7 @@ fn Door.take(mut d: wlkr_ui.Door) -> bool needs { std.sys.Fs } fails { wlkr_ui.F
 fn Door.listen(mut d: wlkr_ui.Door, sh: ui.Window) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Unix } fails { wlkr_ui.Fault } {
     if d.lock < 0 { return }
     std.sys.Fs.remove(d.path) ?? ()
+    for old in std.sys.Fs.list(d.folder) ?? [] { if old.name.starts_with("shot-") { std.sys.Fs.remove("${d.folder}/${old.name}") ?? () } }
     let ear = std.sys.Unix.listen_with_mode(d.path, QUEUE, 0o600) catch {
         std.sys.IoError { .. } => fail no_door("nothing can listen at ${d.path}")
     }
@@ -124,9 +144,10 @@ fn Door.hang_up(mut d: wlkr_ui.Door) needs { std.sys.Net } {
 }
 
 fn Door.pick_up(mut d: wlkr_ui.Door, now: u64) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net, std.sys.Unix } {
-    if d.ear < 0 || d.line >= 0 { return }
+    if d.ear < 0 { return }
     let ear = std.os.from_raw(d.ear)
-    if (try std.sys.Net.accept_nonblocking(ear)) is .Ok(line) {
+    while d.line < 0 {
+        let .Ok(line) = try std.sys.Net.accept_nonblocking(ear) else { break }
         let known = match try std.sys.Unix.peer(line) {
             .Ok(who) => who.uid().to_u64() == wlkr_ui.Mac.user()
             .Err(_) => false
@@ -167,70 +188,92 @@ fn Door.line_of(mut d: wlkr_ui.Door, now: u64) -> Option<str> needs { std.sys.Ne
 }
 
 fn Door.gone(mut d: wlkr_ui.Door) -> bool needs { std.sys.Net } {
+    if d.line < 0 { return false }
     let got = d.read()
     d.heard.clear()
     got is .Some(0)
 }
 
-fn Door.say(mut d: wlkr_ui.Door, a: wlkr_ui.Answer) needs { std.sys.Net } {
+fn Door.say(mut d: wlkr_ui.Door, a: wlkr_ui.Answer, last: bool) needs { std.sys.Net } {
+    if d.line < 0 { return }
     let out = std.bytes.Bytes.new()
     out.push_str(std.json.encode(a))
     out.push_str("\n")
     let line = std.os.from_raw(d.line)
     let _ = std.sys.Net.send_from(line, out, 0) ?? 0
     d.line = std.os.into_raw(move line)
-    d.hang_up()
+    if last { d.line = -1 } else { d.hang_up() }
 }
 
-fn Door.call(d: wlkr_ui.Door, args: Vec<str>, within: u64) -> wlkr_ui.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Unix } fails { wlkr_ui.Fault } {
-    let line = std.sys.Unix.connect(d.path) catch { std.sys.IoError { .. } => fail not_running() }
+fn Door.ring(d: wlkr_ui.Door, until: u64) -> std.os.Fd needs { std.sys.Clock, std.sys.Fs, std.sys.Unix } fails { wlkr_ui.Missed } {
+    loop {
+        let kept = d.kept()
+        if (try std.sys.Unix.connect(d.path)) is .Ok(line) { return move line }
+        if !kept { fail wlkr_ui.Missed.Shut }
+        if std.sys.Clock.now() > until { fail wlkr_ui.Missed.Crowded }
+        pause()
+    }
+}
+
+fn Door.ask(d: wlkr_ui.Door, args: Vec<str>, within: u64) -> wlkr_ui.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Missed } {
+    let until = std.sys.Clock.now() + within
+    let line = d.ring(until)?
     defer std.sys.Net.close_quiet(move line)
     std.sys.Net.set_nonblocking(line, true) ?? ()
-    let call = wlkr_ui.Call { args: args.clone(), folder: std.sys.Fs.resolve(".") ?? "/", temp: std.sys.Env.var("TMPDIR") ?? "/tmp" }
+    let call = wlkr_ui.Call {
+        args: args.clone(), folder: std.sys.Fs.resolve(".") ?? "/", temp: std.sys.Env.var("TMPDIR") ?? "/tmp", slot: std.sys.Process.pid().to_u64()
+    }
     let out = std.bytes.Bytes.new()
     out.push_str(std.json.encode(call))
     out.push_str("\n")
     let sent: u64 = 0
     let heard = std.bytes.Bytes.new()
-    let until = std.sys.Clock.now() + within
+    let shuts = args[0] == "close"
     loop {
         if sent < out.len() { sent += std.sys.Net.send_from(line, out, sent) ?? 0 }
         match try std.sys.Net.recv(line, mut heard) {
             .Ok(n) => if n == 0 { break }
             .Err(e) => if !(e.kind is .WouldBlock) { break }
         }
-        if heard.len() > 0 && heard.view_of()[heard.len() - 1] == '\n' { break }
-        if std.sys.Clock.now() > until { fail wrong(1, "no_answer", "The window did not answer in time.") }
+        if !shuts && heard.len() > 0 && heard.view_of()[heard.len() - 1] == '\n' { break }
+        if std.sys.Clock.now() > until { fail wlkr_ui.Missed.Slow }
         pause()
     }
-    let text = heard.to_str() ?? ""
-    std.json.decode<wlkr_ui.Answer>(text) catch {
-        std.json.Bad { .. } => fail wrong(1, "no_answer", "The window closed before it answered.")
-    }
+    std.json.decode<wlkr_ui.Answer>(heard.to_str() ?? "") catch { std.json.Bad { .. } => fail wlkr_ui.Missed.Left }
 }
 
-fn Door.reach(mut d: wlkr_ui.Door, args: Vec<str>) -> Option<wlkr_ui.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.reach(mut d: wlkr_ui.Door, args: Vec<str>) -> Option<wlkr_ui.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
     let until = std.sys.Clock.now() + OPEN_NS
     loop {
         if d.take()? { return .None }
-        match try d.call(args, REPLY_NS) {
+        match try d.ask(args, REPLY_NS) {
             .Ok(a) => return .Some(move a)
-            .Err(e) => if e.code != "not_running" || std.sys.Clock.now() > until { fail move e }
+            .Err(m) => if !(m is .Shut | .Left) || std.sys.Clock.now() > until { fail m.fault() }
         }
         pause()
     }
 }
 
-fn Door.wait_shut(mut d: wlkr_ui.Door) needs { std.sys.Clock, std.sys.Fs } fails { wlkr_ui.Fault } {
-    let until = std.sys.Clock.now() + REPLY_NS
-    while !d.take()? {
-        if std.sys.Clock.now() > until { fail wrong(1, "no_answer", "The window said it would close and has not.") }
-        pause()
+fn Door.shut(d: wlkr_ui.Door, args: Vec<str>) -> Option<wlkr_ui.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+    match try d.ask(args, STEP_NS + REPLY_NS) {
+        .Ok(a) => .Some(move a)
+        .Err(m) => if m is .Shut | .Left { .None } else { fail m.fault() }
     }
 }
 
-fn Door.launch(d: wlkr_ui.Door, front: bool) needs { std.sys.Process } fails { wlkr_ui.Fault } {
+fn Door.deliver(d: wlkr_ui.Door, a: wlkr_ui.Answer) needs { std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
+    if a.picture.is_empty() { return }
+    try {
+        let bytes = std.sys.Fs.read(shot_file(d.folder, std.sys.Process.pid().to_u64()))?
+        std.sys.Fs.write_atomic(std.sys.Fs.resolve(a.picture) ?? a.picture, bytes)?
+    } catch { std.sys.IoError { .. } => fail not_saved(a.picture) }
+}
+
+fn Door.launch(d: wlkr_ui.Door, front: bool) needs { std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
     let app = std.path.parent(std.path.parent(std.path.parent(d.app) ?? "") ?? "") ?? ""
+    if !app.ends_with(".app") || !(std.sys.Fs.exists("$app/Contents/Info.plist") ?? false) {
+        fail wrong(1, "no_resources", "${d.app} is not inside an app, so macOS has no window of its to open. Run it from inside its bundle.")
+    }
     let cmd = std.sys.command("/usr/bin/open")
     cmd.args = if front { ["-n", app.clone()] } else { ["-n", "-g", app.clone(), "--args", "--behind"] }
     try { let _ = std.sys.Process.run(cmd)? } catch {
@@ -270,42 +313,45 @@ fn Desk.arrive(mut d: wlkr_ui.Desk, args: Vec<str>) needs { wlkr_ui.Mac, std.sys
     let door = Door.find()?
     let a = wlkr_ui.Answer {}
     match o.verb {
-        .Open => {
-            let ask: Vec<str> = if o.front { ["open", "--front", "--json"] } else { ["open", "--json"] }
-            let opened = match try door.call(ask, REPLY_NS) {
-                .Ok(said) => opening_of(said)?
-                .Err(e) => {
-                    if e.code != "not_running" { fail move e }
-                    door.launch(o.front)?
-                    let now = opening_of(door.answer_soon()?)?
-                    now.changed = true
-                    now
-                }
-            }
-            a.opening(opened, o.json)
+        .Open => a.opening(door.open(o.front)?, o.json)
+        .Close => match door.shut(args)? {
+            .Some(said) => a = move said
+            .None => a.closing(wlkr_ui.Closing { changed: false }, o.json)
         }
-        .Close => match try door.call(args, o.limit() + REPLY_NS) {
-            .Ok(said) => {
-                a = move said
-                if a.exit == 0 { door.wait_shut()? }
-            }
-            .Err(e) => {
-                if e.code != "not_running" { fail move e }
-                a.closing(wlkr_ui.Closing { changed: false }, o.json)
-            }
+        _ => {
+            defer std.sys.Fs.remove(shot_file(door.folder, d.process)) ?? ()
+            a = door.ask(args, o.limit() + REPLY_NS) catch { m => fail m.fault() }
+            door.deliver(a)?
         }
-        _ => a = door.call(args, o.limit() + REPLY_NS)?
     }
     d.said = .Some(move a)
 }
 
-fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.open(d: wlkr_ui.Door, front: bool) -> wlkr_ui.Opening needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+    let ask: Vec<str> = if front { ["open", "--front", "--json"] } else { ["open", "--json"] }
+    loop {
+        match try d.ask(ask, REPLY_NS) {
+            .Ok(said) => return opening_of(said)?
+            .Err(m) => {
+                if m is .Left { continue }
+                if !(m is .Shut) { fail m.fault() }
+                break
+            }
+        }
+    }
+    d.launch(front)?
+    let now = opening_of(d.answer_soon()?)?
+    now.changed = true
+    now
+}
+
+fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
     let until = std.sys.Clock.now() + OPEN_NS
     loop {
-        match try d.call(["open", "--json"], REPLY_NS) {
+        match try d.ask(["open", "--json"], REPLY_NS) {
             .Ok(a) => return move a
-            .Err(e) => {
-                if e.code != "not_running" { fail move e }
+            .Err(m) => {
+                if !(m is .Shut | .Left) { fail m.fault() }
                 if std.sys.Clock.now() > until { fail wrong(1, "not_opened", "The app started and its window has not opened.") }
             }
         }
@@ -316,8 +362,8 @@ fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, st
 fn Desk.move_in(mut d: wlkr_ui.Desk, o: wlkr_ui.Order) needs { wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
     let door = Door.find() catch { e => if o.offscreen { fail move e } else { Door.none() } }
     let ask: Vec<str> = if o.offscreen { ["open", "--offscreen", "--json"] } else if o.front { ["open", "--front", "--json"] } else { ["open", "--json"] }
-    let there: Option<wlkr_ui.Answer> = if door.path.is_empty() { .None } else {
-        match try door.reach(ask) {
+    while !door.path.is_empty() {
+        let there: Option<wlkr_ui.Answer> = match try door.reach(ask) {
             .Ok(said) => move said
             .Err(e) => {
                 if o.offscreen || e.code != "no_door" { fail move e }
@@ -325,23 +371,23 @@ fn Desk.move_in(mut d: wlkr_ui.Desk, o: wlkr_ui.Order) needs { wlkr_ui.Mac, std.
                 .None
             }
         }
-    }
-    if there is .Some(said) {
+        let .Some(said) = move there else { break }
         if said.exit == 0 || o.offscreen {
             let a = wlkr_ui.Answer {}
             a.opening(opening_of(said)?, o.json)
             d.said = .Some(move a)
             return
         }
-        let _ = door.call(["close"], REPLY_NS)?
-        door.wait_shut()?
+        if door.shut(["close", "--json"])? is .Some(no) && no.exit != 0 { let _ = opening_of(no)? }
     }
     d.door = move door
     d.stay = if o.offscreen { .Offscreen } else { .Window }
     d.running = true
 }
 
-fn Desk.held(d: wlkr_ui.Desk) -> bool { !d.w.pressed().is_none() || d.w.is_dragging() || d.w.eph.input_grip is .Some(_) }
+fn Desk.held(d: wlkr_ui.Desk) -> bool { d.stay is .Window && d.gripped() }
+
+fn Desk.gripped(d: wlkr_ui.Desk) -> bool { !d.w.pressed().is_none() || d.w.is_dragging() || d.w.eph.input_grip is .Some(_) }
 
 fn Desk.end(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
     d.fault = why.clone()
@@ -349,13 +395,35 @@ fn Desk.end(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
     d.awaits = true
 }
 
+fn Desk.stop(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
+    if d.fault.is_none() { d.fault = why.clone() }
+    d.live.asks.clear()
+    d.drive.inputs = []
+    d.drive.fed = 0
+    if !d.drive.down {
+        let first = d.fault.clone()
+        return d.end(first)
+    }
+    if d.fault.is_some() && d.gripped() { d.drive.inputs.push(.Key { key: .Escape }) }
+    let at = spot(d.w)
+    d.drive.inputs.push(.Up { x: at.x, y: at.y })
+    d.drive.at = d.order.steps.len()
+    d.drive.held = false
+    d.drive.until += STEP_NS
+}
+
 fn Desk.hear(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+    if d.playing { return }
     let now = ui.WindowHost.now_ns()
-    d.door.pick_up(now)
-    if d.door.line < 0 || d.playing { return }
     try {
-        let .Some(text) = d.door.line_of(now)? else { return }
-        d.begin(text, now)?
+        loop {
+            if d.door.line < 0 { d.door.pick_up(now) }
+            if d.door.line < 0 { return }
+            if d.door.line_of(now)? is .Some(text) {
+                if !d.door.gone() { return d.begin(text, now)? }
+                d.door.hang_up()
+            } else if d.door.line >= 0 { return }
+        }
     } catch {
         e => {
             if d.order.verb is .Open { d.order.json = true }
@@ -375,6 +443,7 @@ fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, s
     }
     o.folder = call.folder.clone()
     o.temp = call.temp.clone()
+    o.slot = call.slot
     d.order = o.clone()
     d.note = if build_at(d.door.app) == d.door.build { "" } else {
         "The app on disk is newer than this window. Close it and open it again to get the new one."
@@ -394,14 +463,17 @@ fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, s
     d.playing = true
 }
 
-fn busy() -> wlkr_ui.Fault { wrong(4, "busy", "Someone is in the middle of a drag in the window. Try again when they let go.") }
+fn busy() -> wlkr_ui.Fault { wrong(4, "busy", "Someone is in the middle of a press or a drag in the window. Try again when they let go.") }
 
 pub fn Desk.awaited(d: wlkr_ui.Desk) -> bool { d.awaits }
 
+pub fn Desk.by_hand(d: wlkr_ui.Desk) -> bool { d.stay is .Window && (d.aside || !d.playing) }
+
 pub fn Desk.reply(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) needs { wlkr_ui.Mac, std.sys.Net } {
     if !d.note.is_empty() && !(d.order.verb is .Open) && !a.err.contains(d.note) { a.say(d.note) }
-    if d.order.verb is .Close && a.exit == 0 { d.running = false }
-    d.door.say(a)
+    let last = d.order.verb is .Close && a.exit == 0
+    if last { d.running = false }
+    d.door.say(a, last)
     d.rest()
 }
 
@@ -414,7 +486,7 @@ fn Desk.rest(mut d: wlkr_ui.Desk) needs { wlkr_ui.Mac } {
     d.awaits = false
 }
 
-fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if d.awaits { return }
     if !d.hidden { d.hear() }
     if d.awaits { return }
@@ -423,6 +495,7 @@ fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowH
         if d.astray { wlkr_ui.Mac.stay_on_screen(d.sh.host_handle()) }
         d.astray = false
     }
+    if d.typing() { return d.feed_next(side) }
     let drew = d.paint(side)
     if d.playing { return d.play_on(drew, side) }
     if std.mem.take(mut d.back) is .Some(to) {
@@ -440,33 +513,75 @@ fn Desk.patience(d: wlkr_ui.Desk) -> u64 {
     if d.live.win.appearance is .System && d.stay is .Window { 1000 } else { 3_600_000 }
 }
 
-fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Net } {
+fn Desk.typing(d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+    d.playing && !d.drive.down && !d.drive.inputs.is_empty() && d.drive.inputs[d.drive.fed] is .Key { .. } && ui.WindowHost.now_ns() < d.drive.heeded + FRAME_NS
+}
+
+fn Desk.feed_next<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) {
+    let .Some(input) = d.drive.take_input() else { return }
+    d.drive.down = input is .Down { .. } || (d.drive.down && !(input is .Up { .. }))
+    d.feed(input, side)
+}
+
+fn Desk.heed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost } {
+    for _i in 0..MOST_TRIES {
+        d.listen(side, 0)
+        if !d.running || !d.live.asks.is_empty() || !d.live.changes.is_empty() { return }
+    }
+}
+
+fn Desk.keep_hold<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, wait: u64) needs { ui.WindowHost } {
+    let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
+    if d.sh.poll(wait, mut one) == 0 { return }
+    let kind = one[0].kind
+    if kind == ui.engine.EV_DOWN { return d.stop(.Some(busy())) }
+    if kind == ui.engine.EV_MOVE {
+        if one[0].input(0.0, 0.0) is .Some(.Move { x, y }) { d.drive.rest = wlkr_ui.Spot { x, y } }
+        return
+    }
+    if kind == ui.engine.EV_UP || kind == ui.engine.EV_SCROLL || kind == ui.engine.EV_BLUR { return }
+    d.running = d.sh.route_event_with(one[0], mut d.w, mut d.live,
+        |l, mut v| wlkr_ui.draw(l, side, mut v),
+        |mut l, move e, move cmds| {
+            l.hear(move e, mut cmds)
+            move cmds
+        })
+    d.aside = !d.live.asks.is_empty()
+}
+
+fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
     if d.stay is .Window { wlkr_ui.Mac.stay_awake(1) }
     d.drive.again = drew || d.unshown()
     let now = ui.WindowHost.now_ns()
-    if d.door.gone() && !d.drive.down {
-        d.door.hang_up()
-        return d.rest()
+    if !d.drive.down || d.drive.inputs.is_empty() {
+        if d.door.gone() {
+            d.door.hang_up()
+            return d.stop(.Some(Missed.fault(.Left)))
+        }
+        if now > d.drive.until { return d.stop(.Some(wrong(1, "too_long", "The window did not settle in time."))) }
+        if !d.drive.down && !d.order.steps.is_empty() && d.held() { return d.stop(.Some(busy())) }
     }
-    if now > d.drive.until && !d.drive.down { return d.end(.Some(wrong(1, "too_long", "The window did not settle in time."))) }
-    if !d.drive.down && !d.order.steps.is_empty() && d.held() { return d.end(.Some(busy())) }
     if now < d.drive.now + FRAME_NS {
-        let left = d.drive.now + FRAME_NS - now
-        if d.drive.down { std.sys.Clock.sleep(std.time.Duration { ns: left.to_i64() }) } else { d.listen(side, left / 1_000_000 + 1) }
+        let left = (d.drive.now + FRAME_NS - now) / 1_000_000 + 1
+        if d.drive.down { d.keep_hold(side, left) } else { d.listen(side, left) }
         return
+    }
+    if !d.drive.inputs.is_empty() {
+        if !d.drive.down && now >= d.drive.heeded + FRAME_NS {
+            d.drive.heeded = now
+            return d.heed(side)
+        }
+        return d.feed_next(side)
     }
     match d.next() {
         .Frame(_) => {
             d.drive.now = now
             d.feed(.Tick { now_ns: now }, side)
         }
-        .Feed(input) => {
-            d.drive.down = input is .Down { .. } || (d.drive.down && !(input is .Up { .. }))
-            d.feed(input, side)
-        }
+        .Feed(input) => d.feed(input, side)
         .Done => {
             let why = d.fault.clone()
-            d.end(why)
+            d.stop(why)
         }
     }
 }
