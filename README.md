@@ -128,6 +128,20 @@ tools/knobs tokens --json pick:login knob:duration_fast=300ms
 
 An app gets the panel from a second `main` that calls `wlkr_knobs.main` where the first calls `wlkr_ui.main`. See [demo/knobs.blood](demo/knobs.blood).
 
+## Check the window
+
+```sh
+tools/corners            # every state of the demo, offscreen
+tools/corners --json
+```
+
+It draws each tab, row, menu and search, hovered, focused and typed into, small and large, light and dark, with the knobs open and with changed tokens. Then it reads what was laid out and names:
+
+- a corner that does not nest, with the shape around it, both corners, the gap, the value it should have and the steps to see it
+- anything that takes a press and has no name, because agents press by name
+
+It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away.
+
 ## Look after it
 
 How it should look, and why, is in [DESIGN.md](DESIGN.md).
@@ -136,6 +150,7 @@ How it should look, and why, is in [DESIGN.md](DESIGN.md).
 node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism, with wlkr/ui checked out in ../ui
 node tools/check.mjs     # no raw colours, sizes or timings in the code
 blood check && blood lint
+tools/corners            # corners nest and every press has a name
 demo/icon/make.sh        # icon.png and icon.icns from icon.svg
 ```
 

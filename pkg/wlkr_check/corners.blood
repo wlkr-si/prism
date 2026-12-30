@@ -1,0 +1,107 @@
+namespace wlkr_check
+
+const TENTHS: u64 = 10
+const CORNERS: [str; 4] = ["top left", "top right", "bottom right", "bottom left"]
+
+@derive(std.Json)
+pub struct Broken {
+    pub shape: str
+    pub inside: str
+    pub corners: Vec<str>
+    pub corner: f32
+    pub outer_corner: f32
+    pub gap_across: f32
+    pub gap_down: f32
+    pub least: f32
+    pub most: f32
+    pub ring: bool
+    pub steps: str
+}
+
+priv fn holds(o: wlkr_check.Shape, c: wlkr_check.Shape) -> bool {
+    c.at.x >= o.at.x - hair() && c.at.y >= o.at.y - hair() && c.at.right() <= o.at.right() + hair() && c.at.bottom() <= o.at.bottom() + hair()
+}
+
+priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64) -> Option<u64> {
+    let c = all[i]
+    let best: Option<u64> = .None
+    let least = std.f32.INFINITY
+    for j in 0..all.len() {
+        if i == j { continue }
+        let o = all[j]
+        let behind = !o.ring && o.layer == c.layer && o.node < c.node
+        if !(behind || o.ring) || !holds(o, c) { continue }
+        let area = o.at.w * o.at.h
+        if area > least || (o.ring && c.ring && o.node > c.node && area == c.at.w * c.at.h) { continue }
+        least = area
+        best = .Some(j)
+    }
+    best
+}
+
+priv fn in_sight(c: wlkr_check.Shape, k: u64) -> bool {
+    if c.clip == ui.Rect.zero() { return true }
+    let x = if k == 0 || k == 3 { c.at.x } else { c.at.right() }
+    let y = if k < 2 { c.at.y } else { c.at.bottom() }
+    x >= c.clip.x - hair() && x <= c.clip.right() + hair() && y >= c.clip.y - hair() && y <= c.clip.bottom() + hair()
+}
+
+priv fn resting(w: ui.Scene<wlkr_ui.Event>, outer: u32, inner: u32, top: bool) -> bool {
+    let decl = w.slab.v.decl
+    loop (i: u32 = decl.parent[inner.to_u64()]) {
+        if i == ui.NO_NODE { break true }
+        if decl.kind[i.to_u64()] is .Scroll {
+            let id = decl.id[i.to_u64()]
+            let at = w.eph.scroll_at(id, w.now_ns).x
+            let most = if w.scroll_range_of(id) is .Some(range) { range.most } else { 0.0 }
+            if if top { at > hair() } else { at < most - hair() } { break false }
+        }
+        if i == outer { break true }
+        continue(decl.parent[i.to_u64()])
+    }
+}
+
+priv fn tenth(x: f32) -> f32 { (x * TENTHS.to_f32()).round() / TENTHS.to_f32() }
+
+pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<wlkr_ui.Event>, steps: str, mut judged_pairs: Set<str>, mut out: Map<str, wlkr_check.Broken>) {
+    for i in 0..all.len() {
+        let .Some(j) = outer_of(all, i) else { continue }
+        let (c, o) = (all[i], all[j])
+        for k in 0..4u64 {
+            let outer = o.radii[k]
+            if outer <= hair() || !in_sight(c, k) { continue }
+            let across = std.num.max(if k == 0 || k == 3 { c.at.x - o.at.x } else { o.at.right() - c.at.right() }, 0.0)
+            let down = std.num.max(if k < 2 { c.at.y - o.at.y } else { o.at.bottom() - c.at.bottom() }, 0.0)
+            if across >= outer - hair() || down >= outer - hair() || !resting(w, o.node, c.node, k < 2) { continue }
+            let half = std.num.min(c.at.w, c.at.h) / 2.0
+            let least = if o.ring { c.radii[k] + std.num.min(across, down) } else { std.num.min(std.num.max(outer - std.num.max(across, down), 0.0), half) }
+            let most = if o.ring { c.radii[k] + std.num.max(across, down) } else { std.num.min(std.num.max(outer - std.num.min(across, down), 0.0), half) }
+            let cut = o.clips && c.node > o.node && c.node < w.slab.v.decl.end[o.node.to_u64()] && across < hair() && down < hair()
+            let own = if cut { std.num.max(c.radii[k], std.num.min(outer, half)) } else { c.radii[k] }
+            judged_pairs.insert("${names.of(w, c)}|${names.of(w, o)}|${k}")
+            let judged = if o.ring { outer } else { own }
+            if judged >= least - hair() && judged <= most + hair() { continue }
+            let shape = names.say(w, c)
+            let inside = names.say(w, o)
+            let key = "${names.of(w, c)}|${names.of(w, o)}|${tenth(own)}|${tenth(outer)}|${tenth(across)}|${tenth(down)}"
+            if out.get_view(key) is .None {
+                out.insert(key.clone(), wlkr_check.Broken {
+                    shape, inside, corners: [], corner: tenth(own), outer_corner: tenth(outer)
+                    gap_across: tenth(across), gap_down: tenth(down), least: tenth(least), most: tenth(most), ring: o.ring, steps: steps.clone()
+                })
+            }
+            if out.remove(key) is .Some(found) {
+                let named = found
+                if !named.corners.contains(CORNERS[k]) { named.corners.push(CORNERS[k].clone()) }
+                out.insert(key, move named)
+            }
+        }
+    }
+}
+
+pub fn Broken.said(b: wlkr_check.Broken) -> str {
+    let gap = if b.gap_across == b.gap_down { "gap ${b.gap_across}" } else { "gap ${b.gap_across} across and ${b.gap_down} down" }
+    let want = if b.most - b.least < hair() { "${b.least}" } else { "${b.least} to ${b.most}" }
+    let wrong = if b.ring { "the ring" } else { "it" }
+    "${b.shape} has corner ${b.corner} inside ${b.inside} with corner ${b.outer_corner}, ${gap}: ${wrong} should be ${want}. ${std.text.join(b.corners, ", ")}."
+}

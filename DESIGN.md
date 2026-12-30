@@ -50,8 +50,14 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 ## Shapes
 
-- Controls and rail rows are `radius_md`, menus and the search card are `radius_lg`, and the page is `radius_xl`. These are tighter than Hex's and Spaceman's on purpose. (Prism)
-- A shape inside another uses a smaller corner, such as `radius_sm` for the chosen option in a `radius_md` track. (Hex and Spaceman)
+- A shape inside another has the outer corner less the gap between them, while the gap is smaller than the outer corner. With a wider gap the inner shape is free and keeps its own token. (Hex and Spaceman, "Concentric radius system", chosen by Shane on 2026-12-30)
+- On their own, controls and rail rows are `radius_md`, menus and the search card are `radius_lg`, and the page is `radius_xl`. These are tighter than Hex's and Spaceman's on purpose. (Prism)
+- Work a nested corner out with `wlkr_ui.nested(outer, gap, own)` and never write the answer down, so a changed token keeps it true. That gives a menu row, a search result and a segmented option a smaller corner than the controls. When the two gaps differ, give it the wider one. (Ours)
+- A ring around a shape goes the other way: its corner is the shape's plus the gap, as the focus ring and the knobs' picking line do. (Ours)
+- A switch is a capsule, so its thumb and ring nest by themselves. (Ours)
+- A corner counts only when it sits within the outer corner's reach both across and down. Rows further on take the first row's corner. (Shane's brief, 2026-12-30)
+- What slides past a corner while a list scrolls is judged only at the end it rests against. (Ours)
+- macOS draws the window's own corner, so the page inside it keeps its token. (Ours)
 
 ## Components
 
@@ -121,6 +127,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 ```sh
 node tools/check.mjs                                        # raw colours, sizes, corners and timings
 node tools/tokens.mjs --check                               # Prism's values have not drifted
+tools/corners                                               # corners nest and every press has a name
 tools/demo shot small.png --size 700x540 system:light       # the smallest window
 tools/demo shot open.png system:dark                        # as it opens
 tools/demo shot large.png --size 1200x900 system:dark

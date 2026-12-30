@@ -1,0 +1,7 @@
+namespace demo.corners
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
+        wlkr_check.main(|| demo.State {}, |s| demo.describe(s), |mut s, move c| demo.change(mut s, move c))
+    }
+}

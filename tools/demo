@@ -4,6 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 case "${WLKR_DEMO:-}" in
   knobs) app="$root/build/Knobs.app" entry=demo.knobs.main id=si.wlkr.demo.knobs ;;
+  corners) app="$root/build/Corners.app" entry=demo.corners.main id=si.wlkr.demo.corners ;;
   *) app="$root/build/Demo.app" entry=demo.main id=si.wlkr.demo ;;
 esac
 bin="$app/Contents/MacOS/Demo"

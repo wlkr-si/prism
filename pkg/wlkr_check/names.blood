@@ -1,0 +1,47 @@
+namespace wlkr_check
+
+@derive(Copy)
+priv struct Spot { id: ui.Id, at: u64 }
+
+pub struct Names {
+    ids: Vec<ui.Id>
+    words: Vec<str>
+}
+
+pub fn Names.read(l: wlkr_ui.Live) -> wlkr_check.Names {
+    let n = wlkr_check.Names { ids: [], words: [] }
+    for s in wlkr_ui.places(l.win, l.frame) { n.add(s) }
+    for s in wlkr_ui.stops(l.win, l.frame) { n.add(s) }
+    let frame = l.frame.clone()
+    for s in wlkr_ui.under(l.win, mut frame) { n.add(s) }
+    let beneath = l.frame.clone()
+    beneath.query = .None
+    beneath.menu = .None
+    for s in wlkr_ui.places(l.win, beneath) { n.add(s) }
+    n
+}
+
+priv fn Names.add(mut n: wlkr_check.Names, s: wlkr_ui.Stop) {
+    if n.ids.contains(s.id) { return }
+    n.ids.push(s.id)
+    n.words.push(s.name.clone())
+}
+
+priv fn Names.word(n: wlkr_check.Names, id: ui.Id) -> Option<str> {
+    for i in 0..n.ids.len() { if n.ids[i] == id { return .Some(n.words[i].clone()) } }
+    .None
+}
+
+pub fn Names.of(n: wlkr_check.Names, w: ui.Scene<wlkr_ui.Event>, s: wlkr_check.Shape) -> str {
+    if n.word(w.slab.v.decl.id[s.node.to_u64()]) is .Some(word) { return word }
+    loop (i: u32 = s.node) {
+        let up = w.slab.v.decl.parent[i.to_u64()]
+        if up == ui.NO_NODE { break "the window" }
+        if n.word(w.slab.v.decl.id[up.to_u64()]) is .Some(word) { break "a shape in $word" }
+        continue(up)
+    }
+}
+
+pub fn Names.say(n: wlkr_check.Names, w: ui.Scene<wlkr_ui.Event>, s: wlkr_check.Shape) -> str {
+    "${n.of(w, s)} (${s.at.w.round().to_i64()}x${s.at.h.round().to_i64()} at ${s.at.x.round().to_i64()},${s.at.y.round().to_i64()})"
+}
