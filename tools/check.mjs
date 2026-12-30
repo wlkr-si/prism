@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url"
 const root = fileURLToPath(new URL("..", import.meta.url))
 const tokenFiles = new Set(["pkg/wlkr_ui/tokens.blood", "pkg/wlkr_ui/native.blood"])
 
-const lengths = new Set(["pt", "w", "h", "gap", "size_pt", "pt_size", "line_height", "border_w", "min_w", "max_w", "min_h", "max_h"])
+const lengths = new Set(["pt", "w", "h", "gap", "size_pt", "pt_size", "line_height", "border_w", "min_w", "max_w", "min_h", "max_h", "shadow_blur", "shadow_dy", "enter_dy", "letter_spacing", "scroll_fade_top"])
 const corners = new Set(["radius", "radii"])
-const fades = new Set(["opacity", "alpha", "scale", "hover_opacity", "pressed_opacity", "disabled_opacity", "press_scale"])
+const fades = new Set(["opacity", "alpha", "scale", "frost", "shadow_alpha", "hover_opacity", "pressed_opacity", "disabled_opacity", "press_scale"])
 const insets = new Set(["left", "top", "right", "bottom"])
 const cornerFields = new Set(["tl", "tr", "br", "bl"])
 const presets = new Set(["INSTANT", "SNAP", "SETTLE", "REFLOW", "GLIDE", "MORPH", "POP", "DRIFT", "SWIFT", "LEAD", "TRAIL", "CAMERA"])
@@ -51,7 +51,7 @@ const advice = {
   duration: "use a wlkr_ui.Prism duration_* or ease_* token",
 }
 
-const pattern = /(\/\/[^\n]*)|(b?r(#*)"[\s\S]*?"\3)|(b?")|(b?'(?:\\[^']+|[^'\\\n])')|(0[xXbBoO][0-9a-fA-F_]+(?:[iu](?:8|16|32|64|size))?|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?(?:[iuf](?:8|16|32|64|size))?)|([A-Za-z_]\w*)|(\.\.=?|=>|->|==|!=|<=|>=|&&|\|\||[+\-*/]=|[^\s])|(\s+)/y
+const pattern = /(\/\/[^\n]*)|(b?r(#*)"[\s\S]*?"\3)|(b?")|(b?'(?:\\[^']+|[^'\\\n])')|(0[xXbBoO][0-9a-fA-F_]+(?:[iu](?:8|16|32|64|size))?|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?(?:[iuf](?:8|16|32|64|size))?|(?<![\w)\]])\.\d+)|([A-Za-z_]\w*)|(\.\.=?|=>|->|==|!=|<=|>=|&&|\|\||[+\-*/]=|[^\s])|(\s+)/y
 
 function lex(text) {
   const tokens = []
@@ -166,7 +166,7 @@ function scan(text) {
       return
     }
     if (kind !== "duration") {
-      if (!n.float && n.suffix && !(is(i + 1, ".") && word(i + 2, "to_f32"))) return
+      if (strict !== "typed" && !n.float && n.suffix && !(is(i + 1, ".") && word(i + 2, "to_f32"))) return
       if (!strict && exempt(i, n)) return
     }
     report(i, kind)
@@ -292,7 +292,7 @@ function scan(text) {
         if (!is(from, "=")) continue
         from++
       }
-      for (const j of expression(from)) flag(j, kind)
+      for (const j of expression(from)) flag(j, kind, name === "scroll_fade_top" && "typed")
     }
   }
 
@@ -301,7 +301,7 @@ function scan(text) {
     if (token.type !== "number" || quiet.has(i)) return
     const n = number(token)
     if (n.radix && /^0[xX][0-9a-fA-F]{6}$/.test(n.digits) && (n.suffix === "" || n.suffix === "u32")) report(i, "colour")
-    if (n.float && ![0, 0.5, 1, 2].includes(n.value) && !mixes.has(i)) report(i, "size")
+    if (n.float && ![0, 1].includes(n.value) && !mixes.has(i) && !exempt(i, n)) report(i, "size")
   })
 
   return [...found.values()].sort((a, b) => a.start - b.start).map(f => {
