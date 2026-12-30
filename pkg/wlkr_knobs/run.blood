@@ -37,7 +37,7 @@ pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.
     if k.open && !desk.stale { k.keep_up(mut desk) }
 }
 
-const SLICE: u64 = 120
+const SLICE: u64 = 100
 
 priv fn screen_of(l: wlkr_ui.Live) -> str { "${l.frame.tab} ${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark}" }
 

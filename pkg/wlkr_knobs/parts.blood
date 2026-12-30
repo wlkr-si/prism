@@ -29,7 +29,7 @@ pub fn uses_all(l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>) -> Vec<Vec<u64>> {
         let left = every.clone()
         for turn in 0..stage.most([at]) {
             if left.is_empty() { break }
-            let changed = stage.changed([at], turn, left, pass, mut told)
+            let changed = stage.changed([at], turn, left, pass, 0, stage.poses.len(), mut told)
             for i in changed { out[i].push(at) }
             left = [i for i in left if !changed.contains(i)]
         }

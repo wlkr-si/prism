@@ -2,11 +2,13 @@ namespace wlkr_knobs
 
 const SHARE: u64 = 12
 const PROBE: u64 = 10
+const CHUNK: u64 = 8
 
 pub struct Job {
     pub group: Vec<u64>
     pub turn: u64
     pub pass: wlkr_knobs.Pass
+    pub from: u64 = 0
 }
 
 pub struct Survey {
@@ -48,9 +50,14 @@ pub fn Survey.work(mut s: wlkr_knobs.Survey, draws: u64) -> bool {
             s.pose()
             continue
         }
-        let changed = s.stage.changed(job.group, job.turn, [0], job.pass, mut s.told)
+        let upto = job.from + CHUNK
+        let changed = s.stage.changed(job.group, job.turn, [0], job.pass, job.from, upto, mut s.told)
         if changed.is_empty() {
-            if job.turn + 1 < s.stage.most(job.group) { s.jobs.push(wlkr_knobs.Job { group: job.group.clone(), turn: job.turn + 1, pass: job.pass }) }
+            if upto < s.stage.poses.len() {
+                s.jobs.push(wlkr_knobs.Job { group: job.group.clone(), turn: job.turn, pass: job.pass, from: upto })
+            } else if job.turn + 1 < s.stage.most(job.group) {
+                s.jobs.push(wlkr_knobs.Job { group: job.group.clone(), turn: job.turn + 1, pass: job.pass })
+            }
         } else if job.group.len() == 1 {
             s.found[job.group[0]] = true
         } else {

@@ -50,13 +50,13 @@ fn Stage.most(s: wlkr_knobs.Stage, group: Vec<u64>) -> u64 {
     out
 }
 
-fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: wlkr_knobs.Pass, mut told: Vec<wlkr_knobs.Told>) -> Vec<u64> {
+fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: wlkr_knobs.Pass, from: u64, upto: u64, mut told: Vec<wlkr_knobs.Told>) -> Vec<u64> {
     let theme = s.theme.clone()
     for token in group { put(mut theme, token, nudged(token, worth(s.theme, token), turn)) }
     let moving = pass == .Moving
     let left = asked.clone()
     let out: Vec<u64> = []
-    for at in 0..s.poses.len() {
+    for at in from..std.num.min(upto, s.poses.len()) {
         if !s.wanted(at, left, pass) { continue }
         let watching = [i for i in left if s.seekers[i].poses.contains(at)]
         s.known(at, moving, watching, mut told)
