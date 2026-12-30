@@ -108,7 +108,7 @@ priv fn option(key: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, w: ui.Sizing, 
     let name = of[i].key
     let shown = glow(mut v, t, "${name}.on", on)
     let awake = glow(mut v, t, "${name}.awake", v.is_hovered(v.scope_id().child(name)))
-    let style = v.style(ui.Style { bg: .Some(washed(under, p.fill_active, shown)), radius: p.radius_sm, pad: ui.Insets.xy(p.control_px_sm, 0.0) })
+    let style = v.style(ui.Style { bg: .Some(washed(under, p.fill_active, shown)), radius: nested(p.radius_md, p.space_0_5, p.radius_sm), pad: ui.Insets.xy(p.control_px_sm, 0.0) })
     v.row(name, ui.Box { w, h: .Fill, align: .Center, style }) { mut v =>
         v.on_click(pick(key, of[i]))
         v.describe_radio(on)

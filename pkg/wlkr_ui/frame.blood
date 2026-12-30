@@ -118,9 +118,14 @@ priv fn own_stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
     if f.query is .Some(query) {
         let out: Vec<wlkr_ui.Stop> = [wlkr_ui.Stop { name: "query", id: query_id(), tabs: true }]
         for i in 0..results(w, query).len() { out.push(wlkr_ui.Stop { name: "result.${i + 1}", id: result_id(i), tabs: false }) }
+        out.push(away_stop("palette"))
         return out
     }
-    if f.menu is .Some(key) { return menu_stops(w, f.tab, key) }
+    if f.menu is .Some(key) {
+        let out = menu_stops(w, f.tab, key)
+        out.push(away_stop("menu"))
+        return out
+    }
     let out: Vec<wlkr_ui.Stop> = [wlkr_ui.Stop { name: "search", id: search_id(), tabs: true }]
     for i in 0..w.tabs.len() {
         out.push(wlkr_ui.Stop { name: "tab.${w.tabs[i].key}", id: tab_id(w, i), tabs: i == f.tab })
@@ -132,6 +137,10 @@ priv fn own_stops(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
     }
     out
 }
+
+priv fn away_id(layer: str) -> ui.Id { ui.key("window").child(layer).child("away") }
+
+priv fn away_stop(layer: str) -> wlkr_ui.Stop { wlkr_ui.Stop { name: "away", id: away_id(layer), tabs: false } }
 
 priv fn menu_stops(w: wlkr_ui.Window, tab: u64, key: str) -> Vec<wlkr_ui.Stop> {
     let out: Vec<wlkr_ui.Stop> = []

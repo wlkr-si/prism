@@ -38,6 +38,7 @@ pub struct Aim {
     pub id: ui.Id
     pub name: str
     pub rect: ui.Rect
+    pub radius: f32
 }
 
 const OTHER: str = "other"
@@ -103,6 +104,8 @@ fn list_id() -> ui.Id { side_id().child("list") }
 fn line_id(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line) -> ui.Id { list_id().child("lines").child(line_key(k, line)) }
 
 fn tool_id(name: str) -> ui.Id { side_id().child("head").child(name) }
+
+fn glass_id() -> ui.Id { ui.key("window").child("picking").child("glass") }
 
 fn filter_id() -> ui.Id { side_id().child("filter").child("ask").child("field") }
 

@@ -22,6 +22,7 @@ pub fn tool() -> wlkr_ui.Tool {
         ]
         names: [
             note("knobs.pick, undo, reset, copy, all or filter", "A button at the top of the knobs panel, the way back to all tokens, or the filter.")
+            note("knobs.glass", "The pane over the window while a part is being picked. A press takes the part under it.")
             note("knobs.FAMILY", "A group's heading, such as knobs.space. knobs.unused is the tokens this screen does not use.")
             note("knob.TOKEN", "A token's row, such as knob.space_2. An open colour adds knob.TOKEN.hue and the like.")
         ]
@@ -82,6 +83,7 @@ fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk) needs 
         "pick" => {
             k.show(mut desk)
             k.panel.picking = true
+            k.panel.stale = true
         }
         "rest" => k.rest()
         "copy" => {
@@ -106,6 +108,7 @@ fn Knobs.show(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.Window
 fn Knobs.rest(mut k: wlkr_knobs.Knobs) {
     k.panel.picking = false
     k.panel.aim = .None
+    k.panel.stale = true
 }
 
 fn Knobs.leave(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {

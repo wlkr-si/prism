@@ -74,6 +74,8 @@ pub fn glow(mut v: ui.View<wlkr_ui.Event>, t: wlkr_ui.Theme, name: str, on: bool
     v.spring(name, if on { 1.0 } else { 0.0 }, motion.Token { enter: pace, exit: pace })
 }
 
+pub fn nested(outer: f32, gap: f32, own: f32) -> f32 { if gap < outer { outer - gap } else { own } }
+
 pub fn Theme.halo(t: wlkr_ui.Theme) -> f32 { t.prism.focus_width + t.prism.focus_offset }
 
 pub fn Theme.ring(t: wlkr_ui.Theme, lit: bool, radius: f32) -> ui.Style {

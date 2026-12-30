@@ -226,6 +226,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             note("ROW.OPTION", "A segmented choice, or an option in an open menu.")
             note("query", "The field of an open search.")
             note("result.N", "A result of an open search, counted from 1.")
+            note("away", "The space around an open menu or search. A press there closes it.")
         ]
         errors: [
             refusal(2, "bad_command", "The command or an option is wrong.")
@@ -449,7 +450,10 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str) -> Option<ui.Rect> fails { wlkr_ui
         return .None
     }
     d.drive.tries = 0
-    let .Some(r) = d.w.rect_of(id) else { fail wrong(4, "not_pressable", "\"$name\" is listed but not drawn.") }
+    let .Some(whole) = d.w.rect_of(id) else { fail wrong(4, "not_pressable", "\"$name\" is listed but not drawn.") }
+    let edge = d.live.frame.theme.prism.space_4
+    let around = id == away_id("menu") || id == away_id("palette")
+    let r = if around { ui.Rect.new(whole.x, whole.bottom() - edge, edge, edge) } else { whole }
     let x = r.x + r.w / 2.0
     let y = r.y + r.h / 2.0
     match d.w.pick(.Control, x, y) {

@@ -172,6 +172,7 @@ priv fn Knobs.stops(k: wlkr_knobs.Knobs) -> Vec<wlkr_ui.Stop> {
     if !k.target.is_empty() { out.push(wlkr_ui.Stop { name: "knobs.all", id: tool_id("all"), tabs: true }) }
     for name in ["pick", "undo", "reset", "copy"] { out.push(wlkr_ui.Stop { name: "knobs.$name", id: tool_id(name), tabs: true }) }
     out.push(wlkr_ui.Stop { name: "knobs.filter", id: filter_id(), tabs: true })
+    if k.panel.picking { out.push(wlkr_ui.Stop { name: "knobs.glass", id: glass_id(), tabs: false }) }
     let lines = k.panel.lines
     let at: Option<wlkr_knobs.Line> = if k.panel.at is .Some(line) && lines.contains(line) { k.panel.at } else if lines.is_empty() { .None } else { .Some(lines[0]) }
     for line in lines { out.push(wlkr_ui.Stop { name: line_name(k, line), id: line_id(k, line), tabs: at == .Some(line) }) }

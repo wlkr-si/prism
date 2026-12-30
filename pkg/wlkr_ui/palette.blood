@@ -80,7 +80,7 @@ priv fn result(tab: wlkr_ui.Tab, hit: wlkr_ui.Hit, i: u64, count: u64, f: wlkr_u
     let p = t.prism
     let aimed = i == f.aim
     let under = if aimed { wash(p.surface_overlay, p.fill_hover) } else { p.surface_overlay }
-    let style = v.style(ui.Style { bg: .Some(under), radius: p.radius_md, pad: ui.Insets.xy(p.control_px_lg, 0.0) })
+    let style = v.style(ui.Style { bg: .Some(under), radius: nested(p.radius_lg, p.space_1, p.radius_md), pad: ui.Insets.xy(p.control_px_lg, 0.0) })
     v.row_ix(i, ui.Box { h: .Fixed { pt: p.control_h_lg }, align: .Center, gap: p.control_gap_lg, style }) { mut v =>
         v.on_click(.Land(i))
         let name = match hit.at { .None => tab.label.clone(), .Some((s, r)) => "${tab.sections[s].rows[r].label}, ${tab.label}" }

@@ -150,7 +150,8 @@ priv fn sample(t: wlkr_ui.Theme, now: wlkr_ui.Worth, mut v: ui.View<wlkr_ui.Even
     match now {
         .Number(_) => {}
         .Colour(c) => {
-            let chip = v.style(ui.Style { bg: .Some(wlkr_ui.wash(t.rail(), c)), radius: p.radius_sm, border_w: p.control_border, border: .Some(wlkr_ui.wash(wlkr_ui.wash(t.rail(), c), p.border_subtle)) })
+            let gap = std.num.max(p.space_2, (p.control_h_md - side) / 2.0)
+            let chip = v.style(ui.Style { bg: .Some(wlkr_ui.wash(t.rail(), c)), radius: wlkr_ui.nested(p.radius_md, gap, p.radius_sm), border_w: p.control_border, border: .Some(wlkr_ui.wash(wlkr_ui.wash(t.rail(), c), p.border_subtle)) })
             v.rect("swatch", ui.Box.fixed(side, side).with_style(chip))
             v.decorative()
         }

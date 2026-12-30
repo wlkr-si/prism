@@ -60,7 +60,7 @@ priv fn menu_row(key: str, item: wlkr_ui.Item, i: u64, count: u64, on: bool, f: 
     let p = t.prism
     let aimed = i == f.point
     let under = if aimed { wash(p.surface_overlay, p.fill_hover) } else { p.surface_overlay }
-    let style = v.style(ui.Style { bg: .Some(under), radius: p.radius_md, pad: ui.Insets.xy(p.space_2, 0.0) })
+    let style = v.style(ui.Style { bg: .Some(under), radius: nested(p.radius_lg, p.space_1, p.radius_md), pad: ui.Insets.xy(p.space_2, 0.0) })
     v.row(item.key, ui.Box { h: .Fixed { pt: p.control_h_sm }, align: .Center, gap: p.control_gap_md, style }) { mut v =>
         v.on_click(pick(key, item))
         v.describe_radio(on)
