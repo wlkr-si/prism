@@ -19,6 +19,7 @@ pub struct Desk {
     pub drive: wlkr_ui.Drive = wlkr_ui.Drive {}
     pub stale: bool = true
     pub running: bool = true
+    pub hidden: bool = true
     pub fault: Option<wlkr_ui.Fault> = .None
 }
 
@@ -51,6 +52,7 @@ pub fn Assets.read(icon: str) -> wlkr_ui.Assets needs { std.sys.Fs, std.sys.Proc
     } catch {
         std.sys.IoError { .. } | NotFound {} => fail wlkr_ui.Fault { exit: 1, code: "no_resources", message: "Cannot find this app's own Resources folder. Run it from inside its bundle." }
     }
+    if !(std.sys.Fs.exists(dir) ?? false) { fail wlkr_ui.Fault { exit: 1, code: "no_resources", message: "This app has no Resources folder at $dir. Run it from inside its bundle." } }
     for face in FACES {
         if !(std.sys.Fs.exists("$dir/$face") ?? false) { fail wlkr_ui.Fault { exit: 1, code: "missing_font", message: "The font $face is missing from $dir." } }
     }
@@ -242,7 +244,7 @@ fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.F
     let dark = wlkr_ui.is_dark(d.live.win.appearance, d.system())
     let native = d.live.frame.theme.native
     let mode: ui.SurfaceMode = if d.order.verb is .Open {
-        .Standard { unified_toolbar: true, min_w_pt: native.window_min_w, min_h_pt: native.window_min_h }
+        .Standard { start_hidden: true, unified_toolbar: true, min_w_pt: native.window_min_w, min_h_pt: native.window_min_h }
     } else { .Headless {} }
     d.sh = ui.Window.open(d.order.w, d.order.h, d.live.win.name, chrome(dark), mode)
     if !d.sh.is_open() { fail wlkr_ui.Fault { exit: 1, code: "no_window", message: "macOS did not open a window." } }
@@ -290,6 +292,10 @@ fn Desk.paint(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost, wlkr_ui.Mac } 
         let _ = d.sh.present_offscreen(mut d.w, kind, active)
     } else if !(kind is .Idle) || d.sh.has_pending_submit() || d.sh.needs_active_disarm(active) {
         let _ = d.sh.present(mut d.w, kind, active)
+        if d.hidden && !d.sh.has_pending_submit() {
+            d.sh.set_visible(true)
+            d.hidden = false
+        }
     }
     let after = wlkr_ui.tend(d.live.win, mut d.live.frame, mut d.w)
     if after.focus.is_none() { return after.again }

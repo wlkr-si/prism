@@ -39,11 +39,13 @@ PLIST
   mv "$work" "$app"
 )
 
+again=()
 if [ ! -x "$bin" ] || [ -n "$(find "$root/pkg" "$root/demo" "$root/package.lock" "$root/workspace.blood" "$root/tools/demo" -type f ! -path '*/.blood/*' -newer "$bin" -print -quit)" ]; then
   make_app >&2
+  again=(-n)
 fi
 
 case "${1-help}" in
-  open) exec open "$app" ;;
+  open) [ $# -eq 1 ] || exec "$bin" "$@"; exec open ${again[@]+"${again[@]}"} "$app" ;;
   *) exec "$bin" "${@-help}" ;;
 esac

@@ -6,18 +6,32 @@ An app describes its window as data. The drawing, the search, the keyboard order
 
 ## Use it
 
-In `package.blood`:
+In `package.blood`, then `blood pkg lock`:
 
 ```blood
-deps: [
-    Dep { name: "wlkr_ui", allow_ffi: true }
-    Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
-]
+Package {
+    name: "tiny"
+    entry: "tiny.main"
+    toolchain: "0.0.28"
+    deps: [
+        Dep {
+            name: "wlkr_ui"
+            source: .Git { url: "https://github.com/wlkr-si/wlkr-blood-ui.git", branch: "main", path: "pkg/wlkr_ui" }
+            allow_ffi: true
+            caps: [.Env, .Fs, .Process, .Stdio]
+        }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+    ]
+}
 ```
+
+This repository is private for now, so Git needs an account that can read it.
 
 In `main.blood`:
 
 ```blood
+namespace tiny
+
 pub struct State { login: bool = true }
 
 fn describe(s: State) -> wlkr_ui.Window {
@@ -41,7 +55,7 @@ pub fn main() -> u8 {
 
 `change` can read and write files or call anything else its `main` provides. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
 
-The app runs from inside a bundle. Its `Resources` folder holds the three Geist files from `pkg/wlkr_ui/fonts` and the icon as a PNG. [tools/demo](tools/demo) makes one.
+The app runs from inside a bundle. Its `Resources` folder holds the three Geist files, copied from `pkg/wlkr_ui/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
 
 A row's key is its name for people and agents, so keep it short, plain and unique in the window. A choice is for a few short words. Use a picker for longer ones.
 
