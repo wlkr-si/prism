@@ -1,0 +1,162 @@
+namespace wlkr_ui
+
+fn control_id(row: ui.Id, c: wlkr_ui.Control) -> ui.Id {
+    let line = row.child("line")
+    match c {
+        .Switch { .. } => line.child("press")
+        .Choice { .. } => line.child("ring").child("track")
+        _ => line.child("ring").child("press")
+    }
+}
+
+fn chosen(at: str, of: Vec<wlkr_ui.Item>) -> Option<u64> {
+    for i in 0..of.len() { if of[i].key == at { return .Some(i) } }
+    .None
+}
+
+fn pick(key: str, item: wlkr_ui.Item) -> wlkr_ui.Event {
+    .Set(wlkr_ui.Change { key: key.clone(), value: .Pick(item.key.clone()) })
+}
+
+fn control(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    match r.control {
+        .Switch { on } => switch(r, on, f, mut v)
+        .Choice { at, of } => choice(r, at, of, f, mut v)
+        .Picker { at, of } => picker(r, at, of, f, mut v)
+        .Field { text, hint } => field(r, text, hint, f, mut v)
+        .Keys { text } => keys(text, f, mut v)
+    }
+}
+
+fn tail(t: wlkr_ui.Theme, c: wlkr_ui.Control) -> f32 {
+    match c {
+        .Switch { .. } | .Choice { .. } => t.prism.space_2
+        .Picker { .. } | .Field { .. } => 0.0
+        .Keys { .. } => reach(t)
+    }
+}
+
+priv fn switch(r: wlkr_ui.Row, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let id = v.scope_id().child("press")
+    let slid = glow(mut v, t, "slid", on)
+    let awake = glow(mut v, t, "awake", v.is_hovered(id))
+    v.col("press", ui.Box { w: .Hug, h: .Fill, justify: .Center }) { mut v =>
+        v.on_click(.Set(wlkr_ui.Change { key: r.key.clone(), value: .On(!on) }))
+        v.describe_switch(on)
+        v.describe_label(r.label)
+        let ring = v.style(t.ring(f.focus == id && f.landed != r.key, p.control_icon_md / 2.0))
+        v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
+            v.decorative()
+            let off = wash(t.panel(), p.fill_secondary)
+            let full = ui.Color.mix_srgb(p.action_primary, p.action_primary_hover, awake)
+            let edge = ui.Color.mix_srgb(p.border_default, p.border_strong, awake)
+            let inset = p.space_0_5
+            let track = v.style(ui.Style {
+                bg: .Some(ui.Color.mix_srgb(off, full, slid))
+                border_w: p.control_border
+                border: .Some(ui.Color.mix_srgb(edge, full, slid))
+                corners: .Capsule
+                pad: ui.Insets { left: inset + slid * p.control_icon_md, top: inset, right: 0.0, bottom: inset }
+            })
+            v.row("track", ui.Box { w: .Fixed { pt: 2.0 * p.control_icon_md }, h: .Fixed { pt: p.control_icon_md }, style: track }) { mut v =>
+                let thumb = v.style(ui.Style { bg: .Some(ui.Color.mix_srgb(p.content_secondary, p.action_primary_ink, slid)), corners: .Circle })
+                let across = p.control_icon_md - 2.0 * inset
+                v.rect("thumb", ui.Box.fixed(across, across).with_style(thumb))
+            }
+        }
+    }
+}
+
+priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let track_id = v.scope_id().child("ring").child("track")
+    let lit = false
+    for item in of { if f.focus == track_id.child(item.key) { lit = true } }
+    let ring = v.style(t.ring(lit && f.landed != r.key, p.radius_md))
+    v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
+        let under = wash(t.panel(), p.fill_subtle)
+        let track = v.style(ui.Style { bg: .Some(under), radius: p.radius_md, pad: ui.Insets.all(p.space_0_5) })
+        v.row("track", ui.Box { w: .Hug, h: .Fixed { pt: p.control_h_sm }, gap: p.space_0_5, style: track }) { mut v =>
+            v.describe_label(r.label)
+            for i in 0..of.len() { option(r.key, of, i, of[i].key == at, under, t, mut v) }
+        }
+    }
+}
+
+priv fn option(key: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, under: ui.Color, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+    let p = t.prism
+    let name = of[i].key
+    let shown = glow(mut v, t, "${name}.on", on)
+    let awake = glow(mut v, t, "${name}.awake", v.is_hovered(v.scope_id().child(name)))
+    let style = v.style(ui.Style { bg: .Some(washed(under, p.fill_active, shown)), radius: p.radius_sm, pad: ui.Insets.xy(p.control_px_sm, 0.0) })
+    v.row(name, ui.Box { w: .Hug, h: .Fill, align: .Center, style }) { mut v =>
+        v.on_click(pick(key, of[i]))
+        v.describe_radio(on)
+        v.describe_label(of[i].label)
+        if i > 0 { v.on_key(.Left, ui.Mods {}, pick(key, of[i - 1])) }
+        if i + 1 < of.len() { v.on_key(.Right, ui.Mods {}, pick(key, of[i + 1])) }
+        let ink = ui.Color.mix_srgb(t.soft(under), p.content_primary, std.num.max(awake, shown))
+        let label = v.style(words(MEDIUM, p.control_text_sm, ink))
+        v.text("label", of[i].label, label)
+        v.decorative()
+    }
+}
+
+priv fn picker(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let id = v.scope_id().child("ring").child("press")
+    let open = f.menu is .Some(key) && key == r.key
+    let awake = glow(mut v, t, "awake", v.is_hovered(id) || open)
+    let ring = v.style(t.ring(f.focus == id && f.landed != r.key, p.radius_md))
+    v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
+        let fill = if open { p.fill_hover } else { p.fill_subtle }
+        let style = v.style(ui.Style { bg: .Some(washed(t.panel(), fill, awake)), radius: p.radius_md, pad: ui.Insets.xy(p.space_2, 0.0) })
+        v.row("press", ui.Box { w: .Hug, max_w: t.native.field_w, h: .Fixed { pt: p.control_h_sm }, align: .Center, gap: p.control_gap_md, style }) { mut v =>
+            let said = match chosen(at, of) { .Some(i) => of[i].label.clone(), .None => "" }
+            v.on_click(.Menu(r.key.clone()))
+            v.on_key(.Down, ui.Mods {}, .Menu(r.key.clone()))
+            v.describe_label(r.label)
+            v.describe(if open { ui.EXPANDED } else { 0 }, said)
+            let value = v.style(words(MEDIUM, p.control_text_sm, p.content_primary))
+            v.text("value", said, value)
+            v.decorative()
+            v.icon("chevron", "chevron.up.chevron.down", ui.Size.new(p.space_2, p.control_icon_xs), ui.IconSpec { weight: 1, pt_size: p.control_icon_xs, tint: .Color { color: p.content_tertiary } })
+            v.decorative()
+        }
+    }
+}
+
+priv fn field(r: wlkr_ui.Row, text: str, hint: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let id = v.scope_id().child("ring").child("press")
+    let typing = glow(mut v, t, "typing", f.focus == id)
+    let awake = glow(mut v, t, "awake", v.is_hovered(id))
+    let ring = v.style(t.ring(false, p.radius_md))
+    v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
+        let bg = if typing > 0.0 { washed(t.panel(), p.fill_hover, typing) } else { washed(t.panel(), p.fill_subtle, awake) }
+        let style = v.style(ui.Style {
+            bg: .Some(bg)
+            hover_bg: .Some(bg)
+            pressed_bg: .Some(bg)
+            radius: p.radius_md
+            pad: ui.Insets.xy(p.space_2, 0.0)
+            font: font(MEDIUM, p.control_text_sm)
+            text_align: .Some(.Right)
+            color: .Some(if text.len() == 0 { t.quiet(wash(t.panel(), p.fill_hover)) } else { p.content_primary })
+            caret_ink: .Some(p.focus_ring)
+        })
+        let spec = ui.FieldSpec { w: .Fixed { pt: t.native.field_w }, h: .Fixed { pt: p.control_h_sm }, style }
+        v.field("press", hint, text, spec, |move typed| wlkr_ui.Event.Set(wlkr_ui.Change { key: r.key.clone(), value: .Text(typed) }))
+        v.describe_label(r.label)
+    }
+}
+
+priv fn keys(text: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let style = v.style(words(MEDIUM, f.theme.prism.control_text_sm, f.theme.soft(f.theme.panel())))
+    v.text("keys", text, style)
+}

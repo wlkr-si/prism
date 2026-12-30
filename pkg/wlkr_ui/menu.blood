@@ -1,0 +1,85 @@
+namespace wlkr_ui
+
+fn menu_list() -> ui.Id { ui.key("window").child("menu").child("place").child("list").child("options") }
+
+fn menu_item(key: str) -> ui.Id { menu_list().child("items").child(key) }
+
+fn menu(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let .Some(key) = f.menu else { return }
+    let .Some((s, r)) = find_row(w, f.tab, key) else { return }
+    if w.tabs[f.tab].sections[s].rows[r].control is .Picker { at, of } {
+        menu_of(key, w.tabs[f.tab].sections[s].rows[r].label, at, of, w, f, mut v)
+    }
+}
+
+priv fn menu_of(key: str, label: str, at: str, of: Vec<wlkr_ui.Item>, w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let face = font(MEDIUM, p.control_text_sm)
+    let widest: f32 = 0.0
+    for item in of { widest = std.num.max(widest, v.measure_text(item.label, face)) }
+    let around = 2.0 * (p.space_1 + p.space_2) + p.control_icon_xs + p.control_gap_md
+    let wide = std.num.min(std.num.max(std.f32.ceil(widest) + around + p.control_border, t.native.menu_min_w), t.native.palette_w)
+    let left = std.num.max(f.anchor.right() - wide, p.space_2)
+    let need = std.num.min(of.len().to_f32(), t.native.menu_rows) * p.control_h_sm + 2.0 * p.space_1
+    let below = v.height() - f.anchor.bottom() - p.space_1 - p.space_2
+    let above = f.anchor.y - p.space_1 - p.space_2
+    let under = need <= below || below >= above
+    let tall = std.num.min(need, if under { below } else { above })
+    let top = if under { f.anchor.bottom() + p.space_1 } else { f.anchor.y - p.space_1 - tall }
+    let cover = v.style(ui.Style { overlay: true })
+    v.stack("menu", ui.Box { w: .Fill, h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Close)
+        v.key(.Tab, ui.Mods {}, .Close)
+        v.key(.Up, ui.Mods {}, .Point(-1))
+        v.key(.Down, ui.Mods {}, .Point(1))
+        if f.point < of.len() {
+            v.key(.Enter, ui.Mods {}, pick(key, of[f.point]))
+            v.key(.Space, ui.Mods {}, pick(key, of[f.point]))
+        }
+        chords(w, mut v)
+        away("Close menu", mut v)
+        v.col("place", ui.Box { w: .Hug, pad: ui.Insets { left, top, right: 0.0, bottom: 0.0 } }) { mut v =>
+            let sheet = v.style(ui.Style { overlay: true, bg: .Some(p.surface_overlay), radius: p.radius_lg, clip_children: true })
+            v.col("list", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: tall }, style: sheet }) { mut v =>
+                v.describe_label(label)
+                v.scroll("options", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.col("items", ui.Box { pad: ui.Insets.all(p.space_1) }) { mut v =>
+                        for i in 0..of.len() { menu_row(key, of[i], i, of.len(), of[i].key == at, f, mut v) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn menu_row(key: str, item: wlkr_ui.Item, i: u64, count: u64, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let aimed = i == f.point
+    let under = if aimed { wash(p.surface_overlay, p.fill_hover) } else { p.surface_overlay }
+    let style = v.style(ui.Style { bg: .Some(under), radius: p.radius_md, pad: ui.Insets.xy(p.space_2, 0.0) })
+    v.row(item.key, ui.Box { h: .Fixed { pt: p.control_h_sm }, align: .Center, gap: p.control_gap_md, style }) { mut v =>
+        v.on_click(pick(key, item))
+        v.describe_radio(on)
+        v.describe_label(item.label)
+        v.describe(if aimed { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "${i + 1} of ${count}")
+        let ink = if on || aimed { p.content_primary } else { t.soft(under) }
+        if on {
+            v.system_symbol("check", "checkmark", p.control_icon_xs, p.control_icon_xs, 1, .Color { color: ink })
+        } else {
+            v.spacer("check", .Fixed { pt: p.control_icon_xs }, .Fixed { pt: p.control_icon_xs })
+        }
+        v.decorative()
+        let label = v.style(words(MEDIUM, p.control_text_sm, ink))
+        v.text_box("label", item.label, .Fill, .Hug, label)
+        v.decorative()
+    }
+    v.on_input_masked(ui.InputMask.of(.Move)) { move _ => if aimed { .Pass } else { .Send(.Over(i)) } }
+}
+
+fn away(name: str, mut v: ui.View<wlkr_ui.Event>) {
+    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+    v.button_box("away", "", .Fill, .Fill, clear, .Close)
+    v.describe_label(name)
+}

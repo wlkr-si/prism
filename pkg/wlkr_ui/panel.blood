@@ -1,0 +1,106 @@
+namespace wlkr_ui
+
+fn reach(t: wlkr_ui.Theme) -> f32 { t.prism.space_2 + t.halo() }
+
+fn section_id(w: wlkr_ui.Window, tab: u64, section: u64) -> ui.Id {
+    page_id(w, tab).child("body").child("column").index(section)
+}
+
+fn row_id(w: wlkr_ui.Window, tab: u64, section: u64, row: u64) -> ui.Id {
+    section_id(w, tab, section).child(w.tabs[tab].sections[section].rows[row].key)
+}
+
+fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let edge = ui.Insets { left: p.layout_sidebar_w, top: p.space_2, right: p.space_2, bottom: p.space_2 }
+    v.col("panel", ui.Box { w: .Fill, h: .Fill, pad: edge }) { mut v =>
+        let sheet = v.style(ui.Style { bg: .Some(t.panel()), radius: p.radius_xl, clip_children: true })
+        v.col(PAGE, ui.Box { w: .Fill, h: .Fill, style: sheet }) { mut v =>
+            header(w.tabs[f.tab].label, f, mut v)
+            v.scroll(w.tabs[f.tab].key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                page(w, f, mut v)
+            }
+        }
+    }
+}
+
+priv fn column_box(t: wlkr_ui.Theme) -> ui.Box {
+    ui.Box { w: .Fill, max_w: t.native.column_w + 2.0 * reach(t) }
+}
+
+priv fn header(title: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let lift = t.native.header_h - 2.0 * (t.native.lights_center - p.space_2)
+    let side = p.space_5 - reach(t)
+    v.stack("header", ui.Box { h: .Fixed { pt: t.native.header_h } }) { mut v =>
+        v.col("place", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: lift } }) { mut v =>
+            v.row("column", column_box(t).with_h(.Fill).with_align(.Center).with_pad_xy(reach(t), 0.0)) { mut v =>
+                let style = v.style(words(SEMIBOLD, p.text_xl, p.content_primary))
+                v.text_box("title", title, .Fill, .Hug, style)
+                v.describe_heading()
+            }
+        }
+        v.col("edge", ui.Box { h: .Fill, justify: .End }) { mut v =>
+            v.decorative()
+            let line = washed(t.panel(), p.border_subtle, glow(mut v, t, "scrolled", f.scrolled))
+            let style = v.style(ui.Style { bg: .Some(line) })
+            v.rect("line", ui.Box { h: .Fixed { pt: p.control_border }, style })
+        }
+    }
+}
+
+priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let side = p.space_5 - reach(t)
+    let edge = ui.Insets { left: side, top: p.space_2, right: side, bottom: p.space_8 }
+    v.col("body", ui.Box { align: .Center, pad: edge }) { mut v =>
+        v.col("column", column_box(t).with_gap(p.space_10)) { mut v =>
+            for i in 0..w.tabs[f.tab].sections.len() {
+                v.col_ix(i, ui.Box {}) { mut v => section(w.tabs[f.tab].sections[i], f, mut v) }
+            }
+        }
+    }
+}
+
+priv fn section(s: wlkr_ui.Section, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    if s.title.len() > 0 {
+        v.row("title", ui.Box { h: .Fixed { pt: p.control_h_sm }, align: .Center, pad: ui.Insets.xy(reach(t), 0.0) }) { mut v =>
+            let style = v.style(words(SEMIBOLD, p.text_md, p.content_primary))
+            v.text_box("words", s.title, .Fill, .Hug, style)
+            v.describe_heading()
+        }
+    }
+    for r in s.rows { row(r, f, mut v) }
+}
+
+priv fn row(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let tall = if r.detail.len() > 0 { t.native.row_detail_h } else { t.native.row_h }
+    v.stack(r.key, ui.Box { h: .Fixed { pt: tall } }) { mut v =>
+        let pace = motion.Spring { duration: p.duration_slow, bounce: 0.0 }
+        let seen = v.spring("landed", if f.landed == r.key { 1.0 } else { 0.0 }, motion.Token { enter: pace, exit: pace })
+        v.row("wash", ui.Box { h: .Fill, pad: ui.Insets.xy(t.halo(), 0.0) }) { mut v =>
+            v.decorative()
+            let style = v.style(ui.Style { bg: .Some(washed(t.panel(), p.fill_hover, seen)), radius: p.radius_md })
+            v.rect("fill", ui.Box { h: .Fill, style })
+        }
+        let edge = ui.Insets { left: reach(t), top: 0.0, right: tail(t, r.control), bottom: 0.0 }
+        v.row("line", ui.Box { h: .Fill, align: .Center, gap: p.space_4, pad: edge }) { mut v =>
+            v.col("words", ui.Box { gap: p.space_0_5 }) { mut v =>
+                let label = v.style(words(REGULAR, p.text_md, p.content_primary))
+                v.text_box("label", r.label, .Fill, .Hug, label)
+                if r.detail.len() > 0 {
+                    let detail = v.style(words(REGULAR, p.text_sm, t.soft(t.panel())))
+                    v.text_box("detail", r.detail, .Fill, .Hug, detail)
+                }
+            }
+            control(r, f, mut v)
+        }
+    }
+}

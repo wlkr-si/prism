@@ -1,0 +1,92 @@
+namespace wlkr_ui
+
+fn rail(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let p = f.theme.prism
+    let edge = ui.Insets { left: p.space_2, top: p.space_12, right: p.space_2, bottom: p.space_2 }
+    v.col("rail", ui.Box { w: .Fixed { pt: p.layout_sidebar_w }, h: .Fill, gap: p.space_2_5, pad: edge }) { mut v =>
+        search_row(f, mut v)
+        v.col("tabs", ui.Box { gap: p.space_0_5 }) { mut v =>
+            for i in 0..w.tabs.len() { tab_row(w.tabs[i], i, i == f.tab, f, mut v) }
+        }
+        v.space()
+        foot(w, f, mut v)
+    }
+}
+
+priv fn rail_item(t: wlkr_ui.Theme, bg: ui.Color, lit: bool) -> ui.Style {
+    ui.Style {
+        pad: ui.Insets.xy(t.prism.space_2, 0.0)
+        radius: t.prism.radius_md
+        bg: .Some(bg)
+        border_w: t.prism.focus_width
+        border: .Some(if lit { t.prism.focus_ring } else { ui.Color.clear() })
+    }
+}
+
+priv fn search_row(f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let id = v.scope_id().child("search")
+    let lit = f.focus == id
+    let awake = glow(mut v, t, "search.awake", v.is_hovered(id) || lit)
+    let under = wash(t.rail(), p.fill_subtle)
+    let style = v.style(rail_item(t, washed(t.rail(), p.fill_subtle, awake), lit))
+    let ink = ui.Color.mix_srgb(t.soft(t.rail()), p.content_primary, awake)
+    v.row("search", ui.Box { h: .Fixed { pt: p.control_h_sm }, gap: p.control_gap_lg, align: .Center, style }) { mut v =>
+        v.on_click(.Search)
+        v.describe_label("Search")
+        v.describe(0, "Command K")
+        v.system_symbol("glass", "magnifyingglass", p.control_icon_md, p.control_icon_sm, 1, .Color { color: ink })
+        v.decorative()
+        let word = v.style(words(REGULAR, p.text_sm, ink))
+        v.text_box("word", "Search", .Fill, .Hug, word)
+        v.decorative()
+        let keys = v.style(words(MEDIUM, p.text_xs, t.quiet(if awake > 0.0 { under } else { t.rail() })))
+        v.text("keys", "⌘K", keys)
+        v.decorative()
+    }
+}
+
+priv fn tab_row(tab: wlkr_ui.Tab, i: u64, open: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let id = v.scope_id().child(tab.key)
+    let awake = glow(mut v, t, "${tab.key}.awake", v.is_hovered(id))
+    let shown = glow(mut v, t, "${tab.key}.open", open)
+    let rest = washed(t.rail(), p.fill_subtle, awake)
+    let bg = if shown == 0.0 { rest } else { ui.Color.mix_srgb(if awake == 0.0 { t.rail() } else { rest }, t.panel(), shown) }
+    let style = v.style(rail_item(t, bg, f.focus == id))
+    let ink = ui.Color.mix_srgb(t.soft(t.rail()), p.content_primary, std.num.max(awake, shown))
+    v.row(tab.key, ui.Box { h: .Fixed { pt: p.control_h_md }, gap: p.control_gap_lg, align: .Center, style }) { mut v =>
+        v.on_click(.Tab(i))
+        v.describe_label(tab.label)
+        v.describe(if open { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        v.system_symbol("icon", tab.icon, p.control_icon_md, p.control_icon_sm, 1, .Color { color: ink })
+        v.decorative()
+        let label = v.style(words(MEDIUM, p.text_sm, ink))
+        v.text_box("label", tab.label, .Fill, .Hug, label)
+        v.decorative()
+    }
+}
+
+priv fn foot(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+    let t = f.theme
+    let p = t.prism
+    v.row("foot", ui.Box { h: .Fixed { pt: p.control_h_md }, gap: p.control_gap_lg, align: .Center }) { mut v =>
+        v.image("icon", ui.Size.new(p.control_h_md, p.control_h_md), f.icon)
+        v.decorative()
+        let line: ui.Sizing = .Fixed { pt: p.control_h_md / 2.0 }
+        v.col("words", ui.Box {}) { mut v =>
+            v.row("name", ui.Box { h: line, gap: p.space_1_5, align: .Baseline }) { mut v =>
+                let name = v.style(words(SEMIBOLD, p.text_sm, p.content_primary))
+                v.text("app", w.name, name)
+                let face = font(REGULAR, p.text_xs)
+                let wide = std.f32.ceil(v.measure_text(w.version, face)) + p.control_border
+                let version = v.style(words(REGULAR, p.text_xs, t.quiet(t.rail())))
+                v.text_box("version", w.version, .Fixed { pt: wide }, .Hug, version)
+            }
+            let credit = v.style(words(REGULAR, p.text_xs, t.soft(t.rail())))
+            v.text_box("credit", w.credit, .Fill, line, credit)
+        }
+    }
+}
