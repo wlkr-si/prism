@@ -1,8 +1,8 @@
 
-import { colourOf } from "../../values/tokens"
+import { ink } from "./ink"
 
-export const DEFAULT_BACKGROUND = colourOf("surface-page").toUpperCase()
-export const DEFAULT_TEXT = colourOf("content-primary").toUpperCase()
+export const DEFAULT_BACKGROUND = ink.page.toUpperCase()
+export const DEFAULT_TEXT = ink.text.toUpperCase()
 
 export type ContrastPair = { background: string; text: string }
 

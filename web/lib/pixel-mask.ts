@@ -1,4 +1,4 @@
-import { colourOf } from "../../values/tokens"
+import { ink as inks } from "./ink"
 
 export const MASK_SIZE = 8
 export const MASK_SIZES = [8, 16, 32] as const
@@ -109,7 +109,7 @@ export function inkBackdrop(ink: string | null) {
   if (ink === null) return undefined
   const hex = normalizeInk(ink)!.slice(1)
   const linear = [0, 2, 4].map(start => { const c = parseInt(hex.slice(start, start + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 })
-  return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722 > .179 ? colourOf("gray-1000") : colourOf("gray-0")
+  return linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722 > .179 ? inks.black : inks.white
 }
 export function maskExample(mask: string[], ink: string | null = null) {
   validMask(mask); ink = normalizeInk(ink)
