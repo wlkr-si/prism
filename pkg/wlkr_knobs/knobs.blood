@@ -72,14 +72,16 @@ pub fn Knobs.read(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_ui.Worth { i
 
 pub fn Knobs.was(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_ui.Worth { if dark { worth(k.base.dark, at) } else { worth(k.base.light, at) } }
 
-pub fn Knobs.write(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, to: wlkr_ui.Worth) {
+pub fn Knobs.write(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, worth: wlkr_ui.Worth) {
+    let to = tidy(worth)
     let both = k.shared(at)
     if both || !dark { put(mut k.now.light, at, to) }
     if both || dark { put(mut k.now.dark, at, to) }
 }
 
 pub fn Knobs.set(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, to: wlkr_ui.Worth) {
-    if k.read(dark, at) == to { return }
+    k.drop()
+    if k.read(dark, at) == tidy(to) { return }
     k.mark(k.now.clone())
     k.write(dark, at, to)
 }
@@ -100,6 +102,7 @@ pub fn Knobs.drop(mut k: wlkr_knobs.Knobs) {
 }
 
 pub fn Knobs.undo(mut k: wlkr_knobs.Knobs) -> bool {
+    k.drop()
     let .Some(look) = (try k.past.pop()).ok() else { return false }
     k.future.push(std.mem.replace(mut k.now, move look))
     k.copied = false
@@ -107,6 +110,7 @@ pub fn Knobs.undo(mut k: wlkr_knobs.Knobs) -> bool {
 }
 
 pub fn Knobs.redo(mut k: wlkr_knobs.Knobs) -> bool {
+    k.drop()
     let .Some(look) = (try k.future.pop()).ok() else { return false }
     k.past.push(std.mem.replace(mut k.now, move look))
     k.copied = false
@@ -114,6 +118,7 @@ pub fn Knobs.redo(mut k: wlkr_knobs.Knobs) -> bool {
 }
 
 pub fn Knobs.reset(mut k: wlkr_knobs.Knobs) -> bool {
+    k.drop()
     if same(k.now, k.base) { return false }
     k.mark(std.mem.replace(mut k.now, k.base.clone()))
     true
