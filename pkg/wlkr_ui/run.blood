@@ -3,6 +3,12 @@ namespace wlkr_ui
 pub extern service Mac {
     fn dark() -> u64 = "wlkr_ui_system_dark"
     fn still() -> u64 = "wlkr_ui_reduced_motion"
+    fn user() -> u64 = "wlkr_ui_user"
+    fn door_folder(name: [u8], mut out: [u8]) -> u64 = "wlkr_ui_door_folder"
+    fn door_buffer(line: i32, bytes: u32) = "wlkr_ui_door_buffer"
+    fn show_behind(host: u64) = "wlkr_ui_show_behind"
+    fn stay_on_screen(host: u64) = "wlkr_ui_stay_on_screen"
+    fn stay_awake(on: u64) = "wlkr_ui_stay_awake"
 }
 
 pub struct Live {
@@ -25,7 +31,21 @@ pub struct Desk {
     pub hidden: bool = true
     pub fault: Option<wlkr_ui.Fault> = .None
     pub tool: wlkr_ui.Tool = wlkr_ui.Tool {}
+    pub stay: wlkr_ui.Stay = .Once
+    front: bool = true
+    door: wlkr_ui.Door
+    said: Option<wlkr_ui.Answer> = .None
+    note: str = ""
+    process: u64 = 0
+    playing: bool = false
+    awaits: bool = false
+    aside: bool = false
+    astray: bool = false
+    back: Option<wlkr_ui.Spot> = .None
 }
+
+@derive(Copy, Eq)
+pub enum Stay { Once, Offscreen, Window }
 
 pub trait Side {
     fn draw(s: Self, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>)
@@ -228,17 +248,18 @@ pub fn main<S>(
     move app: S,
     describe: |S| -> wlkr_ui.Window from {},
     change: |mut S, move wlkr_ui.Change| -> (),
-) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_ui.Tool {})
     while desk.running {
         for c in move desk.due() { change(mut app, move c) }
         if desk.stale { desk.show(describe(app)) }
         desk.turn(wlkr_ui.Alone {})
+        if desk.awaited() { desk.reply(desk.answer()) }
     }
     desk.finish(desk.answer())
 }
 
-pub fn Desk.new(args: Vec<str>, move tool: wlkr_ui.Tool) -> wlkr_ui.Desk {
+pub fn Desk.new(args: Vec<str>, move tool: wlkr_ui.Tool) -> wlkr_ui.Desk needs { wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } {
     let empty = wlkr_ui.Window { name: "", version: "", icon: "", tabs: [] }
     let fault: Option<wlkr_ui.Fault> = .None
     let told = match wlkr_ui.Order.read(args, tool) {
@@ -248,17 +269,25 @@ pub fn Desk.new(args: Vec<str>, move tool: wlkr_ui.Tool) -> wlkr_ui.Desk {
             wlkr_ui.Order { json: args.contains("--json"), ..wlkr_ui.Order.of(.Help) }
         }
     }
-    let offscreen = told.verb is .Shot | .Status | .Tool
+    let once = told.verb is .Shot | .Status | .Tool && !told.live
+    let calls = told.live || told.verb is .Open | .Close
     let scene = ui.Scene.open<wlkr_ui.Event>(256, told.w, told.h)
-    wlkr_ui.Desk {
+    let desk = wlkr_ui.Desk {
         live: wlkr_ui.Live { win: move empty, frame: wlkr_ui.Frame { theme: wlkr_ui.Theme.of(false) } }
         sh: ui.Window.headless(.Light)
         w: move scene
-        running: fault.is_none() && (offscreen || told.verb is .Open)
+        running: fault.is_none() && once
+        front: told.front
+        process: std.sys.Process.pid().to_u64()
+        door: Door.none()
         order: move told
         tool: move tool
         fault: move fault
     }
+    if desk.fault.is_none() && calls {
+        try { desk.arrive(args)? } catch { e => desk.fault = .Some(move e) }
+    }
+    desk
 }
 
 pub fn Desk.due(mut d: wlkr_ui.Desk) -> Vec<wlkr_ui.Change> { std.mem.take(mut d.live.changes) }
@@ -266,17 +295,24 @@ pub fn Desk.due(mut d: wlkr_ui.Desk) -> Vec<wlkr_ui.Change> { std.mem.take(mut d
 pub fn Desk.asked(mut d: wlkr_ui.Desk) -> Vec<str> { std.mem.take(mut d.live.asks) }
 
 pub fn Desk.refuse(mut d: wlkr_ui.Desk, move why: wlkr_ui.Fault) {
-    d.fault = .Some(move why)
-    if !(d.order.verb is .Open) { d.running = false }
+    if d.stay is .Once {
+        d.fault = .Some(move why)
+        d.running = false
+    } else if d.playing && !d.aside {
+        d.end(.Some(move why))
+    }
 }
 
-pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Process } {
+pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     d.live.frame.meet(d.live.win, win)
     d.live.win = move win
     d.stale = false
     d.w.invalidate()
     if !d.sh.is_open() {
-        try { d.raise()? } catch {
+        try {
+            d.raise()?
+            if !(d.stay is .Once) { d.settle_in()? }
+        } catch {
             e => {
                 d.fault = .Some(move e)
                 d.running = false
@@ -285,11 +321,20 @@ pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.Windo
     }
 }
 
+fn Desk.settle_in(mut d: wlkr_ui.Desk) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Stdio, std.sys.Unix } fails { wlkr_ui.Fault } {
+    let heard = try d.door.listen(d.sh)
+    if !(d.stay is .Offscreen) { return }
+    move heard?
+    let a = wlkr_ui.Answer {}
+    a.opening(d.opening(true), d.order.json)
+    a.print()
+}
+
 fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
     let assets = wlkr_ui.Assets.read(d.live.win.icon)?
     let dark = wlkr_ui.is_dark(d.live.win.appearance, d.system())
     let native = d.live.frame.theme.native
-    let mode: ui.SurfaceMode = if d.order.verb is .Open {
+    let mode: ui.SurfaceMode = if d.stay is .Window {
         .Standard { start_hidden: true, unified_toolbar: true, min_w_pt: native.window_min_w + d.live.frame.room, min_h_pt: native.window_min_h }
     } else { .Headless {} }
     let size = d.w.vp()
@@ -333,18 +378,19 @@ pub fn Desk.widen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, room: f32, side: S) need
     let native = wlkr_ui.Native {}
     let _ = d.sh.set_min_size(native.window_min_w + room, native.window_min_h)
     d.sh.set_logical_size(w.to_u32(), size.h.to_u32())
+    d.astray = true
     d.feed(.Resize { width: w, height: size.h }, side)
 }
 
 pub fn Desk.system(d: wlkr_ui.Desk) -> bool needs { wlkr_ui.Mac } {
-    if d.order.verb is .Open { wlkr_ui.Mac.dark() == 1 } else { d.drive.system }
+    if d.stay is .Window { wlkr_ui.Mac.dark() == 1 } else { d.drive.system }
 }
 
-pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac } {
+pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if !d.running { return }
-    if d.order.verb is .Open {
-        d.w.prefer(if wlkr_ui.Mac.still() == 1 { .Reduced } else { .Full })
-        if !d.paint(side) { d.listen(side) }
+    d.aside = false
+    if !(d.stay is .Once) {
+        d.attend(side)
     } else {
         match d.next() {
             .Frame(now) => {
@@ -372,12 +418,15 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) -> bool needs { ui.
     wlkr_ui.ready(mut d.live, mut d.w, mut d.sh, system)
     let kind = d.w.step_host_with(d.live, mut d.sh, |l, mut v| wlkr_ui.draw(l, side, mut v))
     let active = d.w.wants_frame()
-    if !(d.order.verb is .Open) {
+    if d.stay is .Once {
         let _ = d.sh.present_offscreen(mut d.w, kind, active)
+    } else if d.stay is .Offscreen {
+        if !(kind is .Idle) || d.sh.has_pending_offscreen() || d.sh.needs_active_disarm(active) { let _ = d.sh.present_offscreen(mut d.w, kind, active) }
+        d.hidden = false
     } else if !(kind is .Idle) || d.sh.has_pending_submit() || d.sh.needs_active_disarm(active) {
         let _ = d.sh.present(mut d.w, kind, active)
         if d.hidden && !d.sh.has_pending_submit() {
-            d.sh.set_visible(true)
+            if d.front { d.sh.set_visible(true) } else { wlkr_ui.Mac.show_behind(d.sh.host_handle()) }
             d.hidden = false
         }
     }
@@ -387,8 +436,8 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) -> bool needs { ui.
     true
 }
 
-fn Desk.listen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowHost } {
-    let wait: u64 = if d.w.wants_frame() || d.sh.has_pending_submit() { 16 } else if d.live.win.appearance is .System { 1000 } else { 3_600_000 }
+fn Desk.listen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, wait: u64) needs { ui.WindowHost } {
+    let was = spot(d.w)
     let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
     d.running = d.sh.poll_inputs_with(wait, mut one, mut d.w, mut d.live, ui.OutlineText {},
         |l, mut v| wlkr_ui.draw(l, side, mut v),
@@ -396,4 +445,7 @@ fn Desk.listen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S) needs { ui.WindowH
             l.hear(move e, mut cmds)
             move cmds
         })
+    let now = spot(d.w)
+    if now != was { d.drive.rest = now }
+    d.aside = !d.live.asks.is_empty()
 }
