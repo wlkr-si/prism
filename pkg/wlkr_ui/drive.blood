@@ -360,7 +360,7 @@ fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_
     move o
 }
 
-pub fn Desk.play(mut d: wlkr_ui.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i) } }
+pub fn Desk.play(mut d: wlkr_ui.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i.clone()) } }
 
 fn names_of(stops: Vec<wlkr_ui.Stop>) -> Vec<str> { [s.name.clone() for s in stops] }
 
