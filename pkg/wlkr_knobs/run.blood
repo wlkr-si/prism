@@ -12,7 +12,7 @@ pub fn main<S>(
     move app: S,
     describe: |S| -> wlkr_ui.Window from {},
     change: |mut S, move wlkr_ui.Change| -> (),
-) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_knobs.tool())
     let k = wlkr_knobs.Knobs.new()
     if desk.order.verb is .Open { desk.live.asks.push("knobs:open") }
@@ -21,8 +21,13 @@ pub fn main<S>(
         k.listen(mut desk)
         if desk.stale { desk.show(describe(app)) }
         if desk.running { desk.turn(k) }
+        if desk.awaited() { desk.reply(k.tell(mut desk)) }
     }
-    desk.finish(if desk.order.verb is .Tool && desk.fault.is_none() { k.answer(desk) } else { desk.answer() })
+    desk.finish(k.tell(mut desk))
+}
+
+fn Knobs.tell(k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env } {
+    if desk.order.verb is .Tool && desk.fault.is_none() { k.answer(desk) } else { desk.answer() }
 }
 
 pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } {
@@ -82,6 +87,7 @@ priv fn Knobs.study(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
 }
 
 fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
+    if k.held.is_some() && !desk.w.is_dragging() { k.drop() }
     if k.held.is_none() && (k.knows(desk.live) || k.studying(desk.live) || !desk.w.wants_frame() || (k.panel.screen.is_empty() && !(desk.order.verb is .Open))) {
         if k.study(desk.live) { desk.w.invalidate() }
     }

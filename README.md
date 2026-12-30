@@ -18,7 +18,7 @@ Package {
             name: "wlkr_ui"
             source: .Git { url: "https://github.com/wlkr-si/wlkr-blood-ui.git", branch: "main", path: "pkg/wlkr_ui" }
             allow_ffi: true
-            caps: [.Env, .Fs, .Process, .Stdio]
+            caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio]
         }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
     ]
@@ -66,7 +66,9 @@ A row's key is its name for people and agents, so keep it short, plain and uniqu
 [demo/main.blood](demo/main.blood) is the example to copy. The first run builds it.
 
 ```sh
-tools/demo open                                       # the real window
+tools/demo open                                       # the real window, behind your work
+tools/demo open --front                               # the same, brought forward
+tools/demo close
 tools/demo shot out.png press:tab.labs                # a picture, and the screen as text
 tools/demo shot out.png --size 1200x900 system:dark
 tools/demo status --json key:cmd+k type:theme         # what is going on
@@ -76,7 +78,31 @@ tools/demo help                                       # every step, name and exi
 
 Only `open` opens a window. Everything else draws offscreen, starts fresh each time and saves nothing but the picture. With `--json`, stdout holds JSON alone. Words always go to stderr.
 
-The open window cannot be driven by command yet.
+## The open window
+
+`--live` sends the same command to the window that is open, with the same steps and the same answer. The steps reach the window as input of its own, so the pointer, the keyboard and whatever is in front stay as they are.
+
+```sh
+tools/demo status --live                              # the window as it is now
+tools/demo shot now.png --live press:tab.labs
+tools/demo status --live press:name type:Page size:900x700
+```
+
+To keep one session across commands without a window, open it offscreen and leave it in the background. It ends on `close`.
+
+```sh
+tools/demo open --offscreen &
+tools/demo status --live press:tab.labs
+tools/demo shot --live                                # still on Labs
+tools/demo close
+```
+
+- A command answers once the window has settled, and every wait has a limit.
+- The pointer goes back to where the person left it after each command, so a hover from `move:` lasts as long as the command that made it.
+- `system:` works offscreen only. The open window follows the Mac.
+- A window that is not open answers `not_running` with exit code 5. A window in the middle of a drag answers `busy`. A window older than the app on disk can still be read, and refuses steps as `outdated`.
+- Each copy of an app listens at its own address, worked out from where it is on disk. The address is a socket in a folder only you can open, in your user cache folder. `open` prints it.
+
 
 ## Look after it
 

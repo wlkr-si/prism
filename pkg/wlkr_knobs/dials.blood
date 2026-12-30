@@ -192,5 +192,9 @@ pub fn Knobs.nudge(mut k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial, by: 
     k.put(dark, d, to)
     if same(before, k.now) { return }
     if !joins { k.mark(move before) } else { k.future.clear() }
+    if joins && k.past.len() > 0 && same(k.past[k.past.len() - 1], k.now) && (try k.past.pop()).is_ok() {
+        k.nudged = .None
+        return
+    }
     k.nudged = .Some((d, now_ns + (k.base.light.prism.duration_slower * MILLIS.to_f32()).to_u64() * MILLIS * MILLIS))
 }

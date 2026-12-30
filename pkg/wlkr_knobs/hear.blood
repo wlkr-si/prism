@@ -34,6 +34,7 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
     let kind = text[0..colon].clone()
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
     let dark = desk.live.frame.theme.dark
+    let steps = k.past.len()
     k.panel.ready()
     match kind {
         "knobs" => k.work(rest, mut desk)?
@@ -51,7 +52,17 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
         "hush" => k.copied = false
         _ => fail wrong(2, "bad_step", "\"$text\" is not something the knobs do.")
     }
-    if alike(k.now.light, desk.live.light) && alike(k.now.dark, desk.live.dark) { desk.w.invalidate() } else { desk.dress(k.now.light.clone(), k.now.dark.clone())? }
+    if alike(k.now.light, desk.live.light) && alike(k.now.dark, desk.live.dark) {
+        desk.w.invalidate()
+        return
+    }
+    desk.dress(k.now.light.clone(), k.now.dark.clone()) catch {
+        e => {
+            k.now = wlkr_knobs.Look { light: desk.live.light.clone(), dark: desk.live.dark.clone() }
+            while k.past.len() > steps { if (try k.past.pop()).is_err() { break } }
+            fail move e
+        }
+    }
 }
 
 fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
@@ -72,6 +83,7 @@ fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk) needs 
         }
         "rest" => k.rest()
         "copy" => {
+            if same(k.now, k.base) { return }
             if desk.order.verb is .Open && !desk.sh.clipboard_write(k.paste()) { return }
             k.copied = true
             let later = ui.Cmds.new<wlkr_ui.Event>()
