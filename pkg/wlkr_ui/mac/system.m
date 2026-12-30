@@ -1,4 +1,10 @@
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
+#import <sys/socket.h>
+#import <sys/stat.h>
+
+void *blood_mac_nswindow(uint64_t host);
+uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible);
 
 uint64_t wlkr_ui_system_dark(void) {
     @autoreleasepool {
@@ -10,5 +16,65 @@ uint64_t wlkr_ui_system_dark(void) {
 uint64_t wlkr_ui_reduced_motion(void) {
     @autoreleasepool {
         return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 1 : 0;
+    }
+}
+
+uint64_t wlkr_ui_user(void) { return geteuid(); }
+
+uint64_t wlkr_ui_door_folder(const uint8_t *name, size_t name_len, uint8_t *out, size_t room) {
+    char base[PATH_MAX];
+    size_t base_len = confstr(_CS_DARWIN_USER_CACHE_DIR, base, sizeof base);
+    if (base_len == 0 || base_len > sizeof base) return 0;
+    int len = snprintf((char *)out, room, "%s%.*s", base, (int)name_len, (const char *)name);
+    if (len <= 0 || (size_t)len >= room) return 0;
+    if (mkdir((char *)out, S_IRWXU) != 0 && errno != EEXIST) return 0;
+    struct stat it;
+    if (lstat((char *)out, &it) != 0 || !S_ISDIR(it.st_mode) || it.st_uid != geteuid()) return 0;
+    return (it.st_mode & ACCESSPERMS) == S_IRWXU ? (uint64_t)len : 0;
+}
+
+void wlkr_ui_door_buffer(int32_t line, uint32_t bytes) {
+    int most = (int)bytes;
+    setsockopt(line, SOL_SOCKET, SO_SNDBUF, &most, sizeof most);
+}
+
+void wlkr_ui_show_behind(uint64_t host) {
+    @autoreleasepool {
+        if (!blood_mac_nswindow(host)) return;
+        Method raise = class_getInstanceMethod(NSWindow.class, @selector(makeKeyAndOrderFront:));
+        Method activate = class_getInstanceMethod(NSApplication.class, @selector(activateIgnoringOtherApps:));
+        IMP behind = method_getImplementation(class_getInstanceMethod(NSWindow.class, @selector(orderBack:)));
+        IMP stay = imp_implementationWithBlock(^(id app, BOOL force) {});
+        IMP was_raise = method_setImplementation(raise, behind);
+        IMP was_activate = method_setImplementation(activate, stay);
+        blood_ui_set_visible(host, 1);
+        method_setImplementation(raise, was_raise);
+        method_setImplementation(activate, was_activate);
+        imp_removeBlock(stay);
+    }
+}
+
+void wlkr_ui_stay_on_screen(uint64_t host) {
+    @autoreleasepool {
+        NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
+        NSScreen *screen = window.screen ?: NSScreen.mainScreen;
+        if (!window || !screen || (window.styleMask & NSWindowStyleMaskFullScreen)) return;
+        NSRect seen = screen.visibleFrame;
+        NSRect at = window.frame;
+        CGFloat x = MAX(NSMinX(seen), MIN(NSMinX(at), NSMaxX(seen) - NSWidth(at)));
+        CGFloat y = MIN(NSMaxY(seen) - NSHeight(at), MAX(NSMinY(at), NSMinY(seen)));
+        if (x != NSMinX(at) || y != NSMinY(at)) [window setFrameOrigin:NSMakePoint(x, y)];
+    }
+}
+
+void wlkr_ui_stay_awake(uint64_t on) {
+    static id work;
+    @autoreleasepool {
+        if (on && !work) {
+            work = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep reason:@"Taking steps by command"];
+        } else if (!on && work) {
+            [NSProcessInfo.processInfo endActivity:work];
+            work = nil;
+        }
     }
 }

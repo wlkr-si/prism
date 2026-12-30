@@ -1,7 +1,7 @@
 namespace wlkr_ui
 
 @derive(Copy, Eq)
-pub enum Verb { Open, Shot, Status, Help, Describe, Tool }
+pub enum Verb { Open, Close, Shot, Status, Help, Describe, Tool }
 
 pub enum Step {
     Press(str)
@@ -23,6 +23,12 @@ pub struct Order {
     pub w: f32
     pub h: f32
     pub steps: Vec<wlkr_ui.Step> = []
+    pub live: bool = false
+    pub front: bool = false
+    pub offscreen: bool = false
+    here: bool = false
+    folder: str = ""
+    temp: str = ""
 }
 
 pub enum Act {
@@ -41,11 +47,23 @@ pub struct Drive {
     held: bool = false
     tries: u64 = 0
     inputs: Vec<ui.Input> = []
+    until: u64 = 0
+    rest: wlkr_ui.Spot = wlkr_ui.Spot {}
+    down: bool = false
 }
+
+@derive(Copy, Eq)
+struct Spot {
+    x: f32 = -1.0
+    y: f32 = -1.0
+}
+
+fn spot(w: ui.Scene<wlkr_ui.Event>) -> wlkr_ui.Spot { wlkr_ui.Spot { x: w.eph.pointer_x, y: w.eph.pointer_y } }
 
 const FRAME_NS: u64 = 16_666_667
 const SETTLE_FRAMES: u64 = 600
 const MOST_TRIES: u64 = 8
+const STEP_NS: u64 = 12_000_000_000
 
 @derive(std.Json)
 pub struct Note {
@@ -69,6 +87,7 @@ pub struct Tool {
     pub errors: Vec<wlkr_ui.Refusal> = []
 }
 
+@derive(std.Json)
 pub struct Answer {
     pub out: str = ""
     pub err: str = ""
@@ -107,6 +126,7 @@ pub struct Shot {
     pub dark: bool
     pub screen: Vec<wlkr_ui.Seen>
     pub names: Vec<str>
+    @std.Json(omit_empty) pub note: str
 }
 
 @derive(std.Json)
@@ -149,6 +169,7 @@ pub struct Status {
     pub width: i64
     pub height: i64
     pub settings: Vec<wlkr_ui.Setting>
+    @std.Json(omit_empty) pub note: str
 }
 
 @derive(std.Json)
@@ -175,9 +196,11 @@ pub fn Guide.new(tool: wlkr_ui.Tool) -> wlkr_ui.Guide {
 fn Guide.own() -> wlkr_ui.Guide {
     wlkr_ui.Guide {
         commands: [
-            note("open", "Open the window. No arguments does the same.")
-            note("shot [OUT.png] [--size WxH] [--json] STEPS...", "Take the steps offscreen, save the picture at 2x and list what is on screen.")
-            note("status [--size WxH] [--json] STEPS...", "Take the steps offscreen and tell the tab, focus, what is open and every setting.")
+            note("open [--front] [--json]", "Open the window behind your work without taking focus. --front brings it forward. If it is open already, nothing else changes.")
+            note("open --offscreen [--json]", "Keep a session with no window until close, so commands with --live share one state. It runs until then, so start it in the background.")
+            note("close [--json]", "Close the open window, or end the offscreen session.")
+            note("shot [OUT.png] [--live] [--size WxH] [--json] STEPS...", "Take the steps, save the picture at 2x and list what is on screen. Offscreen and fresh each time, or in the open window with --live.")
+            note("status [--live] [--size WxH] [--json] STEPS...", "Take the steps and tell the tab, focus, what is open and every setting. Offscreen, or in the open window with --live.")
             note("describe [--json]", "List the commands, steps, names and exit codes.")
             note("help", "Say all this in words.")
         ]
@@ -189,7 +212,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             note("wheel:POINTS", "Scroll the middle of the page. Positive goes down.")
             note("move:NAME", "Scroll to it if needed and rest the pointer on it.")
             note("size:WxH", "Resize the window.")
-            note("system:light or system:dark", "Act as if macOS changed its appearance.")
+            note("system:light or system:dark", "Act as if macOS changed its appearance. Not with --live.")
             note("wait:MS", "Let time pass. As the last step it catches the screen midway.")
         ]
         names: [
@@ -219,6 +242,16 @@ fn Guide.own() -> wlkr_ui.Guide {
             refusal(1, "bad_mark", "The WLKR.SI name cannot be drawn.")
             refusal(1, "no_window", "macOS did not open a window.")
             refusal(1, "not_saved", "The picture could not be saved.")
+            refusal(5, "not_running", "The window is not open, so --live has nothing to reach.")
+            refusal(4, "busy", "Someone is in the middle of a drag in the open window.")
+            refusal(4, "outdated", "The app on disk is newer than the open window. Reading it still works and steps do not.")
+            refusal(4, "already_open", "The window is open and an offscreen session was asked for, or the other way round.")
+            refusal(4, "not_live", "The step only works offscreen.")
+            refusal(1, "no_answer", "The open window did not answer in time, or closed first.")
+            refusal(1, "too_long", "The open window did not settle in time.")
+            refusal(1, "not_opened", "macOS did not open the app.")
+            refusal(1, "no_door", "The private folder for commands cannot be used.")
+            refusal(2, "bad_call", "Something other than this command line spoke to the open window.")
         ]
     }
 }
@@ -327,28 +360,39 @@ pub fn Order.read(args: Vec<str>, tool: wlkr_ui.Tool) -> Result<wlkr_ui.Order, w
 
 fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
     let o = wlkr_ui.Order.of(.Open)
-    if args.is_empty() { return move o }
+    o.front = args.is_empty()
+    o.here = o.front || (args.len() == 1 && args[0] == "--behind")
+    if o.here { return move o }
     let word = args[0].clone()
     o.verb = if !tool.word.is_empty() && word == tool.word { .Tool } else { match word {
         "open" => .Open
+        "close" => .Close
         "shot" => .Shot
         "status" => .Status
         "describe" => .Describe
         "help" | "--help" | "-h" => .Help
-        _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, shot, status, describe and help.")
+        _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, close, shot, status, describe and help.")
     } }
     let offscreen = o.verb is .Shot | .Status | .Tool
+    let resize: Vec<wlkr_ui.Step> = []
     let i: u64 = 1
     while i < args.len() {
         let arg = args[i].clone()
         i += 1
-        if arg == "--json" && !(o.verb is .Open | .Help) {
+        if arg == "--json" && !(o.verb is .Help) {
             o.json = true
         } else if arg == "--size" && offscreen {
             let (w, h) = size_of(args.get_cloned(i) ?? "")?
             o.w = w.to_f32()
             o.h = h.to_f32()
+            resize = [.Size { w, h }]
             i += 1
+        } else if arg == "--live" && offscreen {
+            o.live = true
+        } else if arg == "--front" && o.verb is .Open && !o.offscreen {
+            o.front = true
+        } else if arg == "--offscreen" && o.verb is .Open && !o.front {
+            o.offscreen = true
         } else if o.verb is .Shot && o.out.is_empty() && o.steps.is_empty() && arg.ends_with(".png") && !arg.contains(":") {
             o.out = move arg
         } else if offscreen && !arg.starts_with("--") {
@@ -357,7 +401,25 @@ fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_
             fail wrong(2, "bad_command", "\"$word\" does not take \"$arg\".")
         }
     }
+    if !o.live { return move o }
+    for s in o.steps {
+        if s is .System(_) { fail wrong(4, "not_live", "The step system: only works offscreen. The open window follows this Mac.") }
+        resize.push(s.clone())
+    }
+    o.steps = move resize
     move o
+}
+
+fn Order.limit(o: wlkr_ui.Order) -> u64 {
+    let ns = STEP_NS
+    for s in o.steps {
+        ns += STEP_NS + (match s {
+            .Wait(ms) => ms * 1_000_000
+            .Type(text) => text.len() * 2 * FRAME_NS
+            _ => 0
+        })
+    }
+    ns
 }
 
 pub fn Desk.play(mut d: wlkr_ui.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i.clone()) } }
@@ -466,7 +528,7 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
             if step is .Press(_) {
                 d.drive.inputs.push(.Down { x, y })
                 d.drive.inputs.push(.Up { x, y })
-                d.drive.inputs.push(.Move { x: -1.0, y: -1.0 })
+                d.drive.inputs.push(.Move { x: d.drive.rest.x, y: d.drive.rest.y })
             }
         }
         .Key { key, mods } => d.drive.inputs.push(.Key { key, mods })
@@ -489,6 +551,7 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
         .Size { w, h } => {
             let wide = w.to_f32() + d.live.frame.room
             d.sh.set_logical_size(wide.to_u32(), h)
+            d.astray = true
             d.drive.inputs.push(.Resize { width: wide, height: h.to_f32() })
         }
         .System(dark) => d.drive.system = dark
@@ -644,6 +707,7 @@ pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
         width: whole(d.w.vp().w - f.room)
         height: whole(d.w.vp().h)
         settings: wlkr_ui.settings(win)
+        note: d.note.clone()
     }
 }
 
@@ -658,7 +722,7 @@ pub fn Answer.tell<T: std.Json>(mut a: wlkr_ui.Answer, value: T) {
 }
 
 fn Answer.guide(mut a: wlkr_ui.Answer, g: wlkr_ui.Guide) {
-    a.say("Everything but open runs offscreen. Words go to stderr and --json goes to stdout.")
+    a.say("Only open opens a window. Everything else runs offscreen, or in the open window with --live. Words go to stderr and --json goes to stdout.")
     a.say("\nCommands")
     for n in g.commands { a.say("  ${n.name}\n      ${n.about}") }
     a.say("\nSteps, taken in order")
@@ -697,8 +761,9 @@ fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
 
 pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env } fails { wlkr_ui.Fault } {
     let path = if d.order.out.is_empty() {
-        std.path.join(std.sys.Env.var("TMPDIR") ?? "/tmp", "${std.text.ascii_lower_str(d.live.win.name).replace(" ", "-")}-shot.png")
-    } else { d.order.out.clone() }
+        let temp = if d.order.temp.is_empty() { std.sys.Env.var("TMPDIR") ?? "/tmp" } else { d.order.temp.clone() }
+        std.path.join(temp, "${std.text.ascii_lower_str(d.live.win.name).replace(" ", "-")}-shot.png")
+    } else { std.path.join(d.order.folder, d.order.out) }
     if !d.sh.screenshot(path) { fail wrong(1, "not_saved", "The picture could not be saved to $path.") }
     wlkr_ui.Shot {
         picture: move path
@@ -708,15 +773,19 @@ pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, st
         dark: d.live.frame.theme.dark
         screen: d.screen()
         names: names_of(wlkr_ui.stops(d.live.win, d.live.frame))
+        note: d.note.clone()
     }
 }
 
 pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env } {
+    if d.said.clone() is .Some(said) { return move said }
     let a = wlkr_ui.Answer {}
     let json = d.order.json
     if d.fault.is_none() {
         match d.order.verb {
-            .Open | .Tool => {}
+            .Open => if d.awaits { a.opening(d.opening(false), json) }
+            .Close => a.closing(wlkr_ui.Closing { changed: true }, json)
+            .Tool => {}
             .Help => a.guide(wlkr_ui.Guide.new(d.tool))
             .Describe => if json { a.tell(wlkr_ui.Guide.new(d.tool)) } else { a.guide(wlkr_ui.Guide.new(d.tool)) }
             .Status => if json { a.tell(d.status()) } else { a.status(d.status()) }
@@ -736,13 +805,19 @@ pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost,
     move a
 }
 
-pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, std.sys.Stdio } {
+pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
+    d.door.close()
     d.sh.close()
+    let last = d.said.clone() ?? a
+    last.print()
+    last.exit
+}
+
+fn Answer.print(a: wlkr_ui.Answer) needs { std.sys.Stdio } {
     if !a.err.is_empty() { std.sys.Stdio.eprintln(a.err.trim_end()) }
     if !a.out.is_empty() {
         std.sys.Stdio.write_out(std.bytes.of_str(a.out)) catch {
             std.sys.IoError { .. } => std.sys.Stdio.eprintln("The answer could not be written to stdout.")
         }
     }
-    a.exit
 }
