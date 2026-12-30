@@ -1,5 +1,8 @@
 namespace wlkr_knobs
 
+@derive(Copy, Eq)
+pub enum Pass { Every, Rest, Posed, Moving }
+
 pub struct Told {
     pub at: u64
     pub moving: bool
@@ -7,23 +10,25 @@ pub struct Told {
     pub saw: Vec<u64>
 }
 
-fn Stage.wanted(s: wlkr_knobs.Stage, at: u64, left: Vec<u64>, moving: bool) -> bool {
-    if moving && at == 0 { return false }
-    if !moving && s.poses[at].lands.is_some() { return false }
+fn Stage.wanted(s: wlkr_knobs.Stage, at: u64, left: Vec<u64>, pass: wlkr_knobs.Pass) -> bool {
+    let fits = match pass {
+        .Every => s.poses[at].lands.is_none()
+        .Rest => at == 0
+        .Posed => at != 0 && s.poses[at].lands.is_none()
+        .Moving => at != 0
+    }
+    if !fits { return false }
     for i in left { if s.seekers[i].poses.contains(at) { return true } }
     false
 }
 
-fn Stage.act(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool) {
-    if moving { s.travel(at, theme) } else { s.draw(at, theme) }
-}
-
 fn Stage.look(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool, users: Vec<u64>) -> Vec<Vec<u64>> {
     if s.poses[at].lands.is_some() {
+        s.drawn += PROBE
         let due = s.timer(at, theme)
         return [due.clone() for _i in users]
     }
-    s.act(at, theme, moving)
+    if moving { s.travel(at, theme) } else { s.draw(at, theme) }
     [s.seen(i, at) for i in users]
 }
 
@@ -39,26 +44,29 @@ fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, 
     for i in 0..missing.len() { told.push(wlkr_knobs.Told { at, moving, seeker: missing[i], saw: prints[i].clone() }) }
 }
 
-fn Stage.users(mut s: wlkr_knobs.Stage, token: u64, asked: Vec<u64>, moving: bool, mut told: Vec<wlkr_knobs.Told>) -> Vec<u64> {
+fn Stage.most(s: wlkr_knobs.Stage, group: Vec<u64>) -> u64 {
+    let out: u64 = 0
+    for at in group { out = std.num.max(out, turns(at, worth(s.theme, at))) }
+    out
+}
+
+fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: wlkr_knobs.Pass, mut told: Vec<wlkr_knobs.Told>) -> Vec<u64> {
+    let theme = s.theme.clone()
+    for token in group { put(mut theme, token, nudged(token, worth(s.theme, token), turn)) }
+    let moving = pass == .Moving
     let left = asked.clone()
     let out: Vec<u64> = []
-    let from = worth(s.theme, token)
-    for turn in 0..turns(token, from) {
-        let theme = s.theme.clone()
-        put(mut theme, token, nudged(token, from, turn))
-        for at in 0..s.poses.len() {
-            if !s.wanted(at, left, moving) { continue }
-            let watching = [i for i in left if s.seekers[i].poses.contains(at)]
-            s.known(at, moving, watching, mut told)
-            let now = s.look(at, theme, moving, watching)
-            for w in 0..watching.len() {
-                for t in told {
-                    if t.at == at && t.moving == moving && t.seeker == watching[w] && t.saw != now[w] && !out.contains(watching[w]) { out.push(watching[w]) }
-                }
+    for at in 0..s.poses.len() {
+        if !s.wanted(at, left, pass) { continue }
+        let watching = [i for i in left if s.seekers[i].poses.contains(at)]
+        s.known(at, moving, watching, mut told)
+        let now = s.look(at, theme, moving, watching)
+        for w in 0..watching.len() {
+            for t in told {
+                if t.at == at && t.moving == moving && t.seeker == watching[w] && t.saw != now[w] && !out.contains(watching[w]) { out.push(watching[w]) }
             }
-            left = [i for i in left if !out.contains(i)]
         }
-        if left.is_empty() { break }
+        left = [i for i in left if !out.contains(i)]
     }
     out
 }

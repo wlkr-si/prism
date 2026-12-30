@@ -99,6 +99,7 @@ fn Knobs.leave(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
     desk.live.frame.extra = []
     desk.live.frame.extra_list = ui.NO_KEY
     k.panel.focus = ui.NO_KEY
+    k.panel.survey = .None
 }
 
 fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {

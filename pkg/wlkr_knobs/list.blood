@@ -18,6 +18,7 @@ pub struct Panel {
     pub screen: str = ""
     pub seen: Vec<bool> = []
     pub known: Vec<wlkr_knobs.Known> = []
+    pub survey: Option<wlkr_knobs.Survey> = .None
     pub picking: bool = false
     pub aim: Option<wlkr_knobs.Aim> = .None
     pub focus: ui.Id = ui.NO_KEY

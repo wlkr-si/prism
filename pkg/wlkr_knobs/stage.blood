@@ -2,7 +2,6 @@ namespace wlkr_knobs
 
 const ROOM: u64 = 256
 const SECOND_NS: u64 = 1_000_000_000
-const FRAME_NS: u64 = 16_666_667
 const MIDWAY_NS: u64 = 40_000_000
 const REST: u64 = 0
 
@@ -29,6 +28,7 @@ pub struct Seeker {
     pub id: ui.Id
     pub skip: Vec<ui.Id> = []
     pub poses: Vec<u64> = []
+    pub near: bool = false
 }
 
 pub struct Stage {
@@ -37,6 +37,7 @@ pub struct Stage {
     pub now: u64
     pub poses: Vec<wlkr_knobs.Pose> = []
     pub seekers: Vec<wlkr_knobs.Seeker> = []
+    pub drawn: u64 = 0
 }
 
 priv fn sized(view: ui.Size) -> ui.Size {
@@ -181,7 +182,23 @@ fn Stage.poses_of(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, t: wlkr_knobs.Part, 
     }
 }
 
-fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>) {
+priv fn kind_of(l: wlkr_ui.Live, name: str) -> str {
+    for lead in ["tab.", "result.", "row.", "heading."] { if name.starts_with(lead) { return lead.clone() } }
+    let dot = name.find(".") ?? name.len()
+    if row_at(l.win, l.frame.tab, name[0..dot]) is .Some((s, r)) {
+        let control = match l.win.tabs[l.frame.tab].sections[s].rows[r].control {
+            .Switch { .. } => "switch"
+            .Choice { .. } => "choice"
+            .Picker { .. } => "picker"
+            .Field { .. } => "field"
+            .Keys { .. } => "keys"
+        }
+        return if dot < name.len() { "option.$control" } else { control.clone() }
+    }
+    name.clone()
+}
+
+fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>, whole: bool) {
     let beneath = l.clone()
     beneath.frame.query = .None
     beneath.frame.menu = .None
@@ -191,14 +208,25 @@ fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.P
     let _ = s.pose("rest", calm(l), ui.NO_KEY, ui.NO_KEY)
     s.draw(REST, s.theme.clone())
     for p in asked {
-        let seeker = wlkr_knobs.Seeker { id: p.id }
+        let seeker = wlkr_knobs.Seeker { id: p.id, near: whole }
         seeker.poses.push(REST)
         let inside: Vec<wlkr_knobs.Part> = []
-        if p.name == "window" || p.name == "rail" || p.name == "page" {
+        if !whole && (p.name == "window" || p.name == "rail" || p.name == "page") {
             for k in known { if k.id != p.id { seeker.skip.push(k.id) } }
             inside.push(p.clone())
         } else {
-            for k in known { if s.holds(p.id, k.id) && !has(inside, k.name) { inside.push(k.clone()) } }
+            let kinds: Vec<str> = []
+            if !whole {
+                kinds.push(kind_of(l, p.name))
+                inside.push(p.clone())
+            }
+            for k in known {
+                let kind = kind_of(l, k.name)
+                if !kinds.contains(kind) && s.holds(p.id, k.id) {
+                    kinds.push(move kind)
+                    inside.push(k.clone())
+                }
+            }
         }
         for t in inside {
             let out: Vec<u64> = []
@@ -253,11 +281,6 @@ fn Stage.prune(mut s: wlkr_knobs.Stage) {
     for i in 0..s.seekers.len() { s.seekers[i].poses = [at for at in s.seekers[i].poses if !idle.contains(at)] }
 }
 
-priv fn has(all: Vec<wlkr_knobs.Part>, name: str) -> bool {
-    for p in all { if p.name == name { return true } }
-    false
-}
-
 fn Stage.holds(s: wlkr_knobs.Stage, outer: ui.Id, inner: ui.Id) -> bool {
     let decl = s.v.decl
     let .Some(from) = decl.find(outer) else { return false }
@@ -272,6 +295,7 @@ fn Stage.draw(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme) {
 
 fn Stage.frame(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, later: u64) {
     s.now += later
+    s.drawn += 1
     s.poses[at].live.frame.theme = theme.clone()
     s.v.begin_with_hover(s.poses[at].hover)
     s.v.now_ns = s.now
@@ -366,7 +390,8 @@ priv fn backdrop(mut out: Vec<u64>, decl: ui.engine.Decl, at: u64) {
 fn Stage.seen(s: wlkr_knobs.Stage, seeker: u64, at: u64) -> Vec<u64> {
     let decl = s.v.decl
     let out: Vec<u64> = []
-    let .Some(root) = decl.find(s.seekers[seeker].id) else { return out }
+    let id = if s.seekers[seeker].near && at != REST { s.poses[at].about } else { s.seekers[seeker].id }
+    let .Some(root) = decl.find(id) else { return out }
     let from = root.to_u64()
     let end = decl.end[from].to_u64()
     loop (i: u64 = from) {

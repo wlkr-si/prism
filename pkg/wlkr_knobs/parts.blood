@@ -20,14 +20,27 @@ pub fn uses(l: wlkr_ui.Live, p: wlkr_knobs.Part) -> Vec<u64> {
 
 pub fn uses_all(l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>) -> Vec<Vec<u64>> {
     let stage = wlkr_knobs.Stage.new(l)
-    stage.study(l, asked)
+    stage.study(l, asked, false)
     let every = [i for i in 0..asked.len()]
     let told: Vec<wlkr_knobs.Told> = []
     let out: Vec<Vec<u64>> = [[] for _i in 0..asked.len()]
     for at in 0..count() {
-        for i in stage.users(at, every, moves(l.frame.theme, at), mut told) { out[i].push(at) }
+        let pass: wlkr_knobs.Pass = if moves(l.frame.theme, at) { .Moving } else { .Every }
+        let left = every.clone()
+        for turn in 0..stage.most([at]) {
+            if left.is_empty() { break }
+            let changed = stage.changed([at], turn, left, pass, mut told)
+            for i in changed { out[i].push(at) }
+            left = [i for i in left if !changed.contains(i)]
+        }
     }
     out
+}
+
+pub fn uses_screen(l: wlkr_ui.Live) -> Vec<u64> {
+    let s = Survey.new("", l)
+    while !s.work(std.u64.MAX) {}
+    s.used()
 }
 
 priv fn moves(t: wlkr_ui.Theme, at: u64) -> bool { is_time(at) || worth(t, at) is .Curve(_) }

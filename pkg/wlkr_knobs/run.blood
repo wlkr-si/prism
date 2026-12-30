@@ -32,6 +32,8 @@ pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.
     if k.open && !desk.stale { k.keep_up(mut desk) }
 }
 
+const SLICE: u64 = 120
+
 priv fn screen_of(l: wlkr_ui.Live) -> str { "${l.frame.tab} ${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark}" }
 
 priv fn Knobs.knows(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
@@ -41,16 +43,48 @@ priv fn Knobs.knows(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
 }
 
 fn Knobs.learn(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
+    if !k.knows(l) { k.note(screen_of(l), uses_screen(l)) }
+    k.recall(l)
+}
+
+priv fn Knobs.note(mut k: wlkr_knobs.Knobs, screen: str, used: Vec<u64>) {
+    k.panel.known.push(wlkr_knobs.Known { screen: screen.clone(), seen: [used.contains(at) for at in 0..count()] })
+}
+
+priv fn Knobs.recall(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
+    k.panel.survey = .None
     let screen = screen_of(l)
     if screen == k.panel.screen { return }
-    if !k.knows(l) { k.panel.known.push(wlkr_knobs.Known { screen: screen.clone(), seen: seen(l) }) }
     for x in k.panel.known { if x.screen == screen { k.panel.seen = x.seen.clone() } }
     k.panel.screen = move screen
     k.panel.stale = true
 }
 
+priv fn Knobs.studying(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool { k.panel.survey is .Some(s) && s.screen == screen_of(l) }
+
+priv fn Knobs.study(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
+    if k.knows(l) {
+        k.recall(l)
+        return false
+    }
+    if !k.studying(l) {
+        k.panel.survey = .Some(Survey.new(screen_of(l), l))
+        return true
+    }
+    let .Some(s) = std.mem.replace(mut k.panel.survey, .None) else { return false }
+    if !s.work(SLICE) {
+        k.panel.survey = .Some(move s)
+        return true
+    }
+    k.note(screen_of(l), s.used())
+    k.recall(l)
+    false
+}
+
 fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
-    if k.held.is_none() && (k.knows(desk.live) || !desk.w.wants_frame() || (k.panel.screen.is_empty() && !(desk.order.verb is .Open))) { k.learn(desk.live) }
+    if k.held.is_none() && (k.knows(desk.live) || k.studying(desk.live) || !desk.w.wants_frame() || (k.panel.screen.is_empty() && !(desk.order.verb is .Open))) {
+        if k.study(desk.live) { desk.w.invalidate() }
+    }
     let focus = desk.live.frame.focus
     if focus != k.panel.focus {
         k.panel.focus = focus
@@ -86,18 +120,6 @@ fn Knobs.lift(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
     k.panel.lift = .None
     let by = std.num.min(top.y - box.y, end.bottom() - box.bottom() + k.base.light.prism.space_2)
     if by > 0.0 && desk.w.eph.scroll_wheel_notch(list_id(), by, range.most, desk.w.now_ns) { desk.w.invalidate() }
-}
-
-priv fn seen(l: wlkr_ui.Live) -> Vec<bool> {
-    let out = [false for _i in 0..count()]
-    let any = false
-    for part in parts(l) {
-        for at in uses(l, part) {
-            out[at] = true
-            any = true
-        }
-    }
-    if any { out } else { [] }
 }
 
 priv fn Knobs.stops(k: wlkr_knobs.Knobs) -> Vec<wlkr_ui.Stop> {
