@@ -377,6 +377,7 @@ pub fn Desk.widen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, room: f32, side: S) need
     let size = d.w.vp()
     let w = size.w - d.live.frame.room + room
     d.live.frame.room = room
+    d.live.frame.view = ui.Size.new(w, size.h)
     let native = wlkr_ui.Native {}
     let _ = d.sh.set_min_size(native.window_min_w + room, native.window_min_h)
     d.sh.set_logical_size(w.to_u32(), size.h.to_u32())

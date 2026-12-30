@@ -46,6 +46,7 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
 }
 
 fn aimed(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, x: f32, y: f32) -> Option<wlkr_knobs.Aim> {
+    if x >= l.frame.view.w - l.frame.room { return .None }
     let best: Option<wlkr_knobs.Aim> = .None
     let least = std.f32.INFINITY
     for part in parts(l) {
@@ -53,27 +54,32 @@ fn aimed(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, x: f32, y: f32) -> Opt
         if x < r.x || x >= r.right() || y < r.y || y >= r.bottom() || r.w * r.h >= least { continue }
         if !shows(l, scene, part.id, y) { continue }
         least = r.w * r.h
-        best = .Some(wlkr_knobs.Aim { name: part.name.clone(), rect: r })
+        best = .Some(wlkr_knobs.Aim { id: part.id, name: part.name.clone(), rect: r })
     }
     best
 }
 
 priv fn shows(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, id: ui.Id, y: f32) -> bool {
-    let page = wlkr_ui.page_id(l.win, l.frame.tab)
-    if !wlkr_ui.within(scene, id, page) { return true }
-    let .Some(r) = scene.rect_of(page) else { return true }
-    y >= r.y && y < r.bottom()
+    for list in [wlkr_ui.page_id(l.win, l.frame.tab), wlkr_ui.result_list(), wlkr_ui.menu_list()] {
+        if wlkr_ui.within(scene, id, list) && scene.rect_of(list) is .Some(r) && (y < r.y || y >= r.bottom()) { return false }
+    }
+    true
 }
 
 fn spot_of(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, name: str) -> Option<(f32, f32)> {
     for part in parts(l) {
         if part.name != name { continue }
-        let r = scene.rect_of(part.id)?
+        let whole = scene.rect_of(part.id)?
+        let r = ui.Rect.new(whole.x, whole.y, std.num.min(whole.w, l.frame.view.w - l.frame.room - whole.x), whole.h)
+        let in_a_bit = wlkr_ui.Prism.light().space_1
+        for spot in [(r.x + r.w / 2.0, r.bottom() - in_a_bit), (r.right() - in_a_bit, r.y + r.h / 2.0)] {
+            if aimed(l, scene, spot.0, spot.1) is .Some(a) && a.id == part.id { return .Some(spot) }
+        }
         for down in 1..SPOTS {
             for along in 1..SPOTS {
                 let x = r.x + r.w * along.to_f32() / SPOTS.to_f32()
                 let y = r.y + r.h * down.to_f32() / SPOTS.to_f32()
-                if aimed(l, scene, x, y) is .Some(a) && a.name == name { return .Some((x, y)) }
+                if aimed(l, scene, x, y) is .Some(a) && a.id == part.id { return .Some((x, y)) }
             }
         }
     }

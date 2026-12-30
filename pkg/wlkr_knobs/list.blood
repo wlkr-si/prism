@@ -24,6 +24,9 @@ pub struct Panel {
     pub focus: ui.Id = ui.NO_KEY
     pub tries: u64 = 0
     pub lift: Option<wlkr_knobs.Line> = .None
+    pub part: ui.Id = ui.NO_KEY
+    pub fit: str = ""
+    pub fitted: Option<wlkr_knobs.Look> = .None
 }
 
 pub struct Known {
@@ -32,6 +35,7 @@ pub struct Known {
 }
 
 pub struct Aim {
+    pub id: ui.Id
     pub name: str
     pub rect: ui.Rect
 }

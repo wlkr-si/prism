@@ -35,6 +35,7 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
     let dark = desk.live.frame.theme.dark
     let steps = k.past.len()
+    let later = k.future.clone()
     k.panel.ready()
     match kind {
         "knobs" => k.work(rest, mut desk)?
@@ -42,7 +43,7 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
         "drag" | "hold" => k.play(kind, rest, mut desk)?
         "pick" => k.pick(rest, mut desk)?
         "aim" => k.point_at(rest, false, mut desk)?
-        "over" | "take" => k.look(rest, kind == "take", desk)?
+        "over" | "take" => k.look(rest, kind == "take", desk)
         "filter" => k.sift(rest, mut desk)
         "pull" => k.pulled(rest, dark)
         "nudge" => k.step(rest, dark, desk.w.now_ns)
@@ -59,7 +60,8 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) ne
     desk.dress(k.now.light.clone(), k.now.dark.clone()) catch {
         e => {
             k.now = wlkr_knobs.Look { light: desk.live.light.clone(), dark: desk.live.dark.clone() }
-            while k.past.len() > steps { if (try k.past.pop()).is_err() { break } }
+            while k.past.len() > steps && same(k.past[k.past.len() - 1], k.now) { if (try k.past.pop()).is_err() { break } }
+            if k.past.len() == steps { k.future = move later }
             fail move e
         }
     }
@@ -133,34 +135,40 @@ fn no_part(l: wlkr_ui.Live, word: str) -> wlkr_ui.Fault {
 }
 
 fn Knobs.choose(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live) fails { wlkr_ui.Fault } {
-    for p in parts(l) {
-        if p.name != word { continue }
-        k.target = word.clone()
-        k.uses = uses(l, p)
-        k.panel.filter = ""
-        k.panel.at = .None
-        k.panel.stale = true
-        return
-    }
+    for p in parts(l) { if p.name == word { return k.take(p, l) } }
     fail no_part(l, word)
+}
+
+fn Knobs.take(mut k: wlkr_knobs.Knobs, p: wlkr_knobs.Part, l: wlkr_ui.Live) {
+    k.target = p.name.clone()
+    k.uses = uses(l, p)
+    k.panel.part = p.id
+    k.panel.fit = k.fit_of(l)
+    k.panel.fitted = .Some(k.now.clone())
+    k.panel.filter = ""
+    k.panel.at = .None
+    k.panel.stale = true
 }
 
 fn Knobs.point_at(mut k: wlkr_knobs.Knobs, word: str, press: bool, mut desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
     if !k.panel.picking { fail wrong(4, "not_picking", "Start with knobs:pick, then aim at \"$word\".") }
-    let .Some((x, y)) = spot_of(desk.live, desk.w, word) else { fail no_part(desk.live, word) }
+    let .Some((x, y)) = spot_of(desk.live, desk.w, word) else {
+        if parts(desk.live).any({ p => p.name == word }) { fail wrong(4, "not_pressable", "\"$word\" has no spot in sight that is its own. Scroll to it first, or name it with pick:$word before knobs:pick.") }
+        fail no_part(desk.live, word)
+    }
     desk.play([.Move { x, y }])
     if press { desk.play([.Down { x, y }, .Up { x, y }, .Move { x: -1.0, y: -1.0 }]) }
 }
 
-fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
+fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk) {
     if !k.panel.picking { return }
     let sides = text.split(",")
     k.panel.aim = if sides.len() == 2 { aimed(desk.live, desk.w, share_of(sides[0]), share_of(sides[1])) } else { .None }
     if !take { return }
     if k.panel.aim is .Some(a) {
-        let name = a.name.clone()
+        let part = wlkr_knobs.Part { name: a.name.clone(), id: a.id }
         k.rest()
-        k.choose(name, desk.live)?
+        k.take(part, desk.live)
     }
 }
 

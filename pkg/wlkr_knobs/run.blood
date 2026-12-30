@@ -39,7 +39,44 @@ pub fn Knobs.listen(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.
 
 const SLICE: u64 = 100
 
-priv fn screen_of(l: wlkr_ui.Live) -> str { "${l.frame.tab} ${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark}" }
+const MOST_KNOWN: u64 = 64
+
+priv fn screen_of(l: wlkr_ui.Live) -> str {
+    let out = "${l.frame.menu ?? ""} ${l.frame.query.is_some()} ${l.frame.theme.dark} ${l.win.tabs.len()}"
+    if l.frame.tab >= l.win.tabs.len() { return out }
+    out.push(" ${l.win.tabs[l.frame.tab].key}")
+    for s in l.win.tabs[l.frame.tab].sections {
+        out.push(if s.title.is_empty() { "|" } else { "|titled" })
+        for r in s.rows {
+            let kind = match r.control {
+                .Switch { .. } => "switch"
+                .Choice { of, .. } => "choice${of.len()}"
+                .Picker { of, .. } => "picker${of.len()}"
+                .Field { .. } => "field"
+                .Keys { .. } => "keys"
+            }
+            out.push(" ${r.key}:$kind:${r.detail.is_empty()}")
+        }
+    }
+    out
+}
+
+fn Knobs.fit_of(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> str { "${k.target} ${l.frame.view.w} ${l.frame.view.h} ${screen_of(l)}" }
+
+fn Knobs.refit(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
+    let fit = k.fit_of(l)
+    if fit == k.panel.fit && k.panel.fitted is .Some(look) && same(look, k.now) { return }
+    k.panel.fit = move fit
+    k.panel.fitted = .Some(k.now.clone())
+    let all = parts(l)
+    let .Some(i) = all.find_index({ p => p.id == k.panel.part }) else { return }
+    let fresh = uses(l, all[i])
+    let dark = l.frame.theme.dark
+    let next = [at for at in 0..count() if fresh.contains(at) || (k.uses.contains(at) && k.read(dark, at) != k.was(dark, at))]
+    if next == k.uses { return }
+    k.uses = move next
+    k.panel.stale = true
+}
 
 priv fn Knobs.knows(k: wlkr_knobs.Knobs, l: wlkr_ui.Live) -> bool {
     let screen = screen_of(l)
@@ -53,6 +90,7 @@ fn Knobs.learn(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
 }
 
 priv fn Knobs.note(mut k: wlkr_knobs.Knobs, screen: str, used: Vec<u64>) {
+    if k.panel.known.len() >= MOST_KNOWN { k.panel.known.clear() }
     k.panel.known.push(wlkr_knobs.Known { screen: screen.clone(), seen: [used.contains(at) for at in 0..count()] })
 }
 
@@ -91,6 +129,7 @@ fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
     if k.held.is_none() && (k.knows(desk.live) || k.studying(desk.live) || !desk.w.wants_frame() || (k.panel.screen.is_empty() && !(desk.order.verb is .Open))) {
         if k.study(desk.live) { desk.w.invalidate() }
     }
+    if !k.target.is_empty() && k.held.is_none() && !desk.w.wants_frame() { k.refit(desk.live) }
     let focus = desk.live.frame.focus
     if focus != k.panel.focus {
         k.panel.focus = focus

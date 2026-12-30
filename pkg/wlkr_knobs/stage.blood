@@ -68,6 +68,12 @@ priv fn row_at(w: wlkr_ui.Window, tab: u64, key: str) -> Option<(u64, u64)> {
     .None
 }
 
+priv fn own_row(l: wlkr_ui.Live, t: wlkr_knobs.Part) -> Option<(u64, u64)> {
+    let (s, r) = row_at(l.win, l.frame.tab, t.name)?
+    let id = wlkr_ui.control_id(wlkr_ui.row_id(l.win, l.frame.tab, s, r), l.win.tabs[l.frame.tab].sections[s].rows[r].control)
+    if id == t.id { .Some((s, r)) } else { .None }
+}
+
 priv fn other_than(of: Vec<wlkr_ui.Item>, now: str, asked: str) -> str {
     if now != asked { return asked.clone() }
     for item in of { if item.key != asked { return item.key.clone() } }
@@ -132,7 +138,9 @@ fn Stage.poses_of(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, t: wlkr_knobs.Part, 
         out.push(s.pose("focus:$name", move focused, ui.NO_KEY, t.id))
     }
     let other = calm(l)
-    if name == "header" {
+    if own_row(l, t) is .Some((section, row)) {
+        if turned(mut other, section, row) { s.both("turn:$name", move other, t.id, pointed, mut out) }
+    } else if name == "header" {
         other.frame.scrolled = true
         out.push(s.pose("scrolled", move other, ui.NO_KEY, t.id))
     } else if name.starts_with("tab.") {
@@ -165,8 +173,6 @@ fn Stage.poses_of(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, t: wlkr_knobs.Part, 
                 out.push(at)
             }
         }
-    } else if row_at(l.win, tab, name) is .Some((section, row)) {
-        if turned(mut other, section, row) { s.both("turn:$name", move other, t.id, pointed, mut out) }
     } else {
         let dot = name.find(".") ?? name.len()
         if dot < name.len() && row_at(l.win, tab, name[0..dot]) is .Some((section, row)) {
@@ -182,10 +188,11 @@ fn Stage.poses_of(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, t: wlkr_knobs.Part, 
     }
 }
 
-priv fn kind_of(l: wlkr_ui.Live, name: str) -> str {
+priv fn kind_of(l: wlkr_ui.Live, t: wlkr_knobs.Part) -> str {
+    let name = t.name
     for lead in ["tab.", "result.", "row.", "heading."] { if name.starts_with(lead) { return lead.clone() } }
     let dot = name.find(".") ?? name.len()
-    if row_at(l.win, l.frame.tab, name[0..dot]) is .Some((s, r)) {
+    if (dot < name.len() || own_row(l, t).is_some()) && row_at(l.win, l.frame.tab, name[0..dot]) is .Some((s, r)) {
         let control = match l.win.tabs[l.frame.tab].sections[s].rows[r].control {
             .Switch { .. } => "switch"
             .Choice { .. } => "choice"
@@ -211,17 +218,17 @@ fn Stage.study(mut s: wlkr_knobs.Stage, l: wlkr_ui.Live, asked: Vec<wlkr_knobs.P
         let seeker = wlkr_knobs.Seeker { id: p.id, near: whole }
         seeker.poses.push(REST)
         let inside: Vec<wlkr_knobs.Part> = []
-        if !whole && (p.name == "window" || p.name == "rail" || p.name == "page") {
+        if !whole && own_row(l, p).is_none() && (p.name == "window" || p.name == "rail" || p.name == "page") {
             for k in known { if k.id != p.id { seeker.skip.push(k.id) } }
             inside.push(p.clone())
         } else {
             let kinds: Vec<str> = []
             if !whole {
-                kinds.push(kind_of(l, p.name))
+                kinds.push(kind_of(l, p))
                 inside.push(p.clone())
             }
             for k in known {
-                let kind = kind_of(l, k.name)
+                let kind = kind_of(l, k)
                 if !kinds.contains(kind) && s.holds(p.id, k.id) {
                     kinds.push(move kind)
                     inside.push(k.clone())
