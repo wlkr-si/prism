@@ -291,9 +291,10 @@ fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.F
     let dark = wlkr_ui.is_dark(d.live.win.appearance, d.system())
     let native = d.live.frame.theme.native
     let mode: ui.SurfaceMode = if d.order.verb is .Open {
-        .Standard { start_hidden: true, unified_toolbar: true, min_w_pt: native.window_min_w, min_h_pt: native.window_min_h }
+        .Standard { start_hidden: true, unified_toolbar: true, min_w_pt: native.window_min_w + d.live.frame.room, min_h_pt: native.window_min_h }
     } else { .Headless {} }
-    d.sh = ui.Window.open(d.order.w, d.order.h, d.live.win.name, chrome(dark), mode)
+    let size = d.w.vp()
+    d.sh = ui.Window.open(size.w, size.h, d.live.win.name, chrome(dark), mode)
     if !d.sh.is_open() { fail wlkr_ui.Fault { exit: 1, code: "no_window", message: "macOS did not open a window." } }
     d.live.frame.theme = d.live.theme(dark)
     d.live.frame.icon = assets.load(mut d.sh)?
@@ -307,16 +308,22 @@ pub fn same_mark(a: wlkr_ui.Theme, b: wlkr_ui.Theme) -> bool {
 }
 
 pub fn Desk.dress(mut d: wlkr_ui.Desk, move light: wlkr_ui.Theme, move dark: wlkr_ui.Theme) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
-    let stale = d.sh.is_open() && (!same_mark(d.live.light, light) || !same_mark(d.live.dark, dark))
+    if d.sh.is_open() && (!same_mark(d.live.light, light) || !same_mark(d.live.dark, dark)) {
+        let on_light = load_mark(light, mut d.sh)?
+        let on_dark = load_mark(dark, mut d.sh) catch {
+            e => {
+                d.sh.release_image(on_light)
+                fail e
+            }
+        }
+        d.sh.release_image(d.live.frame.mark_light)
+        d.sh.release_image(d.live.frame.mark_dark)
+        d.live.frame.mark_light = on_light
+        d.live.frame.mark_dark = on_dark
+    }
     d.live.light = move light
     d.live.dark = move dark
     d.live.frame.theme = d.live.theme(d.live.frame.theme.dark)
-    if stale {
-        d.sh.release_image(d.live.frame.mark_light)
-        d.sh.release_image(d.live.frame.mark_dark)
-        d.live.frame.mark_light = load_mark(d.live.light, mut d.sh)?
-        d.live.frame.mark_dark = load_mark(d.live.dark, mut d.sh)?
-    }
     d.w.invalidate()
 }
 

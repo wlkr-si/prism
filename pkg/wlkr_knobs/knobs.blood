@@ -15,12 +15,20 @@ pub struct Knobs {
     pub target: str = ""
     pub uses: Vec<u64> = []
     pub copied: bool = false
+    pub ink: Option<(u64, wlkr_knobs.Ink)> = .None
+    pub nudged: Option<(wlkr_knobs.Dial, u64)> = .None
+    pub panel: wlkr_knobs.Panel = wlkr_knobs.Panel {}
 }
 
 pub struct Held {
-    pub at: u64
-    pub from: wlkr_ui.Worth
+    pub dial: wlkr_knobs.Dial
+    pub dark: bool
+    pub span: wlkr_knobs.Span
+    pub from: f32
+    pub seen: f32
+    pub moved: bool = false
     pub before: wlkr_knobs.Look
+    pub ink: Option<(u64, wlkr_knobs.Ink)>
 }
 
 @derive(Copy, Eq)
@@ -72,14 +80,16 @@ pub fn Knobs.read(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_ui.Worth { i
 
 pub fn Knobs.was(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_ui.Worth { if dark { worth(k.base.dark, at) } else { worth(k.base.light, at) } }
 
-pub fn Knobs.write(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, to: wlkr_ui.Worth) {
+pub fn Knobs.write(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, worth: wlkr_ui.Worth) {
+    let to = tidy(worth)
     let both = k.shared(at)
     if both || !dark { put(mut k.now.light, at, to) }
     if both || dark { put(mut k.now.dark, at, to) }
 }
 
 pub fn Knobs.set(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, to: wlkr_ui.Worth) {
-    if k.read(dark, at) == to { return }
+    k.drop()
+    if k.read(dark, at) == tidy(to) { return }
     k.mark(k.now.clone())
     k.write(dark, at, to)
 }
@@ -87,11 +97,8 @@ pub fn Knobs.set(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, to: wlkr_ui.Worth
 fn Knobs.mark(mut k: wlkr_knobs.Knobs, move before: wlkr_knobs.Look) {
     k.past.push(move before)
     k.future.clear()
+    k.nudged = .None
     k.copied = false
-}
-
-pub fn Knobs.grab(mut k: wlkr_knobs.Knobs, dark: bool, at: u64) {
-    k.held = .Some(wlkr_knobs.Held { at, from: k.read(dark, at), before: k.now.clone() })
 }
 
 pub fn Knobs.drop(mut k: wlkr_knobs.Knobs) {
@@ -100,29 +107,36 @@ pub fn Knobs.drop(mut k: wlkr_knobs.Knobs) {
 }
 
 pub fn Knobs.undo(mut k: wlkr_knobs.Knobs) -> bool {
+    k.drop()
     let .Some(look) = (try k.past.pop()).ok() else { return false }
     k.future.push(std.mem.replace(mut k.now, move look))
+    k.nudged = .None
     k.copied = false
     true
 }
 
 pub fn Knobs.redo(mut k: wlkr_knobs.Knobs) -> bool {
+    k.drop()
     let .Some(look) = (try k.future.pop()).ok() else { return false }
     k.past.push(std.mem.replace(mut k.now, move look))
+    k.nudged = .None
     k.copied = false
     true
 }
 
 pub fn Knobs.reset(mut k: wlkr_knobs.Knobs) -> bool {
+    k.drop()
     if same(k.now, k.base) { return false }
     k.mark(std.mem.replace(mut k.now, k.base.clone()))
     true
 }
 
-pub fn same(a: wlkr_knobs.Look, b: wlkr_knobs.Look) -> bool {
-    for at in 0..count() { if worth(a.light, at) != worth(b.light, at) || worth(a.dark, at) != worth(b.dark, at) { return false } }
+pub fn alike(a: wlkr_ui.Theme, b: wlkr_ui.Theme) -> bool {
+    for at in 0..count() { if worth(a, at) != worth(b, at) { return false } }
     true
 }
+
+pub fn same(a: wlkr_knobs.Look, b: wlkr_knobs.Look) -> bool { alike(a.light, b.light) && alike(a.dark, b.dark) }
 
 pub fn Knobs.changes(k: wlkr_knobs.Knobs) -> Vec<wlkr_knobs.Change> {
     let out: Vec<wlkr_knobs.Change> = []

@@ -9,71 +9,248 @@ fn wrong(exit: u8, code: str, message: str) -> wlkr_ui.Fault { wlkr_ui.Fault { e
 pub fn tool() -> wlkr_ui.Tool {
     wlkr_ui.Tool {
         word: "tokens"
-        kinds: ["knobs", "knob", "pick"]
+        kinds: ["knobs", "knob", "drag", "hold", "aim", "pick", "filter"]
         commands: [note("tokens [--size WxH] [--json] STEPS...", "Take the steps and tell every token, what changed and the text Copy gives.")]
         steps: [
-            note("knobs:open, close, undo, redo, reset or copy", "Work the knobs panel.")
+            note("knobs:open, close, undo, redo, reset, copy, pick or rest", "Work the knobs panel. pick starts choosing a part with the pointer and rest stops.")
             note("knob:TOKEN=VALUE", "Set a token, such as space_4=20, duration_fast=200ms or content_secondary=#5f5f5f. A colour may end in /40%. The value was puts it back.")
-            note("pick:PART", "Choose a part of the window and get the tokens it uses. pick:none lets go.")
+            note("drag:TOKEN=POINTS", "Press the token's row, move that far to the right in steps and let go, opening the panel and scrolling to it first. A colour also has TOKEN.lightness, chroma, hue and alpha, and a curve x1, y1, x2 and y2.")
+            note("hold:TOKEN=POINTS", "The same without letting go. key:escape puts the value back.")
+            note("pick:PART", "Choose a part of the window and list the tokens it uses. After knobs:pick this is a real press. pick:none goes back to all.")
+            note("aim:PART", "After knobs:pick, rest the pointer on a part to outline it.")
+            note("filter:TEXT", "Type into the filter. It searches every token.")
         ]
-        names: []
-        errors: [refusal(3, "no_such_token", "No token has that name.")]
+        names: [
+            note("knobs.pick, undo, reset, copy, all or filter", "A button at the top of the knobs panel, the way back to all tokens, or the filter.")
+            note("knobs.FAMILY", "A group's heading, such as knobs.space. knobs.unused is the tokens this screen does not use.")
+            note("knob.TOKEN", "A token's row, such as knob.space_2. An open colour adds knob.TOKEN.hue and the like.")
+        ]
+        errors: [refusal(3, "no_such_token", "No token has that name."), refusal(4, "not_picking", "The pointer is not choosing a part.")]
     }
 }
 
-pub fn Knobs.hear<S: wlkr_ui.Side>(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk, side: S) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     let colon = text.find(":") ?? text.len()
     let kind = text[0..colon].clone()
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
     let dark = desk.live.frame.theme.dark
+    k.panel.ready()
     match kind {
-        "knobs" => k.work(rest, mut desk, side)?
+        "knobs" => k.work(rest, mut desk)?
         "knob" => k.turn(rest, dark)?
-        "pick" => k.pick(rest, desk.live)?
+        "drag" | "hold" => k.play(kind, rest, mut desk)?
+        "pick" => k.pick(rest, mut desk)?
+        "aim" => k.point_at(rest, false, mut desk)?
+        "over" | "take" => k.look(rest, kind == "take", desk)?
+        "filter" => k.sift(rest, mut desk)
+        "pull" => k.pulled(rest, dark)
+        "nudge" => k.step(rest, dark, desk.w.now_ns)
+        "open" => k.open_line(rest)
+        "go" => k.go(rest, mut desk)
+        "find" => desk.live.frame.goal = filter_id()
+        "hush" => k.copied = false
         _ => fail wrong(2, "bad_step", "\"$text\" is not something the knobs do.")
     }
-    desk.dress(k.now.light.clone(), k.now.dark.clone())?
+    if alike(k.now.light, desk.live.light) && alike(k.now.dark, desk.live.dark) { desk.w.invalidate() } else { desk.dress(k.now.light.clone(), k.now.dark.clone())? }
 }
 
-fn Knobs.work<S: wlkr_ui.Side>(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk, side: S) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     match what {
         "open" | "close" => {
             k.open = what == "open"
-            desk.widen(if k.open { k.base.light.prism.layout_panel_w } else { 0.0 }, side)
+            k.rest()
+            k.panel.stale = true
+            if !k.open { k.leave(mut desk) }
+            desk.widen(if k.open { k.base.light.prism.layout_panel_w } else { 0.0 }, k)
         }
         "undo" => { let _ = k.undo() }
         "redo" => { let _ = k.redo() }
         "reset" => { let _ = k.reset() }
-        "copy" => {
-            k.copied = true
-            if desk.order.verb is .Open { let _ = desk.sh.clipboard_write(k.paste()) }
+        "pick" => {
+            k.show(mut desk)
+            k.panel.picking = true
         }
-        _ => fail wrong(2, "bad_value", "The step \"knobs:$what\" should be knobs:open, close, undo, redo, reset or copy.")
+        "rest" => k.rest()
+        "copy" => {
+            if desk.order.verb is .Open && !desk.sh.clipboard_write(k.paste()) { return }
+            k.copied = true
+            let later = ui.Cmds.new<wlkr_ui.Event>()
+            later.after(std.time.millis((k.base.light.native.landing_s * MILLIS.to_f32()).to_i64()), .Ask("hush:copy"))
+            ui.dispatch_enqueue(mut desk.w, move later)
+        }
+        _ => fail wrong(2, "bad_value", "The step \"knobs:$what\" should be knobs:open, close, undo, redo, reset, copy, pick or rest.")
     }
 }
 
-fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live) fails { wlkr_ui.Fault } {
+fn Knobs.show(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } {
+    if k.open { return }
+    k.open = true
+    k.panel.stale = true
+    desk.widen(k.base.light.prism.layout_panel_w, k)
+}
+
+fn Knobs.rest(mut k: wlkr_knobs.Knobs) {
+    k.panel.picking = false
+    k.panel.aim = .None
+}
+
+fn Knobs.leave(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
+    k.drop()
+    desk.live.frame.extra = []
+    desk.live.frame.extra_list = ui.NO_KEY
+    k.panel.focus = ui.NO_KEY
+}
+
+fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
     if word == "none" {
         k.target = ""
         k.uses = []
+        k.panel.stale = true
         return
     }
-    let all = parts(l)
-    for p in all {
+    if k.panel.picking {
+        k.point_at(word, true, mut desk)?
+        return
+    }
+    k.choose(word, desk.live)?
+}
+
+fn no_part(l: wlkr_ui.Live, word: str) -> wlkr_ui.Fault {
+    wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is called \"$word\".", names: [p.name.clone() for p in parts(l)] }
+}
+
+fn Knobs.choose(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live) fails { wlkr_ui.Fault } {
+    for p in parts(l) {
         if p.name != word { continue }
         k.target = word.clone()
         k.uses = uses(l, p)
+        k.panel.filter = ""
+        k.panel.at = .None
+        k.panel.stale = true
         return
     }
-    fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is called \"$word\".", names: [p.name.clone() for p in all] }
+    fail no_part(l, word)
 }
+
+fn Knobs.point_at(mut k: wlkr_knobs.Knobs, word: str, press: bool, mut desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
+    if !k.panel.picking { fail wrong(4, "not_picking", "Start with knobs:pick, then aim at \"$word\".") }
+    let .Some((x, y)) = spot_of(desk.live, desk.w, word) else { fail no_part(desk.live, word) }
+    desk.play([.Move { x, y }])
+    if press { desk.play([.Down { x, y }, .Up { x, y }, .Move { x: -1.0, y: -1.0 }]) }
+}
+
+fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
+    if !k.panel.picking { return }
+    let sides = text.split(",")
+    k.panel.aim = if sides.len() == 2 { aimed(desk.live, desk.w, share_of(sides[0]), share_of(sides[1])) } else { .None }
+    if !take { return }
+    if k.panel.aim is .Some(a) {
+        let name = a.name.clone()
+        k.rest()
+        k.choose(name, desk.live)?
+    }
+}
+
+fn Knobs.sift(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
+    if k.panel.filter == text { return }
+    k.panel.filter = text.clone()
+    k.panel.at = .None
+    k.panel.stale = true
+    if desk.w.scroll_range_of(list_id()) is .Some(range) { let _ = desk.w.eph.scroll_by(list_id(), -(desk.w.scroll_of(list_id())), range.most, desk.w.now_ns) }
+}
+
+priv fn share_of(text: str) -> f32 { (std.num.parse_f64(text) catch { std.Malformed { .. } => 0.0 }).to_f32() }
+
+fn Knobs.pulled(mut k: wlkr_knobs.Knobs, text: str, dark: bool) {
+    let words = text.split(":")
+    let .Some(d) = k.dial(words[0]) else { return }
+    if words[1] == "start" {
+        k.panel.at = .Some(.Dial(d))
+        k.pull(dark, d)
+        return
+    }
+    if k.held is .Some(h) && h.dial == d { } else { return }
+    match words[1] {
+        "rest" => if k.held is .Some(h) && h.moved { k.move_to(0.0) }
+        "move" => k.move_to(share_of(words[2]))
+        "end" => {
+            let moved = k.held is .Some(h) && h.moved
+            if moved { k.move_to(share_of(words[2])) } else if d.part == 0 && !(worth(k.base.light, d.at) is .Number(_)) { k.spread(d.at) } else { k.jump_to(share_of(words[3])) }
+            k.drop()
+        }
+        _ => k.let_go()
+    }
+}
+
+fn Knobs.step(mut k: wlkr_knobs.Knobs, text: str, dark: bool, now_ns: u64) {
+    let words = text.split(":")
+    let by = share_of(words[1])
+    if k.dial(words[0]) is .Some(d) {
+        if d.part > 0 || !(worth(k.base.light, d.at) is .Curve(_)) { k.nudge(dark, d, by, now_ns) }
+        return
+    }
+    if head_of(words[0]) is .Some(i) { k.fold(i, by < 0.0) }
+}
+
+priv fn head_of(word: str) -> Option<u64> { if word.starts_with("head.") { (try std.num.parse_u64(word["head.".len()..])).ok() } else { .None } }
+
+fn Knobs.open_line(mut k: wlkr_knobs.Knobs, word: str) {
+    if k.dial(word) is .Some(d) {
+        k.panel.at = .Some(.Dial(d))
+        if d.part == 0 { k.spread(d.at) }
+        return
+    }
+    if head_of(word) is .Some(i) {
+        k.panel.at = .Some(.Head(i))
+        k.fold(i, !k.panel.shut.contains(i))
+    }
+}
+
+fn Knobs.go(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
+    if k.panel.lines.is_empty() { return }
+    let now = k.panel.at ?? k.panel.lines[0]
+    let to = if text == "first" { k.panel.lines[0] } else { k.beside(now, share_of(text).to_i64()) }
+    k.panel.at = .Some(to)
+    k.panel.stale = true
+    desk.live.frame.goal = line_id(k, to)
+}
+
+fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.Desk) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+    let cut = text.find("=") ?? text.len()
+    let word = text[0..cut].clone()
+    let .Some(d) = k.dial(word.replace("-", "_")) else { fail no_token(word) }
+    let far: Option<f64> = if cut < text.len() { (try std.num.parse_f64(text[cut + 1..])).ok() } else { .None }
+    let .Some(points) = far else { fail wrong(2, "bad_value", "The step \"$kind:$text\" should be $kind:TOKEN=POINTS.") }
+    if worth(k.base.light, d.at) is .Curve(_) && d.part == 0 { fail wrong(4, "not_pressable", "\"$word\" is a curve. Drag one of its numbers, such as $word.x1.") }
+    k.show(mut desk)
+    k.learn(desk.live)
+    k.reveal(d)
+    let id = line_id(k, .Dial(d))
+    let ready = !k.panel.stale && wlkr_ui.bring(desk.live.win, desk.live.frame, mut desk.w, id) is .Here
+    if !ready {
+        k.panel.tries += 1
+        if k.panel.tries > MOST_TRIES { fail wrong(4, "not_pressable", "\"$word\" does not come into view.") }
+        desk.live.asks.push("$kind:$text")
+        return
+    }
+    k.panel.tries = 0
+    let .Some(r) = desk.w.rect_of(id) else { fail wrong(4, "not_pressable", "\"$word\" is listed but not drawn.") }
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    desk.play([.Move { x, y }, .Down { x, y }])
+    for i in 1..=MOVES { desk.play([.Move { x: x + points.to_f32() * i.to_f32() / MOVES.to_f32(), y }]) }
+    if kind == "drag" { desk.play([.Up { x: x + points.to_f32(), y }, .Move { x: -1.0, y: -1.0 }]) }
+}
+
+const MOVES: u64 = 8
+const MOST_TRIES: u64 = 240
+
+fn no_token(word: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit: 3, code: "no_such_token", message: "No token is called \"$word\". Run tokens to list them." } }
 
 fn Knobs.turn(mut k: wlkr_knobs.Knobs, text: str, dark: bool) fails { wlkr_ui.Fault } {
     let cut = text.find("=") ?? text.len()
     let word = text[0..cut].clone()
-    let .Some(at) = find(word) else {
-        fail wlkr_ui.Fault { exit: 3, code: "no_such_token", message: "No token is called \"$word\". Run tokens to list them." }
-    }
+    let .Some(at) = find(word) else { fail no_token(word) }
     if cut == text.len() { fail wrong(2, "bad_value", "The step \"knob:$text\" should be knob:TOKEN=VALUE.") }
     let value = text[cut + 1..].clone()
     let was = k.was(dark, at)

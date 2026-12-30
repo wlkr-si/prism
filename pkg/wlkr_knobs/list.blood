@@ -1,0 +1,178 @@
+namespace wlkr_knobs
+
+@derive(Copy, Eq)
+pub enum Line {
+    Head(u64)
+    Dial(wlkr_knobs.Dial)
+}
+
+pub struct Panel {
+    pub filter: str = ""
+    pub families: Vec<str> = []
+    pub homes: Vec<u64> = []
+    pub shut: Vec<u64> = []
+    pub spread: Option<u64> = .None
+    pub lines: Vec<wlkr_knobs.Line> = []
+    pub at: Option<wlkr_knobs.Line> = .None
+    pub stale: bool = true
+    pub screen: str = ""
+    pub seen: Vec<bool> = []
+    pub known: Vec<wlkr_knobs.Known> = []
+    pub picking: bool = false
+    pub aim: Option<wlkr_knobs.Aim> = .None
+    pub focus: ui.Id = ui.NO_KEY
+    pub tries: u64 = 0
+    pub lift: Option<wlkr_knobs.Line> = .None
+}
+
+pub struct Known {
+    pub screen: str
+    pub seen: Vec<bool>
+}
+
+pub struct Aim {
+    pub name: str
+    pub rect: ui.Rect
+}
+
+const OTHER: str = "other"
+
+priv fn first_word(at: u64) -> str {
+    if home(at) is .Native { return "native" }
+    let word = name(at)
+    word[0..word.find("_") ?? word.len()].clone()
+}
+
+priv fn family(at: u64) -> str {
+    let own = first_word(at)
+    for i in 0..count() { if i != at && first_word(i) == own { return own } }
+    OTHER.clone()
+}
+
+fn families() -> Vec<str> {
+    let out: Vec<str> = []
+    let last: Vec<str> = []
+    for at in 0..count() {
+        let f = family(at)
+        if out.contains(f) || last.contains(f) { continue }
+        if f == OTHER || home(at) is .Native { last.push(move f) } else { out.push(move f) }
+    }
+    for f in last { out.push(f.clone()) }
+    out
+}
+
+fn Panel.ready(mut p: wlkr_knobs.Panel) {
+    if !p.families.is_empty() { return }
+    p.families = families()
+    p.shut = [p.families.len()]
+    for at in 0..count() {
+        let own = family(at)
+        p.homes.push(p.families.find_index({ f => f == own }) ?? 0)
+    }
+}
+
+fn Panel.title(p: wlkr_knobs.Panel, head: u64) -> str {
+    if head >= p.families.len() { return "Not on this screen" }
+    let word = p.families[head]
+    "${std.text.upper(word[0..1])}${word[1..]}"
+}
+
+fn line_key(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line) -> str {
+    match line {
+        .Head(i) => "head.$i"
+        .Dial(d) => k.word(d)
+    }
+}
+
+fn line_name(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line) -> str {
+    match line {
+        .Head(i) => "knobs.${if i < k.panel.families.len() { k.panel.families[i].clone() } else { "unused" }}"
+        .Dial(d) => "knob.${k.word(d)}"
+    }
+}
+
+fn side_id() -> ui.Id { ui.key("window").child("knobs").child("side") }
+
+fn list_id() -> ui.Id { side_id().child("list") }
+
+fn line_id(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line) -> ui.Id { list_id().child("lines").child(line_key(k, line)) }
+
+fn tool_id(name: str) -> ui.Id { side_id().child("head").child(name) }
+
+fn filter_id() -> ui.Id { side_id().child("filter").child("ask").child("field") }
+
+priv fn plain(text: str) -> str { std.text.ascii_lower_str(text).replace("_", "-") }
+
+fn matches(at: u64, filter: str) -> bool {
+    let own = plain(name(at))
+    for term in filter.split(" ") { if !own.contains(plain(term)) { return false } }
+    true
+}
+
+fn Knobs.is_used(k: wlkr_knobs.Knobs, at: u64) -> bool { k.panel.seen.is_empty() || k.panel.seen[at] }
+
+priv fn Knobs.push_token(k: wlkr_knobs.Knobs, at: u64, mut out: Vec<wlkr_knobs.Line>) {
+    out.push(.Dial(Dial.whole(at)))
+    if k.panel.spread == .Some(at) { for part in 1..=4u64 { out.push(.Dial(wlkr_knobs.Dial { at, part })) } }
+}
+
+fn Knobs.lines(k: wlkr_knobs.Knobs) -> Vec<wlkr_knobs.Line> {
+    let p = k.panel
+    let out: Vec<wlkr_knobs.Line> = []
+    if !p.filter.trim().is_empty() {
+        for at in 0..count() { if matches(at, p.filter.trim()) { k.push_token(at, mut out) } }
+        return out
+    }
+    if !k.target.is_empty() {
+        for at in k.uses { k.push_token(at, mut out) }
+        return out
+    }
+    for i in 0..=p.families.len() {
+        let rest = i == p.families.len()
+        let own = [at for at in 0..count() if k.is_used(at) != rest && (rest || p.homes[at] == i)]
+        if own.is_empty() { continue }
+        out.push(.Head(i))
+        if !p.shut.contains(i) { for at in own { k.push_token(at, mut out) } }
+    }
+    out
+}
+
+fn Knobs.fold(mut k: wlkr_knobs.Knobs, head: u64, shut: bool) {
+    if k.panel.shut.contains(head) == shut { return }
+    if shut { k.panel.shut.push(head) } else { k.panel.shut.retain { i => i != head } }
+    k.panel.lift = if shut { .None } else { .Some(.Head(head)) }
+    k.panel.stale = true
+}
+
+fn Knobs.spread(mut k: wlkr_knobs.Knobs, at: u64) {
+    if worth(k.base.light, at) is .Number(_) { return }
+    let open = k.panel.spread == .Some(at)
+    k.panel.spread = if open { .None } else { .Some(at) }
+    k.panel.lift = if open { .None } else { .Some(.Dial(Dial.whole(at))) }
+    k.panel.stale = true
+}
+
+fn Knobs.reveal(mut k: wlkr_knobs.Knobs, d: wlkr_knobs.Dial) {
+    if d.part > 0 && k.panel.spread != .Some(d.at) { k.spread(d.at) }
+    if k.lines().contains(.Dial(d)) { return }
+    k.panel.filter = ""
+    k.target = ""
+    k.uses = []
+    k.panel.stale = true
+    k.fold(if k.is_used(d.at) { k.panel.homes[d.at] } else { k.panel.families.len() }, false)
+}
+
+fn under_line(line: wlkr_knobs.Line, next: wlkr_knobs.Line) -> bool {
+    match (line, next) {
+        (_, .Head(_)) => false
+        (.Head(_), _) => true
+        (.Dial(d), .Dial(n)) => n.at == d.at && n.part > 0
+    }
+}
+
+fn Knobs.beside(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line, by: i64) -> wlkr_knobs.Line {
+    let all = k.panel.lines
+    if all.is_empty() { return line }
+    let at = all.find_index({ l => l == line }) ?? 0
+    all[std.num.clamp(at.to_i64() + by, 0, all.len().to_i64() - 1).to_u64()]
+}
