@@ -384,8 +384,10 @@ priv fn filled(mut out: Vec<u64>, decl: ui.engine.Decl, at: u64, wide: bool) {
     loop (i: u64 = at) {
         if decl.parent[i] == ui.NO_NODE { break }
         let up = decl.parent[i].to_u64()
-        around.push(bits(if wide { decl.pad[up].left } else { decl.pad[up].top }))
-        around.push(bits(if wide { decl.pad[up].right } else { decl.pad[up].bottom }))
+        for pad in [decl.pad[up], decl.styles[decl.style[up].to_u64()].pad] {
+            around.push(bits(if wide { pad.left } else { pad.top }))
+            around.push(bits(if wide { pad.right } else { pad.bottom }))
+        }
         if across_or_down(decl, up, wide) is .Fixed { pt } {
             around.push(bits(pt))
             for x in around { out.push(x) }
