@@ -142,7 +142,7 @@ fn Knobs.point_at(mut k: wlkr_knobs.Knobs, word: str, press: bool, mut desk: wlk
 fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
     if !k.panel.picking { return }
     let sides = text.split(",")
-    k.panel.aim = if sides.len() == 2 { under(desk.live, desk.w, share_of(sides[0]), share_of(sides[1])) } else { .None }
+    k.panel.aim = if sides.len() == 2 { aimed(desk.live, desk.w, share_of(sides[0]), share_of(sides[1])) } else { .None }
     if !take { return }
     if k.panel.aim is .Some(a) {
         let name = a.name.clone()

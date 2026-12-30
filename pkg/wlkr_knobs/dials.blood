@@ -17,14 +17,14 @@ const LIGHT: u64 = 1
 const CHROMA: u64 = 2
 const HUE: u64 = 3
 const CLEAR: u64 = 4
-const SHADES: [str; 4] = ["lightness", "chroma", "hue", "alpha"]
-const POINTS: [str; 4] = ["x1", "y1", "x2", "y2"]
+const INK_PARTS: [str; 4] = ["lightness", "chroma", "hue", "alpha"]
+const CURVE_PARTS: [str; 4] = ["x1", "y1", "x2", "y2"]
 const TENTHS: u64 = 10
 const GRADES: (u64, u64) = (100, 900)
 
 pub fn Dial.whole(at: u64) -> wlkr_knobs.Dial { wlkr_knobs.Dial { at, part: 0 } }
 
-fn part_word(w: wlkr_ui.Worth, part: u64) -> str { if w is .Colour(_) { SHADES[part - 1].clone() } else { POINTS[part - 1].clone() } }
+fn part_word(w: wlkr_ui.Worth, part: u64) -> str { if w is .Colour(_) { INK_PARTS[part - 1].clone() } else { CURVE_PARTS[part - 1].clone() } }
 
 pub fn Knobs.word(k: wlkr_knobs.Knobs, d: wlkr_knobs.Dial) -> str {
     if d.part == 0 { return name(d.at) }

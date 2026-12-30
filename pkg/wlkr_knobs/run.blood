@@ -50,7 +50,7 @@ fn Knobs.learn(mut k: wlkr_knobs.Knobs, l: wlkr_ui.Live) {
 }
 
 fn Knobs.keep_up(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
-    if k.held.is_none() && (k.panel.screen.is_empty() || k.knows(desk.live) || !desk.w.wants_frame()) { k.learn(desk.live) }
+    if k.held.is_none() && (k.knows(desk.live) || !desk.w.wants_frame() || (k.panel.screen.is_empty() && !(desk.order.verb is .Open))) { k.learn(desk.live) }
     let focus = desk.live.frame.focus
     if focus != k.panel.focus {
         k.panel.focus = focus

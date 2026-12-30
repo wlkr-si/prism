@@ -45,7 +45,7 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
     }
 }
 
-fn under(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, x: f32, y: f32) -> Option<wlkr_knobs.Aim> {
+fn aimed(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, x: f32, y: f32) -> Option<wlkr_knobs.Aim> {
     let best: Option<wlkr_knobs.Aim> = .None
     let least = std.f32.INFINITY
     for part in parts(l) {
@@ -73,7 +73,7 @@ fn spot_of(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, name: str) -> Option
             for along in 1..SPOTS {
                 let x = r.x + r.w * along.to_f32() / SPOTS.to_f32()
                 let y = r.y + r.h * down.to_f32() / SPOTS.to_f32()
-                if under(l, scene, x, y) is .Some(a) && a.name == name { return .Some((x, y)) }
+                if aimed(l, scene, x, y) is .Some(a) && a.name == name { return .Some((x, y)) }
             }
         }
     }
