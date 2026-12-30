@@ -1,0 +1,307 @@
+namespace wlkr_ui
+
+pub extern service Mac {
+    fn dark() -> u64 = "wlkr_ui_system_dark"
+    fn still() -> u64 = "wlkr_ui_reduced_motion"
+}
+
+pub struct Live {
+    pub win: wlkr_ui.Window
+    pub frame: wlkr_ui.Frame
+    pub changes: Vec<wlkr_ui.Change> = []
+}
+
+pub struct Desk {
+    pub live: wlkr_ui.Live
+    pub sh: ui.Window
+    pub w: ui.Scene<wlkr_ui.Event>
+    pub order: wlkr_ui.Order
+    pub drive: wlkr_ui.Drive = wlkr_ui.Drive {}
+    pub stale: bool = true
+    pub running: bool = true
+    pub fault: Option<wlkr_ui.Fault> = .None
+}
+
+pub struct Fault {
+    pub exit: u8
+    pub code: str
+    pub message: str
+    pub names: Vec<str> = []
+}
+
+pub struct Assets {
+    pub dir: str
+    pub icon: image.Image
+}
+
+@derive(Copy)
+pub struct After {
+    pub focus: ui.Id = ui.NO_KEY
+    pub again: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Brought { Here, Moving, Gone }
+
+const FACES: [str; 3] = ["Geist-Regular.ttf", "Geist-Medium.ttf", "Geist-SemiBold.ttf"]
+
+pub fn Assets.read(icon: str) -> wlkr_ui.Assets needs { std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
+    let dir = try {
+        std.path.join(std.path.parent(std.path.parent(std.sys.Process.self_path()?)?)?, "Resources")
+    } catch {
+        std.sys.IoError { .. } | NotFound {} => fail wlkr_ui.Fault { exit: 1, code: "no_resources", message: "Cannot find this app's own Resources folder. Run it from inside its bundle." }
+    }
+    for face in FACES {
+        if !(std.sys.Fs.exists("$dir/$face") ?? false) { fail wlkr_ui.Fault { exit: 1, code: "missing_font", message: "The font $face is missing from $dir." } }
+    }
+    let bytes = try { std.sys.Fs.read("$dir/$icon")? } catch {
+        std.sys.IoError { .. } => fail wlkr_ui.Fault { exit: 1, code: "missing_icon", message: "The icon $icon is missing from $dir." }
+    }
+    let picture = try { image.decode(bytes, image.Caps.default())? } catch {
+        _ => fail wlkr_ui.Fault { exit: 1, code: "bad_icon", message: "The icon $icon is not a picture this app can read." }
+    }
+    wlkr_ui.Assets { dir, icon: move picture }
+}
+
+pub fn Assets.load(a: wlkr_ui.Assets, mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+    for i in 0..FACES.len() {
+        if !sh.font(wlkr_ui.REGULAR + i.to_u8(), "${a.dir}/${FACES[i]}", 0u8) {
+            fail wlkr_ui.Fault { exit: 1, code: "bad_font", message: "macOS cannot read the font ${FACES[i]} in ${a.dir}." }
+        }
+    }
+    let icon = sh.upload_image(a.icon.pixels, a.icon.w.to_u64(), a.icon.h.to_u64())
+    if icon.is_none() { fail wlkr_ui.Fault { exit: 1, code: "bad_icon", message: "The window cannot hold the icon." } }
+    icon
+}
+
+pub fn is_dark(a: wlkr_ui.Appearance, system: bool) -> bool {
+    match a {
+        .Light => false
+        .Dark => true
+        .System => system
+    }
+}
+
+fn chrome(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
+
+pub fn under(win: wlkr_ui.Window, mut f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
+    let query = std.mem.take(mut f.query)
+    let menu = std.mem.take(mut f.menu)
+    let all = wlkr_ui.stops(win, f)
+    f.query = move query
+    f.menu = move menu
+    all
+}
+
+fn anchor(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>) {
+    let name = f.menu.clone() ?? return
+    for stop in wlkr_ui.under(win, mut f) {
+        if stop.name == name && w.rect_of(stop.id) is .Some(r) && r != f.anchor {
+            f.anchor = r
+            w.invalidate()
+        }
+    }
+}
+
+pub fn ready(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>, mut sh: ui.Window, system: bool) needs { ui.WindowHost } {
+    let dark = wlkr_ui.is_dark(win.appearance, system)
+    if dark != f.theme.dark {
+        f.theme = wlkr_ui.Theme.of(dark)
+        let _ = sh.set_theme(chrome(dark))
+        w.invalidate()
+    }
+    anchor(win, mut f, mut w)
+}
+
+fn band(win: wlkr_ui.Window, f: wlkr_ui.Frame, w: ui.Scene<wlkr_ui.Event>) -> Option<(f32, f32)> {
+    let .Some(view) = w.rect_of(wlkr_ui.page_id(win, f.tab)) else { return .None }
+    let panel = w.rect_of(ui.key("window").child("panel")) ?? view
+    .Some((std.num.max(view.y, panel.y + f.theme.native.header_h), view.y + view.h))
+}
+
+fn within(w: ui.Scene<wlkr_ui.Event>, id: ui.Id, page: ui.Id) -> bool {
+    let decl = w.slab.v.decl
+    let .Some(at) = decl.find(id) else { return false }
+    loop (i: u32 = at) {
+        let up = decl.parent[i.to_u64()]
+        if up == ui.NO_NODE { break false }
+        if decl.id[up.to_u64()] == page { break true }
+        continue(up)
+    }
+}
+
+pub fn bring(win: wlkr_ui.Window, f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>, id: ui.Id) -> wlkr_ui.Brought {
+    let page = wlkr_ui.page_id(win, f.tab)
+    let .Some(r) = w.rect_of(id) else { return .Gone }
+    if !within(w, id, page) { return .Here }
+    let .Some(range) = w.scroll_range_of(page) else { return .Here }
+    let .Some((from, end)) = band(win, f, w) else { return .Here }
+    let gap = f.theme.prism.space_4
+    let top = from + gap
+    let foot = end - gap
+    let to = w.scroll_of(page)
+    let y = r.y + w.eph.scroll_at(page, w.now_ns).x - to
+    let by = if y < top { y - top } else if y + r.h > foot { std.num.min(y + r.h - foot, y - top) } else { 0.0 }
+    let dy = std.num.clamp(to + by, 0.0, range.most) - to
+    if dy.abs() >= 1.0 && w.eph.scroll_wheel_notch(page, dy, range.most, w.now_ns) {
+        w.invalidate()
+        return .Moving
+    }
+    if w.eph.scroll_busy(w.now_ns) { .Moving } else { .Here }
+}
+
+pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>) -> wlkr_ui.After {
+    let after = wlkr_ui.After {}
+    let page = wlkr_ui.page_id(win, f.tab)
+    if f.nudge != 0.0 {
+        if w.scroll_range_of(page) is .Some(range) && band(win, f, w) is .Some((from, end)) {
+            let by = f.nudge * (end - from - f.theme.native.row_h)
+            after.again = w.eph.scroll_wheel_notch(page, by, range.most, w.now_ns)
+        }
+        f.nudge = 0.0
+    }
+    if !f.goal.is_none() {
+        match wlkr_ui.bring(win, f, mut w, f.goal) {
+            .Here => {
+                after.focus = f.goal
+                f.goal = ui.NO_KEY
+            }
+            .Moving => {}
+            .Gone => f.goal = ui.NO_KEY
+        }
+    }
+    let focus = if w.focus_visible() { w.focused() } else { ui.NO_KEY }
+    let scrolled = w.eph.scroll_at(page, w.now_ns).x > 0.0
+    if focus != f.focus || scrolled != f.scrolled {
+        f.focus = focus
+        f.scrolled = scrolled
+        after.again = true
+    }
+    anchor(win, mut f, mut w)
+    if after.again { w.invalidate() }
+    after
+}
+
+@inline
+pub fn main<S>(
+    move app: S,
+    describe: |S| -> wlkr_ui.Window from {},
+    change: |mut S, move wlkr_ui.Change| -> (),
+) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let desk = wlkr_ui.Desk.new(std.os.args())
+    while desk.running {
+        for c in move desk.due() { change(mut app, move c) }
+        if desk.stale { desk.show(describe(app)) }
+        desk.turn()
+    }
+    desk.finish()
+}
+
+pub fn Desk.new(args: Vec<str>) -> wlkr_ui.Desk {
+    let empty = wlkr_ui.Window { name: "", version: "", credit: "", icon: "", tabs: [] }
+    let fault: Option<wlkr_ui.Fault> = .None
+    let told = match wlkr_ui.Order.read(args) {
+        .Ok(o) => move o
+        .Err(e) => {
+            fault = .Some(move e)
+            wlkr_ui.Order { json: args.contains("--json"), ..wlkr_ui.Order.of(.Help) }
+        }
+    }
+    let offscreen = told.verb is .Shot | .Status
+    let scene = ui.Scene.open<wlkr_ui.Event>(256, told.w, told.h)
+    wlkr_ui.Desk {
+        live: wlkr_ui.Live { win: move empty, frame: wlkr_ui.Frame { theme: wlkr_ui.Theme.of(false) } }
+        sh: ui.Window.headless(.Light)
+        w: move scene
+        running: fault.is_none() && (offscreen || told.verb is .Open)
+        order: move told
+        fault: move fault
+    }
+}
+
+pub fn Desk.due(mut d: wlkr_ui.Desk) -> Vec<wlkr_ui.Change> { std.mem.take(mut d.live.changes) }
+
+pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Process } {
+    d.live.win = move win
+    d.stale = false
+    d.w.invalidate()
+    if !d.sh.is_open() {
+        try { d.raise()? } catch {
+            e => {
+                d.fault = .Some(move e)
+                d.running = false
+            }
+        }
+    }
+}
+
+fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
+    let assets = wlkr_ui.Assets.read(d.live.win.icon)?
+    let dark = wlkr_ui.is_dark(d.live.win.appearance, d.system())
+    let native = d.live.frame.theme.native
+    let mode: ui.SurfaceMode = if d.order.verb is .Open {
+        .Standard { unified_toolbar: true, min_w_pt: native.window_min_w, min_h_pt: native.window_min_h }
+    } else { .Headless {} }
+    d.sh = ui.Window.open(d.order.w, d.order.h, d.live.win.name, chrome(dark), mode)
+    if !d.sh.is_open() { fail wlkr_ui.Fault { exit: 1, code: "no_window", message: "macOS did not open a window." } }
+    d.live.frame.theme = wlkr_ui.Theme.of(dark)
+    d.live.frame.icon = assets.load(mut d.sh)?
+}
+
+pub fn Desk.system(d: wlkr_ui.Desk) -> bool needs { wlkr_ui.Mac } {
+    if d.order.verb is .Open { wlkr_ui.Mac.dark() == 1 } else { d.drive.system }
+}
+
+pub fn Desk.turn(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac } {
+    if !d.running { return }
+    if d.order.verb is .Open {
+        d.w.prefer(if wlkr_ui.Mac.still() == 1 { .Reduced } else { .Full })
+        if !d.paint() { d.listen() }
+    } else {
+        match d.next() {
+            .Frame(now) => {
+                d.feed(.Tick { now_ns: now })
+                d.drive.again = d.paint()
+            }
+            .Feed(input) => d.feed(input)
+            .Done => d.running = false
+        }
+    }
+    d.stale = !d.live.changes.is_empty()
+}
+
+pub fn Desk.feed(mut d: wlkr_ui.Desk, input: ui.Input) {
+    d.w.input_with(mut d.live, input,
+        |l, mut v| wlkr_ui.draw(l.win, l.frame, mut v),
+        |mut l, move e, move cmds| {
+            if l.frame.on(l.win, move e, mut cmds) is .Some(c) { l.changes.push(move c) }
+            move cmds
+        })
+}
+
+fn Desk.paint(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost, wlkr_ui.Mac } {
+    let system = d.system()
+    wlkr_ui.ready(d.live.win, mut d.live.frame, mut d.w, mut d.sh, system)
+    let kind = d.w.step_host_with(d.live, mut d.sh, |l, mut v| wlkr_ui.draw(l.win, l.frame, mut v))
+    let active = d.w.wants_frame()
+    if !(d.order.verb is .Open) {
+        let _ = d.sh.present_offscreen(mut d.w, kind, active)
+    } else if !(kind is .Idle) || d.sh.has_pending_submit() || d.sh.needs_active_disarm(active) {
+        let _ = d.sh.present(mut d.w, kind, active)
+    }
+    let after = wlkr_ui.tend(d.live.win, mut d.live.frame, mut d.w)
+    if after.focus.is_none() { return after.again }
+    d.feed(.Focus { id: after.focus })
+    true
+}
+
+fn Desk.listen(mut d: wlkr_ui.Desk) needs { ui.WindowHost } {
+    let wait: u64 = if d.w.wants_frame() || d.sh.has_pending_submit() { 16 } else if d.live.win.appearance is .System { 1000 } else { 3_600_000 }
+    let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
+    d.running = d.sh.poll_inputs_with(wait, mut one, mut d.w, mut d.live, ui.OutlineText {},
+        |l, mut v| wlkr_ui.draw(l.win, l.frame, mut v),
+        |mut l, move e, move cmds| {
+            if l.frame.on(l.win, move e, mut cmds) is .Some(c) { l.changes.push(move c) }
+            move cmds
+        })
+}
