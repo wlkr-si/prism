@@ -1,6 +1,6 @@
 namespace prism
 
-pub const PRISM_SOURCE: str = "3606b59c831c5e6ddf86af3983c20f2754d79e3a9c0700da45492848fb873ff9"
+pub const PRISM_SOURCE: str = "284c54db60b447a95668708c02357074ff296b083d2a42e9e0b10a69a54c43ee"
 
 @derive(prism.Tokens)
 pub struct Values {

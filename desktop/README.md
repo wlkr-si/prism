@@ -295,7 +295,7 @@ tools/knobs tokens --json pick:login knob:duration_fast=300ms
 
 - Drag anywhere on a number or a colour. A colour or a curve opens when you press it, and a curve's four numbers drag. Right click puts one token back.
 - The target picks a part of the window and lists only the tokens it uses.
-- Copy gives the changed tokens as text for `tokens.ts` or `native.blood`. A Prism token belongs to [wlkr/ui](https://github.com/wlkr-si/ui), so its change is a proposal.
+- Copy gives the changed tokens as text for `values/tokens.ts` or `native.blood`. The web is made from `values/tokens.ts` too, so a change there is a proposal.
 - Control Option Command K hides and shows the panel.
 
 An app gets the panel from a second `main` that calls `prism_knobs.main` where the first calls `prism.main`, or `prism_knobs.run` for `prism.run`. See [demo/knobs.blood](demo/knobs.blood).
@@ -321,10 +321,10 @@ It exits 0 when there is nothing to name and 1 when there is. An app gets the sa
 
 ## Look after it
 
-How it should look, and why, is in [DESIGN.md](DESIGN.md).
+How it should look, and why, is in [DESIGN.md](DESIGN.md). Run every command on this page from `desktop/`.
 
 ```sh
-node tools/tokens.mjs    # regenerate pkg/prism/tokens.blood from ../values/tokens.ts, run inside desktop/
+node tools/tokens.mjs    # regenerate pkg/prism/tokens.blood from ../values/tokens.ts
 node tools/check.mjs     # no raw colours, sizes or timings in the code
 node tools/check.mjs ../my-app/window                    # the same for an app's own files or folders
 blood check && blood lint
@@ -332,7 +332,7 @@ tools/corners            # corners nest, every press has a name and every name i
 demo/icon/make.sh        # icon.png and icon.icns from icon.svg
 ```
 
-The Blood version is pinned in `workspace.blood`.
+The Blood version is pinned in `workspace.blood` at the root of the repository.
 
 ## Not here yet
 

@@ -12,7 +12,7 @@ Every WLKR.SI Mac app starts from this window: a rail with search and tabs, one 
 - Light is designed first, and dark is finished before anything ships. (Prism)
 - Each rule names its source in brackets. "Ours" marks a choice made here that Shane has not ruled on, so it can still change.
 
-Values live in two files and nowhere else. `pkg/prism/tokens.blood` is generated from Prism's `tokens.ts`, so change Prism there and generate it again. `pkg/prism/native.blood` holds the sizes only a Mac window needs. This file uses their names and leaves the numbers to them. (Hex and Spaceman, asked for by Shane)
+Values live in two files and nowhere else. `pkg/prism/tokens.blood` is generated from `values/tokens.ts` at the root of this repository, so change Prism there and generate it again. `pkg/prism/native.blood` holds the sizes only a Mac window needs. This file uses their names and leaves the numbers to them. (Hex and Spaceman, asked for by Shane)
 
 ## Colors
 
@@ -207,7 +207,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 - The whole row of a number or a colour is the slider. It moves with the pointer, never jumps when grabbed, and stays where it is let go. One drag is one undo. (rune-knobs)
 - The panel lists the tokens it finds in the token structs. Never write a second list. (Ours)
 - The panel is drawn with the untouched tokens, so tuning cannot break the tool. (Ours)
-- What Copy gives for a Prism token is a proposal to wlkr/ui. Never write to that repository from here. (Shane's brief, 2026-12-30)
+- What Copy gives for a Prism token is a proposal for `values/tokens.ts`, which the web is made from too. Show Shane before you change it. (Shane's brief, 2026-12-30)
 
 ## Do's and Don'ts
 
