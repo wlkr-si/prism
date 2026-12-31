@@ -7,13 +7,15 @@ const local = { swatch: "36px", swatchWidth: "64px", strip: "56px", corner: "40p
 
 const styles = stylex.create({
   line: { display: "flex", alignItems: "center", gap: space[3] },
+  stack: { flexWrap: "wrap", rowGap: 0 },
   mode: { display: { default: "none", [media.railDown]: "block" }, color: color.contentSecondary, fontSize: text.sm, lineHeight: 1.4 },
   figure: { minWidth: local.figure },
+  frame: { flexShrink: 0, display: "block", borderRadius: radius.md },
   swatch: { display: "block", width: local.swatchWidth, height: local.swatch, borderRadius: radius.md, overflow: "hidden", backgroundColor: color.surfacePage },
   edge: { position: "relative", "::after": { content: "''", position: "absolute", inset: 0, borderRadius: "inherit", boxShadow: local.edge } },
   fill: { display: "block", width: "100%", height: "100%" },
   paint: (value: string) => ({ backgroundColor: value }),
-  number: { fontFamily: font.mono, fontSize: text.sm, whiteSpace: "nowrap" },
+  number: { fontFamily: font.mono, fontSize: text.sm, whiteSpace: { default: "nowrap", [media.railDown]: "normal" } },
   wrapped: { whiteSpace: "normal" },
   sized: (name: string) => ({ fontSize: name }),
   large: { display: "block", lineHeight: 1.1, letterSpacing: "-.035em", textWrap: "balance" },
@@ -25,9 +27,10 @@ const styles = stylex.create({
   corner: (round: string) => ({ borderRadius: round }),
   shape: { display: "block", width: local.corner, height: local.corner, backgroundColor: color.contentPrimary },
   control: (height: string) => ({ height }),
-  block: { display: "block", width: local.corner, marginBlockEnd: space[2], borderRadius: radius.md, backgroundColor: color.contentPrimary },
+  block: { display: "block", width: local.corner, borderRadius: radius.md, backgroundColor: color.contentPrimary },
   play: {
     display: "block",
+    flexShrink: 0,
     width: local.track,
     height: space[6],
     padding: 0,
@@ -71,13 +74,13 @@ export function specimen(cell: string, column: string, row: string[]): ReactNode
   if (colour && (column === "Light" || column === "Dark")) {
     const paint = colour[2] ? `color-mix(in srgb, ${colour[1]} ${colour[2]}%, transparent)` : colour[1]
     return <span {...stylex.props(styles.line)}>
-      <span className={column === "Light" ? "wlkr-light" : "wlkr-dark"}><span {...stylex.props(styles.swatch, styles.edge)}><span {...stylex.props(styles.fill, styles.paint(paint))} /></span></span>
+      <span {...stylex.props(styles.frame, styles.edge)}><span className={column === "Light" ? "wlkr-light" : "wlkr-dark"}><span {...stylex.props(styles.swatch)}><span {...stylex.props(styles.fill, styles.paint(paint))} /></span></span></span>
       <span><span aria-hidden="true" {...stylex.props(styles.mode)}>{column}</span>{number(cell)}</span>
     </span>
   }
   const name = token(row)
-  if (/^control-h-\*/.test(row[0].replace("`--wlkr-", "")) && /^\d+px$/.test(cell)) return <><span {...stylex.props(styles.block, styles.control(cell))} />{number(cell)}</>
-  if (/^\d+px$/.test(cell) && !name) return number(cell)
+  if (/^control-h-\*/.test(row[0].replace("`--wlkr-", "")) && /^\d+px$/.test(cell)) return <span {...stylex.props(styles.line)}><span {...stylex.props(styles.block, styles.control(cell))} />{number(cell)}</span>
+  if (/^\d+px/.test(cell) && !name) return number(cell)
   if (!name) return
   const value = `var(${name})`
   if (column === "For") {
@@ -89,7 +92,7 @@ export function specimen(cell: string, column: string, row: string[]): ReactNode
   if (column !== "Value") return
   if (/^--wlkr-space-/.test(name)) return <span {...stylex.props(styles.line)}><span {...stylex.props(styles.figure)}>{number(cell)}</span><span {...stylex.props(styles.length, styles.bar(value))} /></span>
   if (/^--wlkr-radius-/.test(name)) return <span {...stylex.props(styles.line)}><span {...stylex.props(styles.shape, styles.corner(value))} />{number(cell)}</span>
-  if (/^--wlkr-(duration|ease)-/.test(name)) return <span {...stylex.props(styles.line)}>
+  if (/^--wlkr-(duration|ease)-/.test(name)) return <span {...stylex.props(styles.line, styles.stack)}>
     <button type="button" aria-label={`Play ${name}`} {...stylex.props(styles.play)}><span {...stylex.props(styles.dot, /duration/.test(name) ? styles.timing(value, ease.out) : styles.timing(duration.slower, value))} /></button>
     {number(cell)}
   </span>

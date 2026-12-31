@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
 import type { Block } from "@/components/docs/markdown"
 import { CopyText } from "@/components/prism/copy"
-import { Scenes } from "@/components/prism/pictures"
+import { Icon, Scenes } from "@/components/prism/pictures"
 import { rich } from "@/components/prism/rich"
 import { Ramp, ramp } from "@/components/prism/specimens"
 import type { Section } from "@/lib/prism/outline"
@@ -27,9 +27,9 @@ const styles = stylex.create({
   far: { marginBlockStart: space[8] },
   quiet: { color: color.contentSecondary },
   caption: { margin: 0, color: color.contentSecondary, fontSize: text.md, lineHeight: local.close, textWrap: "pretty" },
-  h2: { margin: 0, marginBlockStart: space[20], fontSize: { default: text["3xl"], [media.railDown]: "26px" }, fontWeight: weight.semibold, lineHeight: 1.2, letterSpacing: local.head, textWrap: "balance", scrollMarginTop: space[20] },
+  h2: { margin: 0, marginBlockStart: space[20], fontSize: { default: text["3xl"], [media.railDown]: "26px" }, fontWeight: weight.semibold, lineHeight: 1.2, letterSpacing: local.head, textWrap: "balance", scrollMarginTop: space[6] },
   top: { marginBlockStart: 0 },
-  h3: { margin: 0, marginBlockStart: space[12], fontSize: text.xl, fontWeight: weight.semibold, lineHeight: 1.35, letterSpacing: local.sub, textWrap: "balance", scrollMarginTop: space[20] },
+  h3: { margin: 0, marginBlockStart: space[12], fontSize: text.xl, fontWeight: weight.semibold, lineHeight: 1.35, letterSpacing: local.sub, textWrap: "balance", scrollMarginTop: space[6] },
   list: { display: "grid", gap: space[3], margin: 0, paddingInlineStart: space[5], fontSize: text.lg, lineHeight: local.leading },
   item: { paddingInlineStart: space[1], textWrap: "pretty", "::marker": { color: color.contentSecondary, fontVariantNumeric: "tabular-nums" } },
   bullets: { listStyle: "disc" },
@@ -112,7 +112,7 @@ function List({ items, ordered, name, index }: { items: string[]; ordered: boole
 
 function Code({ language, code, index }: { language: string; code: string; index: number }) {
   if (language === "sh" && !code.includes("\n")) return <div {...stylex.props(styles.measure, gapFor(index))}><CopyCommand command={code} /></div>
-  return <div {...stylex.props(styles.pre, code.split("\n").some(line => line.length > 78) ? styles.wide : styles.measure, gapFor(index))}>
+  return <div {...stylex.props(styles.pre, code.split("\n").some(line => line.length > 81) ? styles.wide : styles.measure, gapFor(index))}>
     <pre tabIndex={0} {...stylex.props(styles.lines)}><code>{code}</code></pre>
     <div {...stylex.props(styles.copy)}><CopyText bare text={code} label="Copy code" done="Code copied." /></div>
   </div>
@@ -128,9 +128,12 @@ function Table({ head, rows, index, decorate }: { head: string[]; rows: string[]
       {row.map((cell, at) => {
         const Tag = at ? "td" : "th"
         const scenes = scenesIn(cell, row[0].replace(/\*\*|\[|\]\(.*\)/g, ""))
-        return <Tag key={at} role={at ? "cell" : "rowheader"} scope={at ? undefined : "row"} {...stylex.props(styles.td, !at && styles.name, !at && cell.startsWith("`--") && styles.token, /^#[0-9a-f]{6}/i.test(cell) && styles.half, decorate && styles.middle, !cell && styles.empty)}>
-          {scenes.length > 0 && <Scenes scenes={scenes} size="cell" />}
-          {decorate?.(cell, head[at], row) ?? rich(cell)}
+        const icon = scenes.length === 1 && scenes[0].day.src.includes("/icons/")
+        return <Tag key={at} role={at ? "cell" : "rowheader"} scope={at ? undefined : "row"} {...stylex.props(styles.td, !at && styles.name, !at && (cell.startsWith("`--") || row[0].replace(/\]\(.*\)/, "").length < 20) && styles.token, /^#[0-9a-f]{6}/i.test(cell) && styles.half, (decorate || row.some(text => text.includes("/icons/"))) && styles.middle, !cell && styles.empty)}>
+          {icon ? <Icon scene={scenes[0]}>{rich(cell)}</Icon> : <>
+            {scenes.length > 0 && <Scenes scenes={scenes} size="cell" />}
+            {decorate?.(cell, head[at], row) ?? rich(cell)}
+          </>}
         </Tag>
       })}
     </tr>)}</tbody>

@@ -10,8 +10,8 @@ const local = {
   reach: "58%",
   phone: "76%",
   band: "88px",
-  wait: "420ms",
-  draw: "900ms",
+  wait: "600ms",
+  draw: "800ms",
 }
 
 const angle = (index: number) => `calc(90deg + atan2(${(index - 2) * 20}cqh, 100cqw))`

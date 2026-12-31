@@ -3,7 +3,9 @@ import * as stylex from "@stylexjs/stylex"
 import type { Picture, Scene } from "@/lib/prism/pictures"
 import { color, media, radius, space } from "../../registry/wlkr/tokens.stylex"
 
-const heights = { large: 520, art: 460, row: 250, gallery: 260, cell: 112 }
+const heights = { large: 520, art: 460, row: 250, gallery: 260, cell: 180 }
+
+const local = { icon: "80px", drawn: "136px", pull: "-28px" }
 
 const styles = stylex.create({
   row: { display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: space[4], rowGap: space[10], margin: 0, padding: 0, listStyle: "none" },
@@ -15,11 +17,24 @@ const styles = stylex.create({
   day: { display: { default: "block", ":is(.dark *)": "none" } },
   night: { display: { default: "none", ":is(.dark *)": "block" } },
   always: { display: "block" },
+  icon: { display: "flex", alignItems: "center", gap: space[4] },
+  window: { flexShrink: 0, width: local.icon, height: local.icon, overflow: "hidden" },
+  drawn: { width: local.drawn, maxWidth: "none", margin: local.pull, borderRadius: 0, backgroundColor: "transparent" },
   cell: { marginBlockEnd: { default: space[2], [media.railDown]: space[3] } },
 })
 
-function Shot({ picture, shown }: { picture: Picture; shown: keyof Pick<typeof styles, "day" | "night" | "always"> }) {
-  return <img src={picture.src} width={picture.width} height={picture.height} alt={picture.alt} loading="lazy" decoding="async" {...stylex.props(styles.picture, styles[shown])} />
+function Shot({ picture, shown, icon = false }: { picture: Picture; shown: keyof Pick<typeof styles, "day" | "night" | "always">; icon?: boolean }) {
+  return <img src={picture.src} width={picture.width} height={picture.height} alt={picture.alt} loading="lazy" decoding="async" {...stylex.props(styles.picture, icon && styles.drawn, styles[shown])} />
+}
+
+export function Icon({ scene: { day, night }, children }: { scene: Scene; children: ReactNode }) {
+  return <div {...stylex.props(styles.icon)}>
+    <div {...stylex.props(styles.window)}>
+      <Shot icon picture={day} shown={night ? "day" : "always"} />
+      {night && <Shot icon picture={night} shown="night" />}
+    </div>
+    <div>{children}</div>
+  </div>
 }
 
 export function Scenes({ scenes, size, captions, after = false }: { scenes: Scene[]; size: keyof typeof heights; captions?: ReactNode[]; after?: boolean }) {

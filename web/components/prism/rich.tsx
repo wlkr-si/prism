@@ -23,6 +23,7 @@ const styles = stylex.create({
     transitionDuration: duration.fast,
     transitionTimingFunction: ease.out,
   },
+  whole: { whiteSpace: "nowrap" },
   code: { fontFamily: font.mono, fontSize: ".875em", overflowWrap: "anywhere" },
 })
 
@@ -37,7 +38,7 @@ export function rich(source: string): ReactNode[] {
   for (const match of source.matchAll(/`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g)) {
     if (match.index > last) out.push(source.slice(last, match.index))
     const key = out.length
-    if (match[1] !== undefined) out.push(<code key={key} {...stylex.props(styles.code)}>{match[1]}</code>)
+    if (match[1] !== undefined) out.push(<code key={key} {...stylex.props(styles.code, match[1].length < 32 && styles.whole)}>{match[1]}</code>)
     else if (match[2] !== undefined) out.push(<strong key={key} {...stylex.props(styles.strong)}>{rich(match[2])}</strong>)
     else out.push(<a key={key} href={hrefOf(match[4])} {...stylex.props(styles.link)}>{rich(match[3])}</a>)
     last = match.index + match[0].length
