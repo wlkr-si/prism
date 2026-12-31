@@ -37,7 +37,10 @@ const has = async (env: Env, address: URL) => (await env.ASSETS.fetch(new Reques
 async function forward(request: Request, url: URL, env: Env) {
   const page = url.pathname.replace(/\/$/, "").replace(/\.html$/, "").replace(/\/index$/, "")
   const target = page ? moved[page] ?? `${WEB}${page}` : url.searchParams.has("mask") ? `${WEB}/pixels` : "/prism"
-  if (!(await has(env, new URL(target, url)))) return env.ASSETS.fetch(request)
+  if (!(await has(env, new URL(target, url)))) {
+    const missing = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method }))
+    return new Response(missing.body, { status: 404, headers: missing.headers })
+  }
   return new Response(null, { status: 301, headers: { Location: `${HOME}${target}${url.search}`, "Cache-Control": freshness } })
 }
 
