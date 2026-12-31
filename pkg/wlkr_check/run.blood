@@ -10,6 +10,7 @@ pub struct Report {
     pub corners: Vec<wlkr_check.Broken>
     pub unnamed: Vec<wlkr_check.Unnamed>
     pub undrawn: Vec<wlkr_check.Unnamed>
+    pub clashes: Vec<wlkr_check.Unnamed>
     pub failed: Vec<str>
 }
 
@@ -20,6 +21,7 @@ priv struct Found {
     corners: Map<str, wlkr_check.Broken>
     unnamed: Map<str, wlkr_check.Unnamed>
     undrawn: Map<str, wlkr_check.Unnamed>
+    clashes: Map<str, wlkr_check.Unnamed>
     grown: Set<str>
     failed: Vec<str> = []
 }
@@ -41,6 +43,7 @@ priv fn watch(desk: wlkr_ui.Desk, p: wlkr_check.Plan, mut found: Found) {
     corners(shapes(desk.w), names, desk.w, steps, mut found.nestings, mut found.corners)
     presses(desk.w, desk.live, names, steps, mut found.unnamed)
     undrawn(desk.live, steps, mut found.undrawn)
+    clashes(desk.live, steps, mut found.clashes)
 }
 
 priv fn skips(desk: wlkr_ui.Desk, p: wlkr_check.Plan) -> bool {
@@ -59,15 +62,20 @@ priv fn round(mut desk: wlkr_ui.Desk, mut p: wlkr_check.Plan) {
     desk.running = true
 }
 
+priv fn listed(all: Map<str, wlkr_check.Unnamed>) -> Vec<wlkr_check.Unnamed> {
+    let out: Vec<wlkr_check.Unnamed> = []
+    for key in all.keys_view() { if all.get_cloned(key) is .Some(u) { out.push(move u) } }
+    out
+}
+
 priv fn report(found: Found, states: u64) -> wlkr_check.Report {
     let broken: Vec<wlkr_check.Broken> = []
     for key in found.corners.keys_view() { if found.corners.get_cloned(key) is .Some(b) { broken.push(move b) } }
-    let unnamed: Vec<wlkr_check.Unnamed> = []
-    for key in found.unnamed.keys_view() { if found.unnamed.get_cloned(key) is .Some(u) { unnamed.push(move u) } }
-    let undrawn: Vec<wlkr_check.Unnamed> = []
-    for key in found.undrawn.keys_view() { if found.undrawn.get_cloned(key) is .Some(u) { undrawn.push(move u) } }
+    let unnamed = listed(found.unnamed)
+    let undrawn = listed(found.undrawn)
+    let clashes = listed(found.clashes)
     wlkr_check.Report {
-        ok: broken.is_empty() && unnamed.is_empty() && undrawn.is_empty() && found.failed.is_empty()
+        ok: broken.is_empty() && unnamed.is_empty() && undrawn.is_empty() && clashes.is_empty() && found.failed.is_empty()
         states
         frames: found.frames
         nestings: found.nestings.len()
@@ -75,6 +83,7 @@ priv fn report(found: Found, states: u64) -> wlkr_check.Report {
         corners: move broken
         unnamed: move unnamed
         undrawn: move undrawn
+        clashes: move clashes
         failed: found.failed.clone()
     }
 }
@@ -88,8 +97,9 @@ priv fn print(r: wlkr_check.Report, json: bool) needs { std.sys.Stdio } {
         for b in r.corners { out.push("corner: ${b.said()}\n    ${b.steps}\n") }
         for u in r.unnamed { out.push("no name: ${u.what} takes a press and is not in wlkr_ui.stops.\n    ${u.steps}\n") }
         for u in r.undrawn { out.push("not drawn: ${u.what} is in the description and nothing is drawn under that key.\n    ${u.steps}\n") }
+        for u in r.clashes { out.push("same name: ${u.what} is the name of two things at once, and only the first can be reached.\n    ${u.steps}\n") }
         for f in r.failed { out.push("failed: $f\n") }
-        out.push("${r.states} runs, ${r.frames} frames, ${r.nestings} corners inside corners: ${r.corners.len()} corners break the rule, ${r.unnamed.len()} presses have no name, ${r.undrawn.len()} names have nothing drawn, ${r.failed.len()} runs failed, ${r.skipped} aims skipped\n")
+        out.push("${r.states} runs, ${r.frames} frames, ${r.nestings} corners inside corners: ${r.corners.len()} corners break the rule, ${r.unnamed.len()} presses have no name, ${r.undrawn.len()} names have nothing drawn, ${r.clashes.len()} names are given twice, ${r.failed.len()} runs failed, ${r.skipped} aims skipped\n")
     }
     std.sys.Stdio.write_out(std.bytes.of_str(out)) catch {
         std.sys.IoError { .. } => std.sys.Stdio.eprintln("The answer could not be written to stdout.")
@@ -115,11 +125,11 @@ pub fn Walk.new(args: Vec<str>) -> wlkr_check.Walk needs { ui.WindowHost, wlkr_u
         knobs: wlkr_knobs.Knobs.new()
         plan: first.clone()
         plans: [move first]
-        found: Found { nestings: Set.new(), corners: Map.new(), unnamed: Map.new(), undrawn: Map.new(), grown: Set.new() }
+        found: Found { nestings: Set.new(), corners: Map.new(), unnamed: Map.new(), undrawn: Map.new(), clashes: Map.new(), grown: Set.new() }
         json: args.contains("--json")
     }
     if args.contains("help") || args.contains("--help") {
-        std.sys.Stdio.eprintln("corners [--json]\n    Draw every state of the window offscreen and check that corners nest, that everything pressable has a name and that every name is drawn.\n    Exit 0 all good, 1 something breaks the rule, 2 a wrong option.")
+        std.sys.Stdio.eprintln("corners [--json]\n    Draw every state of the window offscreen and check that corners nest, that everything pressable has a name and that every name is drawn, once.\n    Exit 0 all good, 1 something breaks the rule, 2 a wrong option.")
         w.refused = .Some(0)
         return move w
     }
@@ -159,7 +169,7 @@ pub fn Walk.play(mut w: wlkr_check.Walk, move fresh: Option<wlkr_ui.Window>, pag
     } else if w.desk.fault is .None && w.plan.round { round(mut w.desk, mut w.plan) }
 }
 
-pub fn Walk.close(mut w: wlkr_check.Walk) needs { ui.WindowHost, std.sys.Net } {
+pub fn Walk.close(mut w: wlkr_check.Walk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
     if w.desk.fault is .Some(f) {
         w.found.failed.push("${f.message} ${command(w.plan, w.desk.drive.at + 1)}")
     } else if w.found.frames == w.before {

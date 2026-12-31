@@ -58,7 +58,7 @@ pub fn main() -> u8 {
 }
 ```
 
-`change` can read and write files or call anything else its `main` provides. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
+`change` can read and write files or call anything else its `main` provides. End a `match` on what a change holds with `_ => {}`, because later versions add values. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
 
 The app runs from inside a bundle. Its `Resources` folder holds the three Geist files and `GeistMono-Regular.ttf`, copied from `pkg/wlkr_ui/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
 
@@ -112,7 +112,7 @@ pub fn main() -> u8 {
 
 The package keeps everything around the page: the rail, the header, scrolling, focus, search, the themes and the commands.
 
-- **Parts.** List everything a person can press, type in or land on, in Tab order, and draw it as a node with the same key. From that list come the names for commands, Tab, search by label and other words, and what `status --json` shows. A part with no label stays out of search. `in_group` makes arrows move inside a group that Tab enters once.
+- **Parts.** List everything a person can press, type in or land on, in Tab order, and draw it as a node with the same key. Give each key once: of two alike, only the first is reached. From that list come the names for commands, Tab, search by label and other words, and what `status --json` shows. A part with no label stays out of search. `in_group` makes arrows move inside a group that Tab enters once.
 - **The pen.** `p.at` is the tab's key, or the key of what is over the page. `p.theme` has the colours and sizes, `p.under` the colour behind, and `p.room` the space there is.
 - **Pieces.** `button`, `icon_button`, `field`, `press_row`, `heading`, `paragraph`, `line`, `dot`, `figure`, `trend`, `meter`, `head`, `cell` and `copies` come drawn. [DESIGN.md](DESIGN.md) says when to use which. For a part of your own, send its change with `v.on_click(wlkr_ui.say(key, .Pressed))`, ask `p.lit` whether to draw the ring and `ring` to draw it. `drags` sends where it was dragged. `listens` sends every key, press and wheel turn as it comes, with typed letters always as text.
 - **Changes.** They arrive in `change` as they do from settings: `.Pressed`, `.Text`, `.Drag`, `.Input`, `.Closed` when what is over the page should go, and `.Tab` when a tab opens, the first one at the start included.
@@ -162,7 +162,7 @@ wlkr_ui.reader(p, "guide", mut v)
 | Wish | What happens |
 |---|---|
 | `Send` | One line goes to a Unix socket. News: `.Reply` with all it said, `.Away` or `.Late` |
-| `Run` | A program runs. News: `.Ended` with its exit code (below 0 for a signal) and what it wrote, `.Away` if it did not start, or `.Late`, and then it is stopped |
+| `Run` | A program runs. News: `.Ended` with its exit code (below 0 for a signal) and what it wrote, `.Away` if it did not start, or `.Late`, and then it is stopped. It and what it started also stop when the app ends. With `stays: true` it is never stopped: it runs on after `.Late` and after the app, and what it writes from then on is lost |
 | `Wake` | News after that long: `.Due`. A new one with the same tag replaces the old one |
 | `Folder` | macOS asks for a folder. News: `.Chosen`, with nothing in it if nobody chose |
 | `Focus`, `Tab`, `Top`, `Back` | Put focus on a part, open a tab, scroll to the top, or back to where the page was before `Top` |
@@ -254,6 +254,7 @@ It draws each tab, row, menu and search, hovered, focused and typed into, small 
 - a corner that does not nest, with the shape around it, both corners, the gap, the value it should have and the steps to see it
 - anything that takes a press and has no name, because agents press by name
 - any part in the description with nothing drawn behind it
+- any name that two things have at once
 
 It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`, or `wlkr_check.run` with `draw` as well. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away.
 

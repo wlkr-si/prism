@@ -1,7 +1,7 @@
 namespace wlkr_ui
 
 @derive(Copy)
-enum Errand.Kind { Reply, Program { process: i64, end: Option<i64> }, Folder }
+enum Errand.Kind { Reply, Program { process: i64, stays: bool }, Folder }
 
 struct Line {
     fd: i32
@@ -28,6 +28,7 @@ pub struct Errands {
     out: Vec<wlkr_ui.Errand> = []
     alarms: Vec<wlkr_ui.Alarm> = []
     news: Vec<wlkr_ui.Change> = []
+    staying: Vec<i64> = []
 }
 
 const NANOS: u64 = 1_000_000
@@ -46,7 +47,7 @@ fn Line.send(mut l: wlkr_ui.Line) needs { std.sys.Net } {
     let fd = std.os.from_raw(l.fd)
     match try std.sys.Net.send_from(fd, l.out, l.sent) {
         .Ok(n) => l.sent += n
-        .Err(e) => if !(e.kind is .WouldBlock) { l.over = true }
+        .Err(e) => if !(e.kind is .WouldBlock) { l.sent = l.out.len() }
     }
     l.fd = std.os.into_raw(move fd)
 }
@@ -85,7 +86,7 @@ fn Errands.send(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, path: str, line
     e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Reply, lines: [move l], until })
 }
 
-fn Errands.run(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, program: str, args: Vec<str>, until: u64) needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Errands.run(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, program: str, args: Vec<str>, stays: bool, until: u64) needs { ui.WindowHost, wlkr_ui.Mac } {
     let words = std.bytes.Bytes.new()
     words.push_str(program)
     words.push_byte(0)
@@ -94,9 +95,9 @@ fn Errands.run(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, program: str, ar
         words.push_byte(0)
     }
     let ends: [i32; 2] = [-1, -1]
-    let process = wlkr_ui.Mac.start(words.view_of(), mut ends)
+    let process = wlkr_ui.Mac.start(words.view_of(), if stays { 1 } else { 0 }, mut ends)
     if process <= 0 { return e.tell(tag, .Away) }
-    e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Program { process, end: .None }, lines: [Line.new(sh, ends[0], ""), Line.new(sh, ends[1], "")], until })
+    e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Program { process, stays }, lines: [Line.new(sh, ends[0], ""), Line.new(sh, ends[1], "")], until })
 }
 
 fn Errands.wake(mut e: wlkr_ui.Errands, tag: str, ns: u64) {
@@ -110,7 +111,7 @@ fn Errands.folder(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str) needs { ui.Wi
     e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Folder, lines: [Line.new(sh, fd, "")], until: std.u64.MAX })
 }
 
-fn Errand.text(e: wlkr_ui.Errand, i: u64) -> str { e.lines[i].heard.to_str() ?? "" }
+fn Errand.text(e: wlkr_ui.Errand, i: u64) -> str { std.text.from_utf8_lossy(e.lines[i].heard.view_of()) }
 
 fn Errand.step(mut e: wlkr_ui.Errand, now: u64) -> Option<wlkr_ui.News> needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
     let process: i64 = if e.kind is .Program { process, .. } { process } else { 0 }
@@ -123,13 +124,18 @@ fn Errand.step(mut e: wlkr_ui.Errand, now: u64) -> Option<wlkr_ui.News> needs { 
         return .Some(if text.is_empty() { .Away } else { .Reply(move text) })
     }
     if now < e.until { return .None }
-    if process > 0 { wlkr_ui.Mac.stop(process) }
+    e.stop()
     .Some(.Late)
+}
+
+fn Errand.stop(e: wlkr_ui.Errand) needs { wlkr_ui.Mac } {
+    if e.kind is .Program { process, stays } && !stays && wlkr_ui.Mac.ended(process) == RUNS { wlkr_ui.Mac.stop(process) }
 }
 
 const RUNS: i64 = 1_000_000
 
 fn Errands.hear(mut e: wlkr_ui.Errands, now: u64, clock: u64) -> Vec<wlkr_ui.Change> needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+    e.staying.retain { process => wlkr_ui.Mac.ended(process) == RUNS }
     let i: u64 = 0
     while i < e.out.len() {
         let .Some(news) = e.out[i].step(now) else {
@@ -137,6 +143,7 @@ fn Errands.hear(mut e: wlkr_ui.Errands, now: u64, clock: u64) -> Vec<wlkr_ui.Cha
             continue
         }
         for l in 0..e.out[i].lines.len() { e.out[i].lines[l].close() }
+        if news is .Late && e.out[i].kind is .Program { process, stays } && stays { e.staying.push(process) }
         e.tell(e.out[i].tag.clone(), move news)
         if (try e.out.remove(i)).is_err() { break }
     }
@@ -158,8 +165,11 @@ fn Errands.patience(e: wlkr_ui.Errands, now: u64, clock: u64) -> u64 {
     wait
 }
 
-fn Errands.close(mut e: wlkr_ui.Errands) needs { ui.WindowHost, std.sys.Net } {
-    for i in 0..e.out.len() { for l in 0..e.out[i].lines.len() { e.out[i].lines[l].close() } }
+fn Errands.close(mut e: wlkr_ui.Errands) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+    for i in 0..e.out.len() {
+        e.out[i].stop()
+        for l in 0..e.out[i].lines.len() { e.out[i].lines[l].close() }
+    }
     e.out = []
     e.alarms = []
 }
@@ -170,7 +180,7 @@ pub fn Desk.grant(mut d: wlkr_ui.Desk, move wishes: Vec<wlkr_ui.Wish>) needs { u
     for wish in wishes {
         match wish {
             .Send { tag, path, line, within_ms } => d.errands.send(d.sh, tag, path, line, now + within_ms * NANOS)
-            .Run { tag, program, args, within_ms } => d.errands.run(d.sh, tag, program, args, now + within_ms * NANOS)
+            .Run { tag, program, args, within_ms, stays } => d.errands.run(d.sh, tag, program, args, stays, now + within_ms * NANOS)
             .Wake { tag, after_ms } => d.errands.wake(tag, d.clock() + after_ms * NANOS)
             .Focus(key) => d.live.frame.want = .Some(.Part(key.clone()))
             .Tab(key) => for i in 0..d.live.win.tabs.len() {

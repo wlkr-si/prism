@@ -228,9 +228,16 @@ fn notice(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let window = f.view.w - f.room
     let most = std.num.min(t.native.palette_w, column_room(t, window, t.native.column_w))
     let face = font(MEDIUM, p.text_sm)
-    let taken: f32 = p.space_4 + p.space_1
-    for a in n.actions { taken += std.f32.ceil(v.measure_text(a.label, face)) + p.control_border + 2.0 * p.space_3 }
-    let wide = std.num.min(std.f32.ceil(v.measure_text(n.text, font(REGULAR, p.text_sm))) + p.control_border, most - taken - p.space_2)
+    let around = p.space_4 + p.space_1 + p.space_2
+    let count = std.num.min(n.actions.len(), 2)
+    let each = [std.f32.ceil(v.measure_text(n.actions[i].label, face)) + p.control_border + 2.0 * p.space_3 for i in 0..count]
+    let room = most - around - t.native.label_min_w
+    let whole: f32 = 0.0
+    for one in each { whole += one }
+    let fits = [std.num.min(one, std.num.max(room / count.to_f32(), room - whole + one)) for one in each]
+    let taken: f32 = 0.0
+    for one in fits { taken += one }
+    let wide = std.num.min(std.f32.ceil(v.measure_text(n.text, font(REGULAR, p.text_sm))) + p.control_border, most - around - taken)
     let edge = ui.Insets { left: p.layout_sidebar_w, top: 0.0, right: p.space_2, bottom: p.space_2 + p.space_4 }
     v.col("notice", ui.Box { w: across(f, mut v), h: .Fill, align: .Center, justify: .End, pad: edge }) { mut v =>
         let sheet = v.style(ui.Style { overlay: true, bg: .Some(p.action_primary), radius: p.radius_lg })
@@ -240,16 +247,16 @@ fn notice(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
             v.text_box("words", n.text, .Fixed { pt: wide }, .Hug, ink)
             v.describe_live_polite()
             v.spacer("gap", .Fixed { pt: if n.actions.is_empty() { p.space_3 } else { p.space_2 } }, .Hug)
-            for i in 0..std.num.min(n.actions.len(), 2) { action(n.actions[i], t, f, mut v) }
+            for i in 0..count { action(n.actions[i], fits[i], t, f, mut v) }
         }
     }
 }
 
-priv fn action(a: wlkr_ui.Item, t: wlkr_ui.Theme, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn action(a: wlkr_ui.Item, wide: f32, t: wlkr_ui.Theme, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
     let id = v.scope_id().child(a.key)
     let awake = glow(mut v, t, "${a.key}.awake", v.is_hovered(id))
-    let word = std.f32.ceil(v.measure_text(a.label, font(MEDIUM, p.text_sm))) + p.control_border
+    let word = wide - 2.0 * p.space_3
     let gap = (t.native.notice_h - p.control_h_md) / 2.0
     let style = v.style(ui.Style {
         bg: .Some(ui.Color.mix_srgb(p.action_primary, p.action_primary_hover, awake))
@@ -257,13 +264,13 @@ priv fn action(a: wlkr_ui.Item, t: wlkr_ui.Theme, f: wlkr_ui.Frame, mut v: ui.Vi
         border_w: p.focus_width
         border: .Some(if f.focus == id { p.action_primary_ink } else { ui.Color.clear() })
     })
-    v.row(a.key, ui.Box { w: .Fixed { pt: word + 2.0 * p.space_3 }, h: .Fixed { pt: p.control_h_md }, align: .Center, justify: .Center, style }) { mut v =>
+    v.row(a.key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: p.control_h_md }, align: .Center, justify: .Center, style }) { mut v =>
         let line = ui.Rect.new(p.space_3, (p.control_h_md + p.text_sm) / 2.0 + p.space_0_5, word, p.control_border)
         let _ = v.paint_rect(ui.PaintRect { at: line, fill: p.action_primary_ink })
         v.on_click(say(a.key, .Pressed))
         v.describe_label(a.label)
         let ink = v.style(words(MEDIUM, p.text_sm, p.action_primary_ink))
-        v.text("label", a.label, ink)
+        v.text_box("label", a.label, .Fixed { pt: word }, .Hug, ink)
         v.decorative()
     }
 }

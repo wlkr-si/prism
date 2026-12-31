@@ -160,7 +160,7 @@ pub enum News {
 
 pub enum Wish {
     Send { tag: str, path: str, line: str, within_ms: u64 }
-    Run { tag: str, program: str, args: Vec<str>, within_ms: u64 }
+    Run { tag: str, program: str, args: Vec<str>, within_ms: u64, stays: bool = false }
     Wake { tag: str, after_ms: u64 }
     Folder { tag: str }
     Focus(str)

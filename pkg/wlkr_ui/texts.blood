@@ -163,8 +163,7 @@ fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { u
     true
 }
 
-fn Desk.mind_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net, std.sys.Unix } {
-    for words in std.mem.take(mut d.live.frame.texts.leaving) { d.grant([.Copy(words.clone())]) }
+fn Desk.mind_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
     let held = d.w.focused()
     let now: Option<(u64, ui.Rect)> = .None
     if !held.is_none() {

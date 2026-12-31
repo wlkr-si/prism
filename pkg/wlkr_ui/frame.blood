@@ -200,7 +200,7 @@ priv fn part_stops(parts: Vec<wlkr_ui.Part>, spots: Vec<wlkr_ui.Named>, f: wlkr_
         let .Some(spot) = spot_of(spots, part.key) else { continue }
         if spot.id.is_none() { continue }
         let tabs = !(spot.takes is .Nothing) && (part.group.is_empty() || entry_of(parts, spots, part.group, f) == spot.id)
-        out.push(wlkr_ui.Stop { name: part.key.clone(), id: spot.id, tabs })
+        out.push(wlkr_ui.Stop { name: part.key.clone(), id: spot.id, tabs: tabs && !out.any({ x => x.id == spot.id }) })
     }
 }
 
@@ -212,7 +212,7 @@ fn spot_of(spots: Vec<wlkr_ui.Named>, key: str) -> Option<wlkr_ui.Named> {
 priv fn mates(parts: Vec<wlkr_ui.Part>, spots: Vec<wlkr_ui.Named>, group: str) -> Vec<ui.Id> {
     let out: Vec<ui.Id> = []
     for part in parts {
-        if part.group == group && spot_of(spots, part.key) is .Some(s) && !s.id.is_none() && !(s.takes is .Nothing) { out.push(s.id) }
+        if part.group == group && spot_of(spots, part.key) is .Some(s) && !s.id.is_none() && !(s.takes is .Nothing) && !out.contains(s.id) { out.push(s.id) }
     }
     out
 }
@@ -385,6 +385,7 @@ pub fn Frame.meet(mut f: wlkr_ui.Frame, old: wlkr_ui.Window, new: wlkr_ui.Window
     if was == now { return }
     f.over_h = 0.0
     f.over = []
+    f.anchor = ui.Rect.zero()
     if now.is_empty() {
         if f.want is .None {
             f.goal = f.over_back

@@ -20,17 +20,23 @@ static int pair_of(int ends[2]) {
     return 0;
 }
 
-int64_t wlkr_ui_start(const uint8_t *words, size_t len, int32_t *lines, size_t count) {
-    char *argv[64];
+int64_t wlkr_ui_start(const uint8_t *words, size_t len, uint64_t stays, int32_t *lines, size_t count) {
+    if (len == 0 || count < 2) return -1;
     size_t n = 0;
-    for (size_t at = 0; at < len && n < 63; at += strlen((const char *)words + at) + 1) argv[n++] = (char *)words + at;
-    argv[n] = NULL;
-    if (n == 0 || n == 63 || count < 2) return -1;
+    for (size_t at = 0; at < len; at++) n += words[at] == 0;
+    char **argv = calloc(n + 1, sizeof *argv);
+    if (!argv) return -1;
+    n = 0;
+    for (size_t at = 0; at < len; at += strlen((const char *)words + at) + 1) argv[n++] = (char *)words + at;
     int out[2], err[2];
-    if (pair_of(out) != 0) return -1;
+    if (pair_of(out) != 0) {
+        free(argv);
+        return -1;
+    }
     if (pair_of(err) != 0) {
         close(out[0]);
         close(out[1]);
+        free(argv);
         return -1;
     }
     posix_spawn_file_actions_t actions;
@@ -44,9 +50,13 @@ int64_t wlkr_ui_start(const uint8_t *words, size_t len, int32_t *lines, size_t c
     sigemptyset(&usual);
     sigaddset(&usual, SIGPIPE);
     posix_spawnattr_setsigdefault(&attrs, &usual);
-    posix_spawnattr_setflags(&attrs, POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF);
+    posix_spawnattr_setpgroup(&attrs, 0);
+    posix_spawnattr_setflags(&attrs, POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETPGROUP | (stays ? 0 : POSIX_SPAWN_SETSIGDEF));
     pid_t process = 0;
+    void (*was)(int) = signal(SIGPIPE, SIG_IGN);
     int refused = posix_spawnp(&process, argv[0], &actions, &attrs, argv, environ);
+    signal(SIGPIPE, was);
+    free(argv);
     posix_spawn_file_actions_destroy(&actions);
     posix_spawnattr_destroy(&attrs);
     close(out[1]);
@@ -70,7 +80,7 @@ int64_t wlkr_ui_ended(int64_t process) {
 }
 
 void wlkr_ui_stop(int64_t process) {
-    kill((pid_t)process, SIGKILL);
+    kill(-(pid_t)process, SIGKILL);
     waitpid((pid_t)process, NULL, 0);
 }
 

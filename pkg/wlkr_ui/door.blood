@@ -469,9 +469,9 @@ fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, s
 
 fn busy() -> wlkr_ui.Fault { wrong(4, "busy", "Someone is in the middle of a press or a drag in the window. Try again when they let go.") }
 
-pub fn Desk.awaited(d: wlkr_ui.Desk) -> bool { d.awaits }
+pub fn Desk.awaited(d: wlkr_ui.Desk) -> bool { d.awaits && d.live.changes.is_empty() }
 
-pub fn Desk.by_hand(d: wlkr_ui.Desk) -> bool { d.stay is .Window && (d.aside || !d.playing) }
+pub fn Desk.by_hand(d: wlkr_ui.Desk) -> bool { d.stay is .Window && (d.aside || !(d.playing || d.awaits)) }
 
 pub fn Desk.reply(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) needs { wlkr_ui.Mac, std.sys.Net } {
     if !d.note.is_empty() && !(d.order.verb is .Open) && !a.err.contains(d.note) { a.say(d.note) }
@@ -546,7 +546,6 @@ fn Desk.keep_hold<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.
     }
     if kind == ui.engine.EV_UP || kind == ui.engine.EV_SCROLL || kind == ui.engine.EV_BLUR { return }
     d.route(one[0], side, page)
-    d.aside = !d.live.asks.is_empty()
 }
 
 fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {

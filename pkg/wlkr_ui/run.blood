@@ -10,7 +10,7 @@ pub extern service Mac {
     fn show_behind(host: u64) = "wlkr_ui_show_behind"
     fn stay_on_screen(host: u64) = "wlkr_ui_stay_on_screen"
     fn stay_awake(on: u64) = "wlkr_ui_stay_awake"
-    fn start(words: [u8], mut lines: [i32]) -> i64 = "wlkr_ui_start"
+    fn start(words: [u8], stays: u64, mut lines: [i32]) -> i64 = "wlkr_ui_start"
     fn ended(process: i64) -> i64 = "wlkr_ui_ended"
     fn stop(process: i64) = "wlkr_ui_stop"
     fn open(what: [u8]) -> u64 = "wlkr_ui_open"
@@ -24,6 +24,7 @@ pub struct Live {
     pub asks: Vec<str> = []
     pub raws: Vec<wlkr_ui.Change> = []
     pub shuts: bool = false
+    dragging: Option<wlkr_ui.Change> = .None
     pub light: wlkr_ui.Theme = wlkr_ui.Theme.of(false)
     pub dark: wlkr_ui.Theme = wlkr_ui.Theme.of(true)
 }
@@ -179,6 +180,8 @@ pub fn ready(mut l: wlkr_ui.Live, mut w: ui.Scene<wlkr_ui.Event>, mut sh: ui.Win
 
 pub fn Live.theme(l: wlkr_ui.Live, dark: bool) -> wlkr_ui.Theme { if dark { l.dark.clone() } else { l.light.clone() } }
 
+fn Live.left(l: wlkr_ui.Live) -> (u64, u64, bool) { (l.changes.len() + l.raws.len() + l.asks.len(), l.frame.tab, l.shuts) }
+
 fn Live.hear(mut l: wlkr_ui.Live, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_ui.Event>) {
     if e is .Ask(text) {
         l.asks.push(text.clone())
@@ -192,7 +195,10 @@ fn Live.hear(mut l: wlkr_ui.Live, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_
         l.raws.push(c.clone())
         return
     }
-    if l.frame.on(l.win, move e, mut cmds) is .Some(c) { l.changes.push(move c) }
+    if l.frame.on(l.win, move e, mut cmds) is .Some(c) {
+        if c.value is .Drag(at) { l.dragging = if at.phase is .Start | .Move { .Some(c.clone()) } else { .None } }
+        l.changes.push(move c)
+    }
 }
 
 fn band(win: wlkr_ui.Window, f: wlkr_ui.Frame, w: ui.Scene<wlkr_ui.Event>) -> Option<(f32, f32)> {
@@ -490,9 +496,19 @@ pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.P
     }
     for c in std.mem.take(mut d.live.raws) { d.take_raw(c) }
     if std.mem.take(mut d.live.shuts) { d.grant([.Close]) }
-    for c in d.errands.hear(ui.WindowHost.now_ns(), d.clock()) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() }) }
+    for words in std.mem.take(mut d.live.frame.texts.leaving) { d.grant([.Copy(words.clone())]) }
+    d.end_drag()
+    if !d.drive.aims() && !(d.aside && d.playing) {
+        for c in d.errands.hear(ui.WindowHost.now_ns(), d.clock()) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() }) }
+    }
     d.tell_tab()
     d.stale = !d.live.changes.is_empty()
+}
+
+fn Desk.end_drag(mut d: wlkr_ui.Desk) {
+    if d.w.is_dragging() { return }
+    let .Some(c) = std.mem.take(mut d.live.dragging) else { return }
+    if c.value is .Drag(at) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: .Drag(wlkr_ui.Drag { phase: .Cancel, ..at }) }) }
 }
 
 fn Desk.idle(mut d: wlkr_ui.Desk) needs { ui.WindowHost } {
@@ -519,7 +535,7 @@ pub fn Desk.feed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, input: ui.Input, side: S,
         })
 }
 
-fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net, std.sys.Unix } {
+fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool needs { ui.WindowHost, wlkr_ui.Mac } {
     let system = d.system()
     wlkr_ui.ready(mut d.live, mut d.w, mut d.sh, system)
     let fits = !d.live.frame.texts.none()
@@ -555,7 +571,6 @@ fn Desk.listen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen
     if d.sh.poll_window(wait, mut one, mut d.w, ui.OutlineText {}) > 0 { d.route(one[0], side, page) }
     let now = spot(d.w)
     if now != was { d.drive.rest = now }
-    d.aside = !d.live.asks.is_empty()
 }
 
 fn Desk.route<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, e: ui.engine.HostEvent, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } {
@@ -565,10 +580,12 @@ fn Desk.route<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, e: ui.engine.HostEvent, side
     }
     if e.kind == ui.engine.EV_DOWN { d.live.frame.typed = false }
     if e.kind == ui.engine.EV_KEY || e.kind == ui.engine.EV_TEXT { d.live.frame.typed = true }
+    let was = d.live.left()
     d.running = d.sh.route_event_with(e, mut d.w, mut d.live,
         |l, mut v| wlkr_ui.draw(l, side, page, mut v),
         |mut l, move e, move cmds| {
             l.hear(move e, mut cmds)
             move cmds
         })
+    if d.live.left() != was { d.aside = true }
 }

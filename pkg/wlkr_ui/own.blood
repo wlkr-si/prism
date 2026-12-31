@@ -24,13 +24,19 @@ fn spots(w: ui.Scene<wlkr_ui.Event>, root: ui.Id, keys: Vec<str>) -> Vec<wlkr_ui
     let top = ui.Id.root()
     let turned = std.u64.rotate_left(top.bits, TURN)
     let wanted: Map<u64, u64> = Map.new()
-    for i in 0..keys.len() { wanted.insert(turned ^ top.child(keys[i]).bits, i) }
+    for i in 0..keys.len() {
+        let own = turned ^ top.child(keys[i]).bits
+        if !wanted.contains(own) { wanted.insert(own, i) }
+    }
     for n in from.to_u64() + 1..decl.end[from.to_u64()].to_u64() {
         let up = decl.id[decl.parent[n].to_u64()]
         let .Some(i) = wanted.lookup(std.u64.rotate_left(up.bits, TURN) ^ decl.id[n].bits) else { continue }
         if !out[i].id.is_none() || up.child(keys[i]) != decl.id[n] { continue }
         out[i].id = decl.id[n]
         out[i].takes = takes(w, n)
+    }
+    for i in 0..out.len() {
+        if out[i].id.is_none() && spot_of(out, keys[i]) is .Some(first) { out[i] = move first }
     }
     out
 }
