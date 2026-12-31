@@ -11,7 +11,7 @@ The site is a Next.js static export. Server components read original source at b
 
 ## Two hosts, one Worker
 
-`ui.wlkr.si` is the Worker's own domain. `wlkr.si` belongs to the studio website's Worker, and a zone route for `wlkr.si/prism*` sends only those requests here. The route is made once, by hand, outside this repository.
+`ui.wlkr.si` is the Worker's own domain. `wlkr.si` belongs to the studio website's Worker, and a zone route for `wlkr.si/prism*` sends only those requests here. `www.wlkr.si/prism*` needs a route of its own for the forward to work. Routes are made once, by hand, outside this repository.
 
 - **Everything a `/prism` page loads sits under `/prism/`,** because the rest of `wlkr.si` is another Worker. `assetPrefix` is `/prism`, and `scripts/prism-export.mjs` moves `out/_next` to `out/prism/_next` after the build. The `ui.wlkr.si` pages load the same files from there. Links between the pages are plain links, so no client navigation files are fetched. `pnpm release:check` fails when a `/prism` page points at any other path on its own host.
 - **The script** is `worker/index.ts`. It runs for `/prism`, `/prism.md` and `/prism/*`, except `/prism/_next/*` (`run_worker_first` in `wrangler.jsonc`). It answers `Accept: text/markdown` with the page's Markdown when that is asked for by name and not ranked below HTML, adds `Vary: Accept` and a `Link` to the Markdown, sets `no-transform` so the bytes match the receipt, and sends `www.wlkr.si` to `wlkr.si`. Unknown addresses under `/prism` get `out/prism/404.html`. Every other address is served as a plain file, without the script.
