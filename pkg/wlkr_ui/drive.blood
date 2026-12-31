@@ -522,6 +522,8 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> 
         }
         id = d.labelled(stops, name, presses)?
     }
+    let off = d.w.a11y.node(id) is .Some(n) && (n.flags & ui.DISABLED) != 0
+    if off && presses { fail wrong(4, "not_pressable", "\"$name\" is off limits now.") }
     if wlkr_ui.bring(d.live.win, d.live.frame, mut d.w, id) is .Moving {
         d.drive.tries += 1
         if d.drive.tries > MOST_TRIES { fail wrong(4, "not_pressable", "The page will not hold still with \"$name\" in view.") }
@@ -534,7 +536,7 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> 
     let r = if around { ui.Rect.new(whole.x, whole.bottom() - edge, edge, edge) } else { d.reached(id, whole) }
     let x = r.x + r.w / 2.0
     let y = r.y + r.h / 2.0
-    if !presses && d.takes(id) is .Nothing { return .Some(r) }
+    if off || (!presses && d.takes(id) is .Nothing) { return .Some(r) }
     match d.w.pick(.Control, x, y) {
         .Some(p) => {
             if p.target.owner.key != id.bits { fail wrong(4, "covered", "Something else lies over the centre of \"$name\".") }
