@@ -1,7 +1,7 @@
 namespace wlkr_ui
 
 @derive(Copy, Eq)
-pub enum Verb { Open, Close, Shot, Status, Help, Describe, Tool }
+pub enum Verb { Open, Close, Quit, Shot, Status, Help, Describe, Tool }
 
 pub enum Step {
     Press(str)
@@ -29,6 +29,8 @@ pub struct Order {
     pub live: bool = false
     pub front: bool = false
     pub offscreen: bool = false
+    pub quiet: bool = false
+    pub figure: bool = false
     here: bool = false
     folder: str = ""
     temp: str = ""
@@ -59,6 +61,7 @@ pub struct Drive {
     down: bool = false
     fed: u64 = 0
     heeded: u64 = 0
+    menu: bool = false
 }
 
 @derive(Copy, Eq)
@@ -188,7 +191,10 @@ pub struct Status {
     pub appearance: str
     pub dark: bool
     pub focus: str
-    pub open: wlkr_ui.Opened
+    pub running: bool
+    pub open: bool
+    pub figure: Option<wlkr_ui.FigureSeen>
+    pub opened: wlkr_ui.Opened
     pub scroll: wlkr_ui.Scroll
     pub width: i64
     pub height: i64
@@ -227,9 +233,11 @@ fn Guide.own() -> wlkr_ui.Guide {
         commands: [
             note("open [--front] [--json]", "Open the window behind your work without taking focus. --front brings it forward. If it is open already, nothing else changes.")
             note("open --offscreen [--json]", "Keep a session with no window until close, so commands with --live share one state. It runs until then, so start it in the background and wait for the line that says the session is open.")
-            note("close [--json]", "Close the open window, or end the offscreen session.")
-            note("shot [OUT.png] [--live] [--size WxH] [--json] STEPS...", "Take the steps, save the picture at 2x and list what is on screen. Offscreen and fresh each time, or in the open window with --live.")
-            note("status [--live] [--size WxH] [--json] STEPS...", "Take the steps and tell the tab, focus, what is open and every setting. Offscreen, or in the open window with --live.")
+            note("open --quiet [--offscreen] [--json]", "Start an app that lives on with no window and no Dock icon, only what it has in the menu bar. If it is running already, nothing changes.")
+            note("close [--json]", "Close the open window, or end the offscreen session. An app that lives on hides its window and goes on.")
+            note("quit [--json]", "End the app or the offscreen session, whether or not its window is open.")
+            note("shot [OUT.png] [--live] [--figure] [--size WxH] [--json] STEPS...", "Take the steps, save the picture at 2x and list what is on screen. Offscreen and fresh each time, or in the open window with --live. --figure saves the app's picture in the menu bar.")
+            note("status [--live] [--size WxH] [--json] STEPS...", "Take the steps and tell the tab, focus, what is open, what the menu bar says and every setting. Offscreen, or in the app that is running with --live, which also tells whether its window is open.")
             note("describe [--json]", "List the commands, steps, names and exit codes.")
             note("help", "Say all this in words.")
         ]
@@ -253,6 +261,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             note("ROW", "A switch, picker or field, by its row key.")
             note("ROW.OPTION", "A segmented choice, or an option in an open menu.")
             note("PART", "A part of an app's own page, of what is open over it, or an action of the notice at its foot, by the app's key. status --json lists them.")
+            note("figure.KEY", "A line of the menu under the app's picture in the menu bar. status --json lists them.")
             note("query", "The field of an open search.")
             note("result.N", "A result of an open search, counted from 1.")
             note("away", "The space around an open menu, search or sheet. A press there closes it.")
@@ -276,9 +285,11 @@ fn Guide.own() -> wlkr_ui.Guide {
             refusal(1, "missing_icon", "The icon is not in the bundle.")
             refusal(1, "bad_icon", "The icon cannot be read.")
             refusal(1, "bad_mark", "The WLKR.SI name cannot be drawn.")
+            refusal(1, "bad_figure", "The picture for the menu bar cannot be drawn.")
+            refusal(3, "no_figure", "The app has nothing in the menu bar.")
             refusal(1, "no_window", "macOS did not open a window.")
             refusal(1, "not_saved", "The picture could not be saved.")
-            refusal(5, "not_running", "The window is not open, so --live has nothing to reach.")
+            refusal(5, "not_running", "The app is not running, so --live has nothing to reach.")
             refusal(4, "busy", "Someone is in the middle of a press or a drag in the open window, or other commands are taking it up.")
             refusal(4, "outdated", "The app on disk is newer than the open window. Reading it still works and steps do not.")
             refusal(4, "already_open", "The window is open and an offscreen session was asked for, or the other way round.")
@@ -415,17 +426,19 @@ pub fn Order.read(args: Vec<str>, tool: wlkr_ui.Tool) -> Result<wlkr_ui.Order, w
 fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
     let o = wlkr_ui.Order.of(.Open)
     o.front = args.is_empty()
-    o.here = o.front || (args.len() == 1 && args[0] == "--behind")
+    o.quiet = args.len() == 1 && args[0] == "--quiet"
+    o.here = o.front || o.quiet || (args.len() == 1 && args[0] == "--behind")
     if o.here { return move o }
     let word = args[0].clone()
     o.verb = if !tool.word.is_empty() && word == tool.word { .Tool } else { match word {
         "open" => .Open
         "close" => .Close
+        "quit" => .Quit
         "shot" => .Shot
         "status" => .Status
         "describe" => .Describe
         "help" | "--help" | "-h" => .Help
-        _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, close, shot, status, describe and help.")
+        _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, close, quit, shot, status, describe and help.")
     } }
     let offscreen = o.verb is .Shot | .Status | .Tool
     let resize: Vec<wlkr_ui.Step> = []
@@ -443,8 +456,12 @@ fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_
             i += 1
         } else if arg == "--live" && offscreen {
             o.live = true
-        } else if arg == "--front" && o.verb is .Open && !o.offscreen {
+        } else if arg == "--front" && o.verb is .Open && !o.offscreen && !o.quiet {
             o.front = true
+        } else if arg == "--quiet" && o.verb is .Open && !o.front {
+            o.quiet = true
+        } else if arg == "--figure" && o.verb is .Shot {
+            o.figure = true
         } else if arg == "--offscreen" && o.verb is .Open && !o.front {
             o.offscreen = true
         } else if o.verb is .Shot && o.out.is_empty() && o.steps.is_empty() && arg.ends_with(".png") && !arg.contains(":") {
@@ -596,13 +613,13 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
         d.drive.now += FRAME_NS
         return .Frame(d.drive.now)
     }
-    if !waits && d.live.win.waiting && ui.WindowHost.now_ns() < d.drive.since + PATIENT_NS { return .Rest }
+    if !waits && d.live.win.waiting && !(d.order.verb is .Open) && ui.WindowHost.now_ns() < d.drive.since + PATIENT_NS { return .Rest }
     if ended && d.drive.tries < MOST_TRIES && d.choose(.None) {
         d.drive.tries += 1
         d.drive.held = false
         return .Rest
     }
-    if ended { return .Done }
+    if ended { return if d.reads_menu() { .Rest } else { .Done } }
     let step = d.order.steps[d.drive.at].clone()
     d.drive.held = step is .Wait(_)
     try {
@@ -625,6 +642,11 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
 
 fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.WindowHost } fails { wlkr_ui.Fault } {
     match step {
+        .Press(name) if name.starts_with("figure.") => {
+            d.drive.looking = !d.menu_fresh()
+            if d.drive.looking { return false }
+            d.press_line(name)?
+        }
         .Press(name) | .Move(name) => {
             let .Some(r) = d.place(name, step is .Press(_))? else { return false }
             let x = r.x + r.w / 2.0
@@ -853,7 +875,10 @@ pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
         appearance: match win.appearance { .Light => "light", .Dark => "dark", .System => "system" }
         dark: f.theme.dark
         focus: move focus
-        open: d.opened()
+        running: !(d.stay is .Once)
+        open: !(d.stay is .Once) && d.shows()
+        figure: if win.figure is .Some(f) { .Some(wlkr_ui.FigureSeen { tip: f.tip.clone(), menu: f.menu.clone() }) } else { .None }
+        opened: d.opened()
         scroll: wlkr_ui.Scroll { at: whole(d.w.eph.scroll_at(page, d.w.now_ns).x), most: whole(most) }
         width: whole(d.w.vp().w - f.room)
         height: whole(d.w.vp().h)
@@ -900,14 +925,20 @@ fn Answer.screen(mut a: wlkr_ui.Answer, s: wlkr_ui.Shot) {
         a.say("${line} at ${n.x},${n.y} ${n.w}x${n.h}")
     }
     for x in s.would { a.say("would $x") }
+    if !s.note.is_empty() { a.say(s.note) }
 }
 
 fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
     a.say("${s.name} ${s.version}, ${s.tab} tab, ${s.appearance} appearance, ${if s.dark { "dark" } else { "light" }}")
     a.say("focus ${if s.focus.is_empty() { "nowhere" } else { s.focus }}, scrolled ${s.scroll.at} of ${s.scroll.most}, ${s.width}x${s.height}")
-    if !s.open.kind.is_empty() {
-        a.say("${s.open.kind} open on \"${s.open.query}\"")
-        for n in s.open.items { a.say("  ${n.name} ${n.about}${if n.name == s.open.at { " (selected)" } else { "" }}") }
+    if s.running && !s.open { a.say("running with no window") }
+    if s.figure is .Some(f) {
+        a.say("in the menu bar \"${f.tip}\"")
+        for l in f.menu { a.say(if l.label.is_empty() { "  --" } else if l.ready { "  figure.${l.key} ${l.label}" } else { "  ${l.label}" }) }
+    }
+    if !s.opened.kind.is_empty() {
+        a.say("${s.opened.kind} open on \"${s.opened.query}\"")
+        for n in s.opened.items { a.say("  ${n.name} ${n.about}${if n.name == s.opened.at { " (selected)" } else { "" }}") }
     }
     if !s.aside.is_empty() { a.say("beside the title \"${s.aside}\"") }
     if !s.notice.is_empty() { a.say("notice \"${s.notice}\"") }
@@ -929,34 +960,42 @@ fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
 
 fn not_saved(path: str) -> wlkr_ui.Fault { wrong(1, "not_saved", "The picture could not be saved to $path.") }
 
-pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env } fails { wlkr_ui.Fault } {
+pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env, std.sys.Fs } fails { wlkr_ui.Fault } {
     let path = if d.order.out.is_empty() {
         let temp = if d.order.temp.is_empty() { std.sys.Env.var("TMPDIR") ?? "/tmp" } else { d.order.temp.clone() }
         std.path.join(temp, "${std.text.ascii_lower_str(d.live.win.name).replace(" ", "-")}-shot.png")
     } else { std.path.join(d.order.folder, d.order.out) }
-    let to = if d.stay is .Once { path.clone() } else { shot_file(d.door.folder, d.order.slot) }
-    if !d.sh.screenshot(to) { fail not_saved(path) }
+    let to = if d.stay is .Once { path.clone() } else { shot_file(d.door.path, d.order.slot) }
+    if d.order.figure {
+        let .Some(f) = d.live.win.figure else { fail wrong(3, "no_figure", "This app has nothing in the menu bar.") }
+        let art = f.drawn(figure_side() * 2)?
+        try { std.sys.Fs.write(to, image.png_encode(art)?)? } catch { _ => fail not_saved(path) }
+    } else if !d.sh.screenshot(to) { fail not_saved(path) }
+    let names = names_of(wlkr_ui.stops(d.live.win, d.live.frame))
+    for n in d.menu_names() { names.push(n.clone()) }
+    let note = if d.put_away { "The window is hidden. This is how it would look." } else { "" }
+    if !d.note.is_empty() { note = if note.is_empty() { d.note.clone() } else { "$note ${d.note}" } }
     wlkr_ui.Shot {
         picture: move path
-        width: whole(d.w.vp().w)
-        height: whole(d.w.vp().h)
+        width: if d.order.figure { figure_side().to_i64() } else { whole(d.w.vp().w) }
+        height: if d.order.figure { figure_side().to_i64() } else { whole(d.w.vp().h) }
         tab: d.live.win.tabs[d.live.frame.tab].key.clone()
         dark: d.live.frame.theme.dark
         screen: d.screen()
-        names: names_of(wlkr_ui.stops(d.live.win, d.live.frame))
+        names: move names
         would: d.would.clone()
-        note: d.note.clone()
+        note: move note
     }
 }
 
-pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env } {
+pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env, std.sys.Fs } {
     if d.said.clone() is .Some(said) { return move said }
     let a = wlkr_ui.Answer {}
     let json = d.order.json
     if d.fault.is_none() {
         match d.order.verb {
-            .Open => if d.awaits { a.opening(d.opening(false), json) }
-            .Close => a.closing(wlkr_ui.Closing { changed: true }, json)
+            .Open => if d.awaits { a.opening(d.opening(d.moved), json) }
+            .Close | .Quit => a.closing(wlkr_ui.Closing { changed: d.moved || d.ends(), running: !d.ends() }, json)
             .Tool => {}
             .Help => a.guide(wlkr_ui.Guide.new(d.tool))
             .Describe => if json { a.tell(wlkr_ui.Guide.new(d.tool)) } else { a.guide(wlkr_ui.Guide.new(d.tool)) }
@@ -979,6 +1018,7 @@ pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost,
 }
 
 pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
+    d.unperch()
     d.errands.close()
     d.door.close()
     d.sh.close()

@@ -166,13 +166,63 @@ wlkr_ui.reader(p, "guide", mut v)
 | `Wake` | News after that long: `.Due`. A new one with the same tag replaces the old one |
 | `Folder` | macOS asks for a folder. News: `.Chosen`, with nothing in it if nobody chose |
 | `Focus`, `Tab`, `Top`, `Back` | Put focus on a part, open a tab, scroll to the top, or back to where the page was before `Top` |
-| `Copy`, `Open`, `Close` | Copy text, open a whole path or a web address, close the window |
+| `Copy`, `Open` | Copy text, open a whole path or a web address |
+| `Show`, `Close`, `Quit` | Show the window, close it as the red button does, end the app |
 
 News arrives as a change whose key is the wish's tag and whose value is `.News`. Nothing blocks and there are no threads. A late answer still has its tag, so compare it with what you asked for last.
 
 Set `waiting` while the page is not worth looking at yet, and commands wait for it, 10 seconds at most. Leave it off for readings that keep coming.
 
-When a command takes the step, nothing is copied, opened, chosen or closed. The answer lists it under `would`.
+When a command takes the step, nothing is copied, opened, chosen, closed or quit. The answer lists it under `would`. `Show` does happen, behind the person's work.
+
+## Live in the menu bar
+
+An app can go on after its window closes, with a figure in the menu bar and a menu under it. It uses `wlkr_ui.run` and says so in its description:
+
+```blood
+wlkr_ui.Window {
+    lives_on: s.keep
+    figure: .Some(wlkr_ui.MenuFigure { picture: FIGURE, tip: "3 chores left", menu: [
+        wlkr_ui.MenuLine.words("left", "3 chores left")
+        wlkr_ui.MenuLine.new("next", "Water the plant")
+        wlkr_ui.MenuLine.gap("end")
+        wlkr_ui.MenuLine.new("open", "Open Tally")
+        wlkr_ui.MenuLine.new("quit", "Quit")
+    ] })
+    ..
+}
+```
+
+and in `change`:
+
+```blood
+.Menu => wishes.push(.Send { tag: "menu", path: s.socket, line: "chores", within_ms: 1_000 })
+.Life(life) => s.seen = life is .Shown | .Focused | .Left
+.Pressed => match c.key {
+    "open" => wishes.push(.Show)
+    "quit" => wishes.push(.Quit)
+    _ => {}
+}
+```
+
+- **The window.** The red button and ⌘W hide it and take the Dock icon away. ⌘Q and `Quit` end the app. To leave a program running as the app ends, wish for `Run` with `stays: true` and then `Quit`. Opening the app again in Finder, Spotlight or the Dock brings it back. If `lives_on` turns false while the window is hidden, the app ends.
+- **The figure.** `picture` is an SVG in a square, drawn at 1x and 2x. Only how solid each part is counts, because macOS picks the colour. `tip` is its tooltip and what VoiceOver reads. Give `.None` and it goes.
+- **The menu.** `MenuLine.new` can be pressed, `words` only says something and `gap` is a line between groups. A press arrives as `.Pressed` with the line's key. As someone opens the menu the app hears `.Menu`. What it asks for then has 0.3 seconds to arrive, and after that the menu opens with the lines it has.
+- **Who is looking.** `.Life` says `Shown`, `Hidden`, `Focused` or `Left`. Ask often only while the window is shown. The first `.Tab` comes even when the app starts with no window. A covered or minimised window still counts as shown.
+- **At login.** Give the login item the one argument `--quiet`. The app then starts with no window, no Dock icon and nothing brought forward. If it is running already, the second one ends.
+- **Info.plist** needs `LSUIElement` set to true. Without it the Dock icon shows for a moment at login. The package puts the icon in the Dock whenever the window shows.
+- **Its address.** Set `door` to a whole path to listen there, instead of at the address the package works out. The folder must be one only you can open, and is made if its parent is there. An app that reads the path from the environment names those variables in `env`, so that `open` hands them on. There is one running copy for each address.
+
+An agent reads and presses the menu without opening it:
+
+```sh
+Tally open --quiet                    # start it with no window
+Tally status --live --json            # open, running, and the figure with its menu, asked for afresh
+Tally status --live press:figure.next # press a line by its key
+Tally shot figure.png --figure        # the picture in the menu bar
+Tally close                           # hide the window
+Tally quit                            # end it
+```
 
 ## The demo
 
@@ -181,7 +231,7 @@ When a command takes the step, nothing is copied, opened, chosen or closed. The 
 ```sh
 tools/demo open                                       # the real window, behind your work
 tools/demo open --front                               # the same, brought forward
-tools/demo close
+tools/demo close                                      # or quit, which also ends an app that lives in the menu bar
 tools/demo shot out.png press:tab.labs                # a picture, and the screen as text
 tools/demo shot out.png --size 1200x900 system:dark
 tools/demo status --json key:cmd+k type:theme         # what is going on
@@ -205,7 +255,7 @@ tools/demo shot now.png --live press:tab.labs
 tools/demo status --live press:name type:Page size:900x700
 ```
 
-To keep one session across commands without a window, open it offscreen, leave it in the background and wait for the line that says the session is open. A command sent before that line may find nothing to talk to. The session ends on `close`.
+To keep one session across commands without a window, open it offscreen, leave it in the background and wait for the line that says the session is open. A command sent before that line may find nothing to talk to. The session ends on `close`, or on `quit` for an app that lives on.
 
 ```sh
 tools/demo open --offscreen &                         # wait for "An offscreen session is open"
@@ -218,8 +268,10 @@ tools/demo close
 - The pointer goes back to where the person left it after each command, so a hover from `move:` lasts as long as the command that made it.
 - A press that a step holds ends with its command. If the command is refused, runs out of time or loses its caller, the press is cancelled and the value goes back, unless a later step had already ended the press.
 - `system:` does not work with `--live`. An open window follows the Mac, and an offscreen session takes the Mac to be light.
+- `status --json` says in `open` whether the window is shown and in `running` whether the app is. Both speak of the copy that answers, so without `--live` both are false. A hidden window takes the same steps, and `shot` shows how it would look.
+- While someone has the menu in the menu bar open, commands wait until it closes.
 - The command you run saves the picture, so the window never writes to your folders.
-- A window that is not open answers `not_running` with exit code 5. While someone is in the middle of a press or a drag, the window still answers readings and refuses steps and `close` as `busy`. It also answers `busy` with too many commands waiting. A window older than the app on disk can still be read, and refuses steps as `outdated`.
+- An app that is not running answers `not_running` with exit code 5. While someone is in the middle of a press or a drag, the window still answers readings and refuses steps, `close` and `quit` as `busy`. It also answers `busy` with too many commands waiting. A window older than the app on disk can still be read, and refuses steps as `outdated`.
 - Each copy of an app listens at its own address, worked out from where it is on disk. The address is a socket in a folder only you can open, in your user cache folder. `open --json` prints it.
 
 ## Knobs
@@ -281,6 +333,7 @@ The Blood version is pinned in `workspace.blood`.
 - One thing at a time can be over the page, and a menu inside a sheet is not possible.
 - The page scrolls without a scroll bar, and long text in a field is cut without an ellipsis.
 - Bundles from `tools/demo` are signed for the Mac that built them. Signing for other people, updates and releases are up to the app.
+- The figure's menu opens on a click, not when the pointer slides over from the menu beside it, and it has no ticks, pictures or menus within it.
 - VoiceOver has labels to read, but nobody has tried the window with it.
 
 Found something wrong? [Open an issue](https://github.com/wlkr-si/wlkr-blood-ui/issues).

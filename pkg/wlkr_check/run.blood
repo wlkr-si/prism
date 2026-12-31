@@ -118,7 +118,7 @@ pub struct Walk {
     refused: Option<u8> = .None
 }
 
-pub fn Walk.new(args: Vec<str>) -> wlkr_check.Walk needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+pub fn Walk.new(args: Vec<str>) -> wlkr_check.Walk needs { std.sys.Process, std.sys.Stdio } {
     let first = wlkr_check.Plan { size: "", steps: [] }
     let w = wlkr_check.Walk {
         desk: wlkr_ui.Desk.new(["status"], wlkr_knobs.tool())
@@ -140,7 +140,7 @@ pub fn Walk.new(args: Vec<str>) -> wlkr_check.Walk needs { ui.WindowHost, wlkr_u
     move w
 }
 
-pub fn Walk.more(mut w: wlkr_check.Walk) -> bool needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } {
+pub fn Walk.more(mut w: wlkr_check.Walk) -> bool needs { std.sys.Process } {
     if w.refused.is_some() || w.next >= w.plans.len() { return false }
     w.plan = w.plans[w.next].clone()
     w.next += 1
@@ -157,7 +157,7 @@ pub fn Walk.more(mut w: wlkr_check.Walk) -> bool needs { ui.WindowHost, wlkr_ui.
     true
 }
 
-pub fn Walk.play(mut w: wlkr_check.Walk, move fresh: Option<wlkr_ui.Window>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+pub fn Walk.play(mut w: wlkr_check.Walk, move fresh: Option<wlkr_ui.Window>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     let now = w.desk.drive.now
     w.knobs.play_on(mut w.desk, move fresh, page)
     if w.desk.drive.now != now { watch(w.desk, w.plan, mut w.found) }
@@ -200,7 +200,7 @@ pub fn main<S: std.Storable>(
         app.clear()
         app.push(fresh())
         while w.desk.running {
-            for c in move w.desk.due() { if !(c.value is .Tab(_)) { change(mut app[0], move c) } }
+            for c in move w.desk.due() { if !(c.value is .Tab(_) | .Life(_) | .Menu) { change(mut app[0], move c) } }
             let win: Option<wlkr_ui.Window> = if w.desk.stale { .Some(describe(app[0])) } else { .None }
             w.play(move win, |_p, mut _v| {})
         }

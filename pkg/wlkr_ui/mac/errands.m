@@ -9,7 +9,7 @@ void *blood_mac_nswindow(uint64_t host);
 
 static const int64_t runs = 1000000;
 
-static int pair_of(int ends[2]) {
+int wlkr_ui_pair(int ends[2]) {
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) return -1;
     int on = 1;
     for (int i = 0; i < 2; i++) {
@@ -29,11 +29,11 @@ int64_t wlkr_ui_start(const uint8_t *words, size_t len, uint64_t stays, int32_t 
     n = 0;
     for (size_t at = 0; at < len; at += strlen((const char *)words + at) + 1) argv[n++] = (char *)words + at;
     int out[2], err[2];
-    if (pair_of(out) != 0) {
+    if (wlkr_ui_pair(out) != 0) {
         free(argv);
         return -1;
     }
-    if (pair_of(err) != 0) {
+    if (wlkr_ui_pair(err) != 0) {
         close(out[0]);
         close(out[1]);
         free(argv);
@@ -105,7 +105,7 @@ int32_t wlkr_ui_choose(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         int ends[2];
-        if (!window || pair_of(ends) != 0) return -1;
+        if (!window || wlkr_ui_pair(ends) != 0) return -1;
         int to = ends[1];
         NSOpenPanel *panel = NSOpenPanel.openPanel;
         panel.canChooseFiles = NO;

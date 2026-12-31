@@ -69,6 +69,8 @@ Use the piece that already does the job. If none does, add it to the package wit
 | Job | Piece |
 |---|---|
 | The whole window | `wlkr_ui.Window` |
+| A place in the menu bar | `wlkr_ui.MenuFigure` |
+| A line in the menu under it | `wlkr_ui.MenuLine` |
 | A place in the rail | `wlkr_ui.Tab` |
 | A page the app draws | `wlkr_ui.Page` |
 | How things stand, on every page | `Window.aside` or `Tab.aside` |
@@ -177,6 +179,24 @@ Use the piece that already does the job. If none does, add it to the package wit
 **Focus.** One `focus_ring` line, `focus_width` thick, shown for the keyboard only. On ink it takes the ink of the words. Tab reaches everything, scrolled away or not. Arrows move inside a group, and Escape lets go. (Prism for the ring, ours for the order)
 
 **Motion.** Hover, press and switches take `duration_fast`. A landing takes `duration_slow`. Tabs change at once. Reduced motion turns all of it off. (Prism for the timings, Hex and Spaceman for the instant tabs)
+
+**Closing.** An app with nothing in the menu bar ends with its window. One that lives there hides the window, gives up its Dock icon and goes on. ⌘Q always ends it. (Body, macOS for ⌘Q)
+
+- It starts at login with no window and nothing brought forward. (Shane's rules for agent-operable apps)
+- Never leave an app running that a person cannot see or reach. When the figure goes, the app stops living on. (Ours)
+
+**Figure.** One simple shape in the menu bar, `figure_s` square, solid where it matters and faint where it does not. (Body)
+
+- It is a template, so macOS colours it for light, dark and a pressed menu. No green and no other colour. (macOS)
+- It shows one thing at a glance, such as how busy the machine is, and its tooltip says the same in words. (Body)
+- It does not move or blink. (Ours)
+
+**The figure's menu.** The native menu, drawn by macOS and not in Prism. A person knows how it works and it matches the menus beside it. (macOS)
+
+- What is true now comes first, then what can be done, then Open and Quit in a group of their own. (Body)
+- A line that only says something cannot be pressed. A line that names a thing opens the page about it. (Body)
+- It is true at the moment it opens, or 0.3 seconds later shows the last it knew. Never show an empty menu or a spinner. (Body)
+- Quit is always there, because a hidden app has no other place for it. (Ours, as macOS menu bar apps do)
 
 **Knobs.** The panel beside the window that changes tokens while it runs. It is in the knobs build only. (Shane for having them. Anomaly's rune-knobs for the behaviour.)
 

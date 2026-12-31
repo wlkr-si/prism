@@ -12,7 +12,7 @@ Package {
     ffi: .Some { value: Ffi {
         symbols: ["wlkr_ui_*"]
         macos: Link {
-            c_sources: ["mac/system.m", "mac/errands.m"]
+            c_sources: ["mac/system.m", "mac/errands.m", "mac/figure.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit"]
         }

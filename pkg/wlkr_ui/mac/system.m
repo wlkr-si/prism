@@ -24,16 +24,26 @@ uint64_t wlkr_ui_user(void) { return geteuid(); }
 
 uint64_t wlkr_ui_own_path(uint8_t *out, size_t room) { return (uint64_t)MAX(0, proc_pidpath(getpid(), out, (uint32_t)room)); }
 
+static bool only_ours(const char *path) {
+    if (mkdir(path, S_IRWXU) != 0 && errno != EEXIST) return false;
+    struct stat it;
+    if (lstat(path, &it) != 0 || !S_ISDIR(it.st_mode) || it.st_uid != geteuid()) return false;
+    return (it.st_mode & ACCESSPERMS) == S_IRWXU;
+}
+
+uint64_t wlkr_ui_only_ours(const uint8_t *path, size_t len) {
+    char whole[PATH_MAX];
+    int n = snprintf(whole, sizeof whole, "%.*s", (int)len, (const char *)path);
+    return n > 0 && (size_t)n < sizeof whole && only_ours(whole) ? 1 : 0;
+}
+
 uint64_t wlkr_ui_door_folder(const uint8_t *name, size_t name_len, uint8_t *out, size_t room) {
     char base[PATH_MAX];
     size_t base_len = confstr(_CS_DARWIN_USER_CACHE_DIR, base, sizeof base);
     if (base_len == 0 || base_len > sizeof base) return 0;
     int len = snprintf((char *)out, room, "%s%.*s", base, (int)name_len, (const char *)name);
     if (len <= 0 || (size_t)len >= room) return 0;
-    if (mkdir((char *)out, S_IRWXU) != 0 && errno != EEXIST) return 0;
-    struct stat it;
-    if (lstat((char *)out, &it) != 0 || !S_ISDIR(it.st_mode) || it.st_uid != geteuid()) return 0;
-    return (it.st_mode & ACCESSPERMS) == S_IRWXU ? (uint64_t)len : 0;
+    return only_ours((char *)out) ? (uint64_t)len : 0;
 }
 
 void wlkr_ui_door_buffer(int32_t line, uint32_t bytes) {
@@ -54,6 +64,24 @@ void wlkr_ui_show_behind(uint64_t host) {
         method_setImplementation(raise, was_raise);
         method_setImplementation(activate, was_activate);
         imp_removeBlock(stay);
+    }
+}
+
+void wlkr_ui_hide(uint64_t host) {
+    @autoreleasepool {
+        NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
+        if (!window) return;
+        void (^hide)(void) = ^{
+            blood_ui_set_visible(host, 0);
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        };
+        if (!(window.styleMask & NSWindowStyleMaskFullScreen)) return hide();
+        __block id seen = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidExitFullScreenNotification object:window queue:nil usingBlock:^(NSNotification *note) {
+            [NSNotificationCenter.defaultCenter removeObserver:seen];
+            seen = nil;
+            hide();
+        }];
+        [window toggleFullScreen:nil];
     }
 }
 

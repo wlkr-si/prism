@@ -22,6 +22,7 @@ pub struct Native {
     pub palette_rows: f32 = 7.5
     pub notice_h: f32 = 40.0
     pub key_h: f32 = 18.0
+    pub figure_s: f32 = 22.0
     pub foot_icon: f32 = 30.0
     pub foot_mark_w: f32 = 40.5
     pub foot_mark_h: f32 = 10.0

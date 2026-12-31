@@ -12,6 +12,10 @@ pub struct Window {
     pub over: Option<wlkr_ui.Over> = .None
     pub shortcuts: Vec<wlkr_ui.Shortcut> = []
     pub waiting: bool = false
+    pub lives_on: bool = false
+    pub figure: Option<wlkr_ui.MenuFigure> = .None
+    pub door: str = ""
+    pub env: Vec<str> = []
 }
 
 pub struct Tab {
@@ -91,6 +95,19 @@ pub struct Aside {
     pub mood: Option<wlkr_ui.Mood> = .None
 }
 
+pub struct MenuFigure {
+    pub picture: str
+    pub tip: str
+    pub menu: Vec<wlkr_ui.MenuLine> = []
+}
+
+@derive(std.Json, Eq)
+pub struct MenuLine {
+    pub key: str
+    pub label: str = ""
+    pub ready: bool = false
+}
+
 @derive(Copy, Eq, Show)
 pub enum Mood { Calm, Busy, Overloaded, On, Off }
 
@@ -121,7 +138,12 @@ pub enum Value {
     Closed
     Tab(str)
     News(wlkr_ui.News)
+    Life(wlkr_ui.Life)
+    Menu
 }
+
+@derive(Copy, Eq, Show)
+pub enum Life { Shown, Hidden, Focused, Left }
 
 @derive(Copy, Eq, Show)
 pub enum Phase { Start, Move, End, Cancel }
@@ -169,7 +191,9 @@ pub enum Wish {
     Back
     Copy(str)
     Open(str)
+    Show
     Close
+    Quit
 }
 
 pub struct Change {

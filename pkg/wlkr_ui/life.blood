@@ -1,0 +1,169 @@
+namespace wlkr_ui
+
+pub struct Bar {
+    wires: Vec<wlkr_ui.Line> = []
+    picture: str = ""
+    tip: str = ""
+    asked: Option<u64> = .None
+    clicked: bool = false
+}
+
+@derive(std.Json)
+pub struct FigureSeen {
+    pub tip: str
+    pub menu: Vec<wlkr_ui.MenuLine>
+}
+
+const MENU_NS: u64 = 300_000_000
+
+pub fn MenuLine.new(key: str, label: str) -> wlkr_ui.MenuLine { wlkr_ui.MenuLine { key: key.clone(), label: label.clone(), ready: true } }
+
+pub fn MenuLine.words(key: str, label: str) -> wlkr_ui.MenuLine { wlkr_ui.MenuLine { key: key.clone(), label: label.clone() } }
+
+pub fn MenuLine.gap(key: str) -> wlkr_ui.MenuLine { wlkr_ui.MenuLine { key: key.clone() } }
+
+fn MenuFigure.drawn(f: wlkr_ui.MenuFigure, side: u64) -> image.Image fails { wlkr_ui.Fault } {
+    let art = try { svg.render(std.bytes.of_str(f.picture), side, side)? } catch {
+        _ => fail wrong(1, "bad_figure", "The picture for the menu bar is not an SVG this app can draw.")
+    }
+    image.Image { w: side.to_u32(), h: side.to_u32(), pixels: art.pixels.clone() }
+}
+
+fn figure_side() -> u64 { wlkr_ui.Native {}.figure_s.to_u64() }
+
+fn Desk.shows(d: wlkr_ui.Desk) -> bool { !d.put_away && (!d.hidden || d.stay is .Once) }
+
+fn Desk.rising(d: wlkr_ui.Desk) -> bool { d.hidden && !d.put_away && !(d.stay is .Once) }
+
+fn Desk.present(mut d: wlkr_ui.Desk, front: bool) needs { ui.WindowHost } {
+    if d.stay is .Once { return }
+    if !d.put_away {
+        d.front = d.front || front
+        if front && !d.hidden && d.stay is .Window { d.sh.set_visible(true) }
+        return
+    }
+    d.put_away = false
+    d.hidden = true
+    d.front = front
+    d.moved = true
+    d.w.invalidate()
+    d.stand()
+}
+
+fn Desk.leave(mut d: wlkr_ui.Desk) needs { wlkr_ui.Mac } {
+    if !d.live.win.lives_on {
+        d.running = false
+        return
+    }
+    if d.put_away || d.stay is .Once { return }
+    d.put_away = true
+    d.hidden = true
+    d.focused = false
+    d.moved = true
+    if d.stay is .Window { wlkr_ui.Mac.hide(d.sh.host_handle()) }
+}
+
+fn Desk.stand(mut d: wlkr_ui.Desk) needs { ui.WindowHost } {
+    if d.stay is .Window && d.live.win.lives_on { let _ = d.sh.set_dock_icon_visible(!d.put_away) }
+}
+
+fn Desk.tell_life(mut d: wlkr_ui.Desk) {
+    let shows = d.shows()
+    let focused = shows && d.focused
+    if !d.tells || (shows == d.told_shown && focused == d.told_focused) { return }
+    if shows != d.told_shown { d.push_life(if shows { .Shown } else { .Hidden }) }
+    if focused != d.told_focused && shows { d.push_life(if focused { .Focused } else { .Left }) }
+    d.told_shown = shows
+    d.told_focused = focused
+    d.stale = true
+}
+
+priv fn Desk.push_life(mut d: wlkr_ui.Desk, life: wlkr_ui.Life) { d.live.changes.push(wlkr_ui.Change { key: "window", value: .Life(life) }) }
+
+fn Desk.perch(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+    if !(d.stay is .Window) { return }
+    let .Some(f) = d.live.win.figure.clone() else { return d.unperch() }
+    if d.bar.wires.is_empty() {
+        let fd = wlkr_ui.Mac.figure(d.sh.host_handle())
+        if fd < 0 { return }
+        d.bar.wires.push(Line.new(d.sh, fd, ""))
+    }
+    if f.picture == d.bar.picture && f.tip == d.bar.tip { return }
+    let side = figure_side()
+    let (small, large) = try { (f.drawn(side)?, f.drawn(side * 2)?) } catch { wlkr_ui.Fault { .. } => return }
+    wlkr_ui.Mac.figure_look(small.pixels.view_of(), large.pixels.view_of(), side, std.bytes.of_str(f.tip))
+    d.bar.picture = f.picture.clone()
+    d.bar.tip = f.tip.clone()
+}
+
+fn Desk.unperch(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+    if d.bar.wires.is_empty() { return }
+    wlkr_ui.Mac.figure_gone()
+    for i in 0..d.bar.wires.len() { d.bar.wires[i].close() }
+    d.bar = wlkr_ui.Bar {}
+}
+
+fn Desk.hear_bar(mut d: wlkr_ui.Desk) needs { ui.WindowHost, std.sys.Net } {
+    for i in 0..d.bar.wires.len() {
+        d.bar.wires[i].read()
+        let said = d.bar.wires[i].heard.to_str() ?? ""
+        d.bar.wires[i].heard.clear()
+        for word in said.lines() {
+            d.aside = true
+            if word == "?" { d.bar.clicked = true } else { d.live.changes.push(wlkr_ui.Change { key: word[1..].clone(), value: .Pressed }) }
+        }
+    }
+    if d.bar.clicked { d.ask_menu() }
+}
+
+fn Desk.ask_menu(mut d: wlkr_ui.Desk) needs { ui.WindowHost } {
+    if d.bar.asked is .Some(_) { return }
+    d.bar.asked = .Some(ui.WindowHost.now_ns())
+    d.live.changes.push(wlkr_ui.Change { key: "figure", value: .Menu })
+}
+
+fn Desk.menu_fresh(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+    let .Some(at) = d.bar.asked else {
+        d.ask_menu()
+        return false
+    }
+    if !d.live.changes.is_empty() || d.stale { return false }
+    if d.errands.owes(at) && ui.WindowHost.now_ns() < at + MENU_NS { return false }
+    d.bar.asked = .None
+    true
+}
+
+fn Desk.unfold(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost, wlkr_ui.Mac } {
+    if !d.bar.clicked || !d.menu_fresh() { return false }
+    d.bar.clicked = false
+    let lines = if d.live.win.figure is .Some(f) { std.json.encode(f.menu) } else { return false }
+    wlkr_ui.Mac.figure_menu(std.bytes.of_str(lines))
+    true
+}
+
+fn Desk.menu_patience(d: wlkr_ui.Desk, now: u64) -> u64 {
+    if d.bar.asked is .Some(at) { (at + MENU_NS).saturating_sub(now) / NANOS + 1 } else { std.u64.MAX }
+}
+
+fn Desk.reads_menu(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+    if d.drive.menu || d.live.win.figure is .None || !(d.order.verb is .Status | .Shot) { return false }
+    if !d.menu_fresh() { return true }
+    d.drive.menu = true
+    false
+}
+
+fn Desk.menu_names(d: wlkr_ui.Desk) -> Vec<str> {
+    if d.live.win.figure is .Some(f) { ["figure.${l.key}" for l in f.menu if l.ready] } else { [] }
+}
+
+fn Desk.press_line(mut d: wlkr_ui.Desk, name: str) fails { wlkr_ui.Fault } {
+    if d.live.win.figure is .Some(f) {
+        for l in f.menu {
+            if name != "figure.${l.key}" { continue }
+            if !l.ready { fail wrong(4, "not_pressable", "\"$name\" is in the menu and does not take a press.") }
+            d.live.changes.push(wlkr_ui.Change { key: l.key.clone(), value: .Pressed })
+            return
+        }
+    }
+    fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing in the menu bar is named \"$name\".", names: d.menu_names() }
+}
