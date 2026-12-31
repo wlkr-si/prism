@@ -4,13 +4,16 @@ import { highlightCode } from "@/lib/highlight-code"
 import { CodePanel } from "@/components/code-panel"
 import { CopyCommand } from "@/registry/wlkr/copy-command"
 
-/** Renders the small Markdown this site writes (CHANGELOG.md and the docs pages): headings, paragraphs,
- *  lists, fenced code, and inline code, bold and links. Anything else is shown as text. */
-type Block =
+export type Block =
   | { kind: "heading"; level: 2 | 3; text: string }
   | { kind: "paragraph"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "code"; language: string; code: string }
+  | { kind: "table"; head: string[]; rows: string[][] }
+  | { kind: "image"; alt: string; src: string }
+
+const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim())
+const picture = /^!\[([^\]]*)\]\(([^)\s]+)\)$/
 
 export function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n")
@@ -31,6 +34,15 @@ export function parseMarkdown(source: string): Block[] {
     const heading = line.match(/^(#{2,3})\s+(.*)$/)
     if (heading) { blocks.push({ kind: "heading", level: heading[1].length as 2 | 3, text: heading[2].trim() }); index++; continue }
     if (/^#\s/.test(line)) { index++; continue }
+    const image = line.match(picture)
+    if (image) { blocks.push({ kind: "image", alt: image[1], src: image[2] }); index++; continue }
+    if (/^\|/.test(line) && /^\|[\s:|-]+$/.test(lines[index + 1] ?? "")) {
+      const head = cells(line), rows: string[][] = []
+      index += 2
+      while (index < lines.length && /^\|/.test(lines[index])) rows.push(cells(lines[index++]))
+      blocks.push({ kind: "table", head, rows })
+      continue
+    }
     const bullet = /^(\s*)(-|\d+\.)\s+/
     if (bullet.test(line)) {
       const ordered = /^\s*\d+\./.test(line)
@@ -43,8 +55,8 @@ export function parseMarkdown(source: string): Block[] {
       blocks.push({ kind: "list", ordered, items })
       continue
     }
-    const text: string[] = []
-    while (index < lines.length && lines[index].trim() && !/^(#{1,3}\s|```|\s*(-|\d+\.)\s)/.test(lines[index])) text.push(lines[index++].trim())
+    const text = [lines[index++].trim()]
+    while (index < lines.length && lines[index].trim() && !/^(#{1,3}\s|```|!\[|\||\s*(-|\d+\.)\s)/.test(lines[index])) text.push(lines[index++].trim())
     blocks.push({ kind: "paragraph", text: text.join(" ") })
   }
   return blocks
@@ -79,6 +91,8 @@ export async function Markdown({ source, idFor = slugify, bare = false }: { sour
   const blocks = parseMarkdown(source)
   const rendered = await Promise.all(blocks.map(async (block, index) => {
     switch (block.kind) {
+      case "table":
+      case "image": throw new Error("Tables and pictures are drawn only on the /prism pages.")
       case "heading": return block.level === 2 ? null : <h3 key={index}>{inline(block.text)}</h3>
       case "paragraph": return <p key={index}>{inline(block.text)}</p>
       case "list": {

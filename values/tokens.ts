@@ -45,7 +45,7 @@ export const colour: Group[] = [
   ] },
   { id: "border", title: "Border", description: "Hairlines that separate and outline.", tokens: [
     { name: "border-subtle", value: { light: mix("content-primary", 8), dark: mix("content-primary", 15) }, role: "Dividers inside a surface, where space alone is not enough. A wash, so it shows on a menu as well as on the page." },
-    { name: "border-default", value: { light: c("gray", "200"), dark: c("gray", "800") }, role: "The line under a field, and the edge of a floating panel." },
+    { name: "border-default", value: { light: c("gray", "200"), dark: c("gray", "800") }, role: "The edge of a small control, and the line between the regions of an app." },
     { name: "border-strong", value: { light: c("gray", "300"), dark: c("gray", "700") }, role: "That line under the pointer." },
   ] },
   { id: "fill", title: "Fill", description: "Washes over any surface. They tint whatever is underneath, so they work on the page, a card or a menu alike.", tokens: [

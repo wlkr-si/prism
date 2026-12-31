@@ -179,7 +179,7 @@ const literals = {
   "registry/wlkr/pixel-trail.tsx": { "#010101": "gray-1000", "#33f282": "brand" },
   "registry/wlkr/toaster.tsx": { "#087d3d": "green-700", "#ff938a": "red-300", "#b42318": "red-700" },
 }
-const marks = ["app/icon.svg", "public/wlkr-mark.svg", "public/wlkr-mark-dark.svg", "public/brand/wlkr-si-name-dark.svg"]
+const marks = ["public/icon.svg", "public/prism/icon.svg", "public/wlkr-mark.svg", "public/wlkr-mark-dark.svg", "public/brand/wlkr-si-name-dark.svg"]
 const source = "values/tokens.ts"
 const long = hex => (hex.length === 4 ? "#" + [...hex.slice(1)].map(digit => digit + digit).join("") : hex).toLowerCase()
 let matched = 0

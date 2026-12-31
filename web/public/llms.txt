@@ -1,6 +1,6 @@
 # wlkr/ui
 
-React and TypeScript source components styled with StyleX, a shadcn-compatible registry, and opt-in WLKR typography. Motto: interfaces, reduced. The framework under Prism, the WLKR.SI design system: read https://board.wlkr.si/guide.md before designing for WLKR.SI.
+React and TypeScript source components styled with StyleX, a shadcn-compatible registry, and opt-in WLKR typography. Motto: interfaces, reduced. This is the web side of Prism, the WLKR.SI design system; wlkr/ui is another name for the same thing. Read https://wlkr.si/prism.md before designing for WLKR.SI.
 
 Source: https://github.com/wlkr-si/prism. Build identity: /build-info.json.
 

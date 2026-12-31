@@ -3,10 +3,13 @@
   "name": "wlkr-ui",
   "account_id": "78085b86e0696bb88ab5c8d376402ea2",
   "compatibility_date": "2026-10-07",
+  "main": "worker/index.ts",
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
     "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/prism", "/prism.md", "/prism/*", "!/prism/_next/*"],
     "not_found_handling": "404-page",
     "html_handling": "drop-trailing-slash"
   }

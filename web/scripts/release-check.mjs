@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process"
 import { access, readdir, readFile, rm } from "node:fs/promises"
 import { chartTabs } from "../lib/charts.ts"
+import { cardOf, pages as prismPages, twinOf } from "../lib/prism/pages.ts"
 import { SOURCE_COMMIT, SOURCE_PATHS } from "./source.mjs"
 
 function requireClean() {
@@ -27,6 +28,13 @@ for (const path of ["out/build-info.json", "out/llms.txt", "out/index.html", "ou
 await access("out/blocks.html")
 await access("out/og/blocks.png")
 for (const path of ["docs", "docs/changelog", "docs/agents", "system", "charts", ...chartTabs.map(tab => `charts/${tab.id}`), "typeset", "create", "create/preview"]) await access(`out/${path}.html`)
+for (const path of ["prism/404.html", "prism/sitemap.xml", "prism/icon.svg", "prism/apple-icon.png", "prism/_next/static"]) await access(`out/${path}`)
+for (const page of prismPages) {
+  await Promise.all([twinOf(page.path), cardOf(page)].map(path => access(`out${path}`)))
+  const html = await readFile(`out${page.path}.html`, "utf8")
+  const outside = [...html.matchAll(/(?:href|src)="(\/[^"]*)"/g)].map(([, path]) => path).filter(path => !/^\/prism([/#?]|$)/.test(path))
+  if (outside.length) throw new Error(`${page.path} points outside /prism, which another Worker serves on wlkr.si: ${[...new Set(outside)].join(", ")}`)
+}
 const templates = (await readdir("registry/templates", { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name)
 const [sitemap, llms] = await Promise.all(["out/sitemap.xml", "out/llms.txt"].map(path => readFile(path, "utf8")))
 for (const slug of templates) {
