@@ -80,7 +80,7 @@ The local lock is resolved using `git rev-parse --git-path wlkr-ui-release.lock`
 
 **Concurrency limitation:** Wrangler 4.145.0 provides no conditional/compare-and-swap deployment or rollback operation. The script checks immediately before and after writes, stops on observed conflicts, and refuses uncertain recovery. An external publisher can still race between the final read and Cloudflare's unconditional write. This is not atomic protection across publishers: coordinate external writers during a release. A hard process termination can also prevent automatic recovery; use the printed prior/candidate version and unique marker to reconcile before acting.
 
-On success the command prints the source commit, candidate version/deployment, previous version/deployment, and verified hosts. `out/build-info.json` records the source, build time, and hashes. New candidates require hashes for the kept files and for every page, picture and Markdown file under `/prism` and `/prism/web`, computed from the export uploaded by Wrangler. Next's own data files (`.txt`) are not hashed. A baseline is checked against everything its own receipt lists. An upload that never activates can leave an unused version at Cloudflare; the script does not delete versions. This script manages code versions only; routes, DNS, aliases, billing, permissions, secrets and bound data are outside its scope.
+On success the command prints the source commit, candidate version/deployment, previous version/deployment, and verified hosts. `out/build-info.json` records the source, build time, and hashes. New candidates require hashes for the kept files and for every page and Markdown file under `/prism`, and for every page, picture and Markdown file under `/prism/web`, computed from the export uploaded by Wrangler. Next's own data files (`.txt`) are not hashed. A baseline is checked against everything its own receipt lists. An upload that never activates can leave an unused version at Cloudflare; the script does not delete versions. This script manages code versions only; routes, DNS, aliases, billing, permissions, secrets and bound data are outside its scope.
 
 Run the release gate without publishing or authenticating:
 
@@ -92,7 +92,7 @@ It requires `web/` and `values/` to be committed (changes elsewhere in the repos
 
 ## Script runs
 
-The registry, the kept files and the build files are plain assets and never run the Worker script. Pages, Markdown and forwards run it once each. On Cloudflare's free plan the whole account shares 100,000 runs a day; past that, those addresses answer 429 until midnight UTC while the plain assets keep working. A page load costs one run, moving between Prism Web pages costs none, and one release sweep costs about 1,300.
+The registry, the kept files and the build files are plain assets and never run the Worker script. Pages, Markdown and forwards run it once each. On Cloudflare's free plan the whole account shares 100,000 runs a day; past that, those addresses answer 429 until midnight UTC while the plain assets keep working. A page load costs one run, and one more for an icon or a picture of its own, moving between Prism Web pages costs none, and one release sweep costs about 1,300.
 
 ## First Prism release
 

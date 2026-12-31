@@ -38,6 +38,7 @@ async function forward(request: Request, url: URL, env: Env) {
   const page = url.pathname.replace(/\/{2,}/g, "/").replace(/\/$/, "").replace(/\.html$/, "").replace(/\/index$/, "")
   const target = page ? moved[page] ?? `${WEB}${page}` : url.searchParams.has("mask") ? `${WEB}/pixels` : "/prism"
   if (!(await has(env, new URL(target, url)))) {
+    if (url.pathname.includes("//") && await has(env, new URL(page, url))) return new Response(null, { status: 307, headers: { Location: page + url.search } })
     const lost = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method }))
     return new Response(lost.body, { status: 404, headers: lost.headers })
   }
