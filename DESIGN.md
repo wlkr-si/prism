@@ -118,7 +118,8 @@ Use the piece that already does the job. If none does, add it to the package wit
 **Button.** `control_h_sm` tall, the height of the other controls here, with `radius_md` and `text_sm` medium. (Prism's Button)
 
 - Primary is ink, for the one action a page or a sheet exists for. Secondary is a soft fill. Quiet is its label until the pointer comes. (Prism)
-- A press shrinks it to `press_scale`. One that is not available yet fades to `disabled_opacity`, takes no press and Tab skips it. (Prism)
+- A press shrinks it to `press_scale`. One that is not available yet takes no press and Tab skips it. (Prism)
+- What is off limits, here and in a row, an icon button or an end of a number, is `content_secondary` at `disabled_opacity`, mixed over what it lies on before it is drawn. So it is quieter than any other words, in light and dark. A primary button that is off limits has that for its fill, and its label fades into it. (Prism's opacity. Ours: from `content_secondary`, and mixed first, because the window's own blending comes out too bright in dark)
 - In a sheet the buttons end at the right, the primary one last. (Ours, as macOS does)
 
 **Notice.** One line on an ink block over the foot of the page, with up to two underlined actions. (Prism's Toaster. Ours: Prism's corners, no timer and no drag. The app decides when it goes.)

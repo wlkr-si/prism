@@ -95,12 +95,16 @@ pub fn button(p: wlkr_ui.Pen, key: str, label: str, rank: wlkr_ui.Rank, ready: b
     let awake = glow(mut v, t, "${key}.awake", ready && v.is_hovered(id))
     let down = glow(mut v, t, "${key}.down", p.f.pressed == id)
     let soft = wash(p.under, s.fill_secondary)
-    let fill = match rank {
+    let fill = if !ready { off(p, soft, rank) } else { match rank {
         .Primary => ui.Color.mix_srgb(s.action_primary, s.action_primary_hover, awake)
         .Secondary => ui.Color.mix_srgb(soft, wash(soft, s.fill_hover), awake)
         .Quiet => washed(p.under, s.fill_hover, awake)
+    } }
+    let ink = match rank {
+        .Primary => if ready { s.action_primary_ink } else { ui.Color.mix_srgb(fill, s.action_primary_ink, s.disabled_opacity) }
+        .Secondary => if ready { s.content_primary } else { t.faded(fill) }
+        .Quiet => if ready { s.content_primary } else { t.faded(p.under) }
     }
-    let ink = if rank == .Primary { s.action_primary_ink } else { s.content_primary }
     let round = p.round(s.radius_md)
     let most = std.f32.ceil(v.measure_text(label, font(MEDIUM, s.control_text_sm))) + s.control_border
     let wide = std.num.min(most + 2.0 * s.control_px_sm, p.room.w)
@@ -109,7 +113,6 @@ pub fn button(p: wlkr_ui.Pen, key: str, label: str, rank: wlkr_ui.Rank, ready: b
         radius: round
         pad: ui.Insets.xy(s.control_px_sm, 0.0)
         scale: 1.0 - down * (1.0 - s.press_scale)
-        opacity: if ready { 1.0 } else { s.disabled_opacity }
     })
     v.row(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: s.control_h_sm }, align: .Center, justify: .Center, style }) { mut v =>
         ring(p, lit, wide, s.control_h_sm, round, mut v)
@@ -122,6 +125,14 @@ pub fn button(p: wlkr_ui.Pen, key: str, label: str, rank: wlkr_ui.Rank, ready: b
     }
 }
 
+priv fn off(p: wlkr_ui.Pen, soft: ui.Color, rank: wlkr_ui.Rank) -> ui.Color {
+    match rank {
+        .Primary => p.theme.faded(p.under)
+        .Secondary => ui.Color.mix_srgb(p.under, soft, p.theme.prism.disabled_opacity)
+        .Quiet => ui.Color.clear()
+    }
+}
+
 @inline
 pub fn press_row(p: wlkr_ui.Pen, key: str, label: str, tall: f32, ready: bool, mut v: ui.View<wlkr_ui.Event>, body: |mut ui.View<wlkr_ui.Event>| -> ()) {
     let s = p.theme.prism
@@ -130,7 +141,7 @@ pub fn press_row(p: wlkr_ui.Pen, key: str, label: str, tall: f32, ready: bool, m
     let menu = p.bleed == 0.0
     let awake = glow(mut v, p.theme, "${key}.awake", ready && (v.is_hovered(id) || (lit && menu)))
     let inset = s.space_2 - p.bleed
-    let faded = v.style(ui.Style { opacity: if ready { 1.0 } else { s.disabled_opacity } })
+    let faded = v.style(ui.Style { opacity: if ready { 1.0 } else { p.theme.fade(p.under) } })
     v.row(key, ui.Box { w: .Fixed { pt: p.room.w }, h: .Fixed { pt: tall }, align: .Center, gap: s.space_2, pad: ui.Insets.xy(inset, 0.0), style: faded }) { mut v =>
         let at = ui.Rect.new(-p.bleed, 0.0, p.room.w + 2.0 * p.bleed, tall)
         let ring = if lit && !menu { s.focus_ring } else { ui.Color.clear() }

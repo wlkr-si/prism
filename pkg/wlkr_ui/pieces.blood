@@ -34,14 +34,13 @@ priv fn tile(p: wlkr_ui.Pen, key: str, label: str, symbol: str, ready: bool, lit
         bg: .Some(washed(p.under, s.fill_hover, awake))
         radius: round
         scale: 1.0 - down * (1.0 - s.press_scale)
-        opacity: if ready { 1.0 } else { s.disabled_opacity }
     })
     v.row(key, ui.Box { w: .Fixed { pt: s.control_h_sm }, h: .Fixed { pt: s.control_h_sm }, align: .Center, justify: .Center, style }) { mut v =>
         ring(p, lit, s.control_h_sm, s.control_h_sm, round, mut v)
         if ready { v.on_click(does.clone()) }
         v.describe_label(label)
         v.describe(if ready { ui.SELECTABLE } else { ui.DISABLED }, "")
-        v.system_symbol("symbol", symbol, s.control_icon_sm, s.control_icon_xs, 1, .Color { color: ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake) })
+        v.system_symbol("symbol", symbol, s.control_icon_sm, s.control_icon_xs, 1, .Color { color: if ready { ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake) } else { t.faded(p.under) } })
         v.decorative()
     }
 }

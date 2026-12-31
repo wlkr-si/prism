@@ -63,7 +63,7 @@ priv fn button(b: wlkr_knobs.Button, focus: ui.Id, t: wlkr_ui.Theme, mut v: ui.V
     let awake = wlkr_ui.glow(mut v, t, "${b.name}.awake", b.ready && (v.is_hovered(id) || b.lit))
     let bg = wlkr_ui.washed(t.rail(), p.fill_hover, awake)
     let rest = t.soft(t.rail())
-    let ink = if b.ready { ui.Color.mix_srgb(rest, p.content_primary, awake) } else { ui.Color.mix_srgb(t.rail(), rest, p.disabled_opacity) }
+    let ink = if b.ready { ui.Color.mix_srgb(rest, p.content_primary, awake) } else { t.faded(t.rail()) }
     let style = v.style(ui.Style { bg: .Some(bg), radius: p.radius_md, border_w: p.focus_width, border: .Some(if focus == id { p.focus_ring } else { ui.Color.clear() }) })
     v.row(b.name, ui.Box { w: .Fixed { pt: p.control_h_sm }, h: .Fixed { pt: p.control_h_sm }, align: .Center, justify: .Center, style }) { mut v =>
         v.on_click(asks(b.ask))

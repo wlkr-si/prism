@@ -44,6 +44,10 @@ pub fn Theme.quiet(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color {
     if reads(t.prism.content_tertiary, under) { t.prism.content_tertiary } else { t.soft(under) }
 }
 
+pub fn Theme.faded(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color { ui.Color.mix_srgb(under, t.prism.content_secondary, t.prism.disabled_opacity) }
+
+fn Theme.fade(t: wlkr_ui.Theme, under: ui.Color) -> f32 { (t.faded(under).g - under.g) / (t.prism.content_primary.g - under.g) }
+
 priv fn reads(ink: ui.Color, under: ui.Color) -> bool { ui.tokens.meets_aa(packed(ink), packed(under)) }
 
 priv fn packed(c: ui.Color) -> u32 {
