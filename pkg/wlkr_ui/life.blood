@@ -35,9 +35,11 @@ fn Desk.shows(d: wlkr_ui.Desk) -> bool { !d.put_away && (!d.hidden || d.stay is 
 
 fn Desk.rising(d: wlkr_ui.Desk) -> bool { d.hidden && !d.put_away && !(d.stay is .Once) }
 
-fn Desk.present(mut d: wlkr_ui.Desk, front: bool) needs { ui.WindowHost } {
+fn Desk.lost(d: wlkr_ui.Desk) -> bool needs { wlkr_ui.Mac } { d.stay is .Window && !d.hidden && wlkr_ui.Mac.lost(d.sh.host_handle()) == 1 }
+
+fn Desk.present(mut d: wlkr_ui.Desk, front: bool) needs { ui.WindowHost, wlkr_ui.Mac } {
     if d.stay is .Once { return }
-    if !d.put_away {
+    if !d.put_away && !d.lost() {
         d.front = d.front || front
         if front && !d.hidden && d.stay is .Window { d.sh.set_visible(true) }
         return
@@ -47,6 +49,7 @@ fn Desk.present(mut d: wlkr_ui.Desk, front: bool) needs { ui.WindowHost } {
     d.front = front
     d.moved = true
     d.w.invalidate()
+    if d.stay is .Window { wlkr_ui.Mac.keep(d.sh.host_handle()) }
     d.stand()
 }
 
@@ -55,11 +58,11 @@ fn Desk.leave(mut d: wlkr_ui.Desk) needs { wlkr_ui.Mac } {
         d.running = false
         return
     }
-    if d.put_away || d.stay is .Once { return }
+    if d.stay is .Once { return }
+    d.moved = !d.put_away
     d.put_away = true
     d.hidden = true
     d.focused = false
-    d.moved = true
     if d.stay is .Window { wlkr_ui.Mac.hide(d.sh.host_handle()) }
 }
 
@@ -81,8 +84,12 @@ fn Desk.tell_life(mut d: wlkr_ui.Desk) {
 priv fn Desk.push_life(mut d: wlkr_ui.Desk, life: wlkr_ui.Life) { d.live.changes.push(wlkr_ui.Change { key: "window", value: .Life(life) }) }
 
 fn Desk.perch(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+    let .Some(f) = d.live.win.figure.clone() else {
+        d.bar.clicked = false
+        d.bar.asked = .None
+        return d.unperch()
+    }
     if !(d.stay is .Window) { return }
-    let .Some(f) = d.live.win.figure.clone() else { return d.unperch() }
     if d.bar.wires.is_empty() {
         let fd = wlkr_ui.Mac.figure(d.sh.host_handle())
         if fd < 0 { return }

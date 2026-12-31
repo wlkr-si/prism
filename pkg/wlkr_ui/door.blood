@@ -58,6 +58,8 @@ const OPEN_NS: u64 = 10_000_000_000
 const REPLY_NS: u64 = 5_000_000_000
 const PAUSE_NS: i64 = 5_000_000
 
+const STAGED: u64 = 14
+
 fn no_door(why: str) -> wlkr_ui.Fault { wrong(1, "no_door", "The private folder for commands cannot be used: $why.") }
 
 fn Missed.fault(m: wlkr_ui.Missed) -> wlkr_ui.Fault {
@@ -80,6 +82,26 @@ fn build_at(path: str) -> wlkr_ui.Build needs { std.sys.Fs } {
 
 fn Door.none() -> wlkr_ui.Door { wlkr_ui.Door { heard: std.bytes.Bytes.new() } }
 
+fn Door.fits(move d: wlkr_ui.Door) -> wlkr_ui.Door fails { wlkr_ui.Fault } {
+    let long = d.path.len()
+    let most = std.num.min(std.os.UNIX_PATH_MAX, long - (std.path.parent(d.path) ?? "").len() + std.os.UNIX_PATH_MAX - STAGED)
+    if long > most { fail no_door("${d.path} is $long bytes long and a socket there can have $most at most") }
+    d
+}
+
+fn Door.leave_word(d: wlkr_ui.Door, e: wlkr_ui.Fault) needs { std.sys.Fs } {
+    if d.lock >= 0 { std.sys.write_text("${d.path}.why", e.message) ?? () }
+}
+
+fn Door.word(d: wlkr_ui.Door) -> str needs { std.sys.Fs } { std.sys.Fs.read_text("${d.path}.why") ?? "" }
+
+fn Door.missed(d: wlkr_ui.Door, m: wlkr_ui.Missed) -> wlkr_ui.Fault needs { std.sys.Fs } {
+    let why = m.fault()
+    let word = if m is .Shut { d.word() } else { "" }
+    if !word.is_empty() { why.message = "The app is not running. The last time it started, it stopped: $word" }
+    why
+}
+
 fn Door.find(chosen: str, env: Vec<str>) -> wlkr_ui.Door needs { wlkr_ui.Mac, std.sys.Fs } fails { wlkr_ui.Fault } {
     let room = std.bytes.Bytes.new()
     room.resize(MOST_PATH, 0)
@@ -90,14 +112,14 @@ fn Door.find(chosen: str, env: Vec<str>) -> wlkr_ui.Door needs { wlkr_ui.Mac, st
     if !chosen.is_empty() {
         let folder = std.path.parent(chosen) ?? ""
         if !chosen.starts_with("/") || wlkr_ui.Mac.only_ours(std.bytes.of_str(folder)) == 0 { fail no_door("$folder is not a folder only you can open") }
-        return move door
+        return (move door).fits()?
     }
     let name = "wlkr-ui-${std.hash.fnv1a(std.bytes.of_str(app))}"
     let len = wlkr_ui.Mac.door_folder(std.bytes.of_str(name), mut room.slice_mut(0, MOST_PATH))
     if len == 0 { fail no_door("$name in this user's cache folder is not a folder only they can open") }
     let folder = room.to_str_range(0, len) catch { std.Malformed { .. } => fail no_door("its name cannot be read") }
     door.path = "$folder/door"
-    door
+    (move door).fits()?
 }
 
 fn Door.kept(d: wlkr_ui.Door) -> bool needs { std.sys.Fs } {
@@ -133,6 +155,7 @@ fn Door.listen(mut d: wlkr_ui.Door, sh: ui.Window) needs { ui.WindowHost, std.sy
     let ear = std.sys.Unix.listen_with_mode(d.path, QUEUE, 0o600) catch {
         std.sys.IoError { .. } => fail no_door("nothing can listen at ${d.path}")
     }
+    std.sys.Fs.remove("${d.path}.why") ?? ()
     std.sys.Net.set_nonblocking(ear, true) ?? ()
     d.ear = std.os.into_raw(move ear)
     d.wake = sh.watch_fd(d.ear)
@@ -338,7 +361,7 @@ fn Desk.arrive(mut d: wlkr_ui.Desk, args: Vec<str>, win: wlkr_ui.Window) needs {
         }
         _ => {
             defer std.sys.Fs.remove(shot_file(door.path, d.process)) ?? ()
-            a = door.ask(args, o.limit() + REPLY_NS) catch { m => fail m.fault() }
+            a = door.ask(args, o.limit() + REPLY_NS) catch { m => fail door.missed(m) }
             door.deliver(a)?
         }
     }
@@ -366,6 +389,7 @@ fn Door.open(d: wlkr_ui.Door, o: wlkr_ui.Order) -> wlkr_ui.Opening needs { std.s
         }
         pause()
     }
+    std.sys.Fs.remove("${d.path}.why") ?? ()
     d.launch(o)?
     let now = opening_of(d.answer_soon()?)?
     now.changed = true
@@ -379,6 +403,8 @@ fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, st
             .Ok(a) => return move a
             .Err(m) => {
                 if !(m is .Shut | .Left) { fail m.fault() }
+                let word = d.word()
+                if !word.is_empty() { fail wrong(1, "not_opened", "The app started and stopped: $word") }
                 if std.sys.Clock.now() > until { fail wrong(1, "not_opened", "The app started and its window has not opened.") }
             }
         }
@@ -387,13 +413,14 @@ fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, st
 }
 
 fn Desk.move_in(mut d: wlkr_ui.Desk, o: wlkr_ui.Order, own: str, env: Vec<str>) needs { wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
-    let door = Door.find(own, env) catch { e => if o.offscreen { fail move e } else { Door.none() } }
+    d.relies = o.offscreen || !own.is_empty()
+    let door = Door.find(own, env) catch { e => if d.relies { fail move e } else { Door.none() } }
     let ask = o.words()
     while !door.path.is_empty() {
         let there: Option<wlkr_ui.Answer> = match try door.reach(ask) {
             .Ok(said) => move said
             .Err(e) => {
-                if o.offscreen || e.code != "no_door" { fail move e }
+                if d.relies || e.code != "no_door" { fail move e }
                 door = Door.none()
                 .None
             }
@@ -512,6 +539,7 @@ pub fn Desk.reply(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) needs { wlkr_ui.M
 
 fn Desk.rest(mut d: wlkr_ui.Desk) needs { wlkr_ui.Mac } {
     if d.stay is .Window { wlkr_ui.Mac.stay_awake(0) }
+    if !d.bar.clicked { d.bar.asked = .None }
     d.back = .Some(d.drive.rest)
     d.order = wlkr_ui.Order.of(.Open)
     d.fault = .None

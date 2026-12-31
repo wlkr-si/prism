@@ -212,7 +212,8 @@ and in `change`:
 - **Who is looking.** `.Life` says `Shown`, `Hidden`, `Focused` or `Left`. Ask often only while the window is shown. The first `.Tab` comes even when the app starts with no window. A covered or minimised window still counts as shown.
 - **At login.** Give the login item the one argument `--quiet`. The app then starts with no window, no Dock icon and nothing brought forward. If it is running already, the second one ends.
 - **Info.plist** needs `LSUIElement` set to true. Without it the Dock icon shows for a moment at login. The package puts the icon in the Dock whenever the window shows.
-- **Its address.** Set `door` to a whole path to listen there, instead of at the address the package works out. The folder must be one only you can open, and is made if its parent is there. An app that reads the path from the environment names those variables in `env`, so that `open` hands them on. There is one running copy for each address.
+- **Its address.** Set `door` to a whole path to listen there, instead of at the address the package works out. The folder must be one only you can open, and is made if its parent is there. An app that reads the path from the environment names those variables in `env`, so that `open` hands them on. There is one running copy for each address. The path can have about 100 bytes.
+- **When it does not start.** An app that names its `door` and cannot listen there ends, with no window and no figure. A folder that is not private or a path that is too long is refused by every command, with the code `no_door`. Whatever else stops a start is kept in a file beside the address, `window.sock.why` for `window.sock`, until a start succeeds. `open` and `status --live` read it out, so at login nothing is lost: ask `status --live --json` why there is no figure.
 
 An agent reads and presses the menu without opening it:
 

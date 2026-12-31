@@ -67,21 +67,44 @@ void wlkr_ui_show_behind(uint64_t host) {
     }
 }
 
+static id leaving;
+static bool hides;
+
+static void hide_now(uint64_t host) {
+    blood_ui_set_visible(host, 0);
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+}
+
 void wlkr_ui_hide(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         if (!window) return;
-        void (^hide)(void) = ^{
-            blood_ui_set_visible(host, 0);
-            [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        };
-        if (!(window.styleMask & NSWindowStyleMaskFullScreen)) return hide();
-        __block id seen = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidExitFullScreenNotification object:window queue:nil usingBlock:^(NSNotification *note) {
-            [NSNotificationCenter.defaultCenter removeObserver:seen];
-            seen = nil;
-            hide();
+        bool full = (window.styleMask & NSWindowStyleMaskFullScreen) != 0;
+        hides = true;
+        if (!full && !leaving) return hide_now(host);
+        if (!leaving) leaving = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidExitFullScreenNotification object:window queue:nil usingBlock:^(NSNotification *note) {
+            [NSNotificationCenter.defaultCenter removeObserver:leaving];
+            leaving = nil;
+            if (hides) hide_now(host);
         }];
-        [window toggleFullScreen:nil];
+        if (full) [window toggleFullScreen:nil];
+    }
+}
+
+void wlkr_ui_keep(uint64_t host) {
+    @autoreleasepool {
+        NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
+        hides = false;
+        if (!window) return;
+        if (NSApp.hidden) [NSApp unhideWithoutActivation];
+        if (window.miniaturized) [window deminiaturize:nil];
+    }
+}
+
+uint64_t wlkr_ui_lost(uint64_t host) {
+    @autoreleasepool {
+        NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
+        return window && (!window.visible || window.miniaturized || NSApp.hidden) ? 1 : 0;
     }
 }
 

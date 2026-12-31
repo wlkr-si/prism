@@ -17,6 +17,8 @@ pub extern service Mac {
     fn choose(host: u64) -> i32 = "wlkr_ui_choose"
     fn only_ours(path: [u8]) -> u64 = "wlkr_ui_only_ours"
     fn hide(host: u64) = "wlkr_ui_hide"
+    fn keep(host: u64) = "wlkr_ui_keep"
+    fn lost(host: u64) -> u64 = "wlkr_ui_lost"
     fn figure(host: u64) -> i32 = "wlkr_ui_figure"
     fn figure_look(small: [u8], large: [u8], side: u64, tip: [u8]) = "wlkr_ui_figure_look"
     fn figure_menu(lines: [u8]) = "wlkr_ui_figure_menu"
@@ -51,6 +53,7 @@ pub struct Desk {
     pub apart: bool = false
     calls: Vec<str> = []
     put_away: bool = false
+    relies: bool = false
     focused: bool = false
     moved: bool = false
     bar: wlkr_ui.Bar = wlkr_ui.Bar {}
@@ -416,6 +419,7 @@ pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.Windo
             if !(d.stay is .Once) { d.settle_in()? }
         } catch {
             e => {
+                d.door.leave_word(e)
                 d.fault = .Some(move e)
                 d.running = false
             }
@@ -435,8 +439,9 @@ fn Desk.tell_tab(mut d: wlkr_ui.Desk) {
 
 fn Desk.settle_in(mut d: wlkr_ui.Desk) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Stdio, std.sys.Unix } fails { wlkr_ui.Fault } {
     let heard = try d.door.listen(d.sh)
-    if !(d.stay is .Offscreen) { return }
+    if !d.relies { return }
     move heard?
+    if !(d.stay is .Offscreen) { return }
     let a = wlkr_ui.Answer {}
     a.opening(d.opening(true), d.order.json)
     a.print()
@@ -580,7 +585,7 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen,
     } else if d.stay is .Offscreen || d.put_away {
         if !(kind is .Idle) || d.sh.has_pending_offscreen() || d.sh.needs_active_disarm(active) { let _ = d.sh.present_offscreen(mut d.w, kind, active) }
         d.hidden = d.put_away
-    } else if !(kind is .Idle) || d.sh.has_pending_submit() || d.sh.needs_active_disarm(active) {
+    } else if !(kind is .Idle) || d.hidden || d.sh.has_pending_submit() || d.sh.needs_active_disarm(active) {
         let _ = d.sh.present(mut d.w, kind, active)
         if d.hidden && !d.sh.has_pending_submit() {
             if d.front { d.sh.set_visible(true) } else { wlkr_ui.Mac.show_behind(d.sh.host_handle()) }
@@ -609,7 +614,7 @@ fn Desk.route<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, e: ui.engine.HostEvent, side
         return
     }
     if e.kind == ui.EV_REOPEN {
-        if d.put_away { d.present(true) }
+        if d.put_away || d.lost() { d.present(true) }
         return
     }
     if e.kind == ui.engine.EV_FOCUS { d.focused = true }
