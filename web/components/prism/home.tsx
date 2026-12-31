@@ -27,7 +27,7 @@ const styles = stylex.create({
   question: { margin: 0, paddingBlockStart: { default: space[8], [media.sidebarDown]: space[3] }, fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, marginInlineStart: "-.045em" },
   above: { position: "relative", zIndex: z.raised },
   first: { gridColumn: "1", gridRow: "1", display: { default: "block", [media.sidebarDown]: "contents" } },
-  answers: { position: "relative", gridColumn: { default: "2", [media.sidebarDown]: "1" }, gridRow: { default: "1 / 3", [media.sidebarDown]: "auto" }, marginBlockStart: { default: 0, [media.sidebarDown]: "112px" } },
+  answers: { position: "relative", gridColumn: { default: "2", [media.sidebarDown]: "1" }, gridRow: { default: "1 / 3", [media.sidebarDown]: "auto" }, marginBlockStart: { default: 0, [media.sidebarDown]: "124px" } },
   list: { display: "grid", gridAutoRows: { default: "1fr", [media.sidebarDown]: "auto" }, rowGap: { default: 0, [media.sidebarDown]: space[5] }, height: "100%", margin: 0, padding: 0, paddingInlineStart: { default: space[10], [media.sidebarDown]: 0 }, listStyle: "none" },
   answer: {
     position: "relative",

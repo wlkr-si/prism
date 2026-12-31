@@ -9,12 +9,12 @@ const outer = { before: red, after: magenta }
 const local = {
   reach: "58%",
   phone: "76%",
-  band: "88px",
+  band: "104px",
   wait: "600ms",
   draw: "800ms",
 }
 
-const angle = (index: number) => `calc(90deg + atan2(${(index - 2) * 20}cqh, 100cqw))`
+const angle = (index: number) => `calc(90deg + atan2(${index - 2} * var(--fan), 100cqw))`
 const faint = (hue: string, percent: number) => `color-mix(in srgb, ${hue} ${percent}%, transparent)`
 
 function beam(index: number, spread: number, strength: number) {
@@ -27,11 +27,24 @@ const fan = `conic-gradient(from 0deg at 0 50%, transparent calc(var(--a0) - 9de
 const angles = Object.fromEntries(rays.map((_, index) => [`--a${index}`, angle(index)]))
 const spread = rays.map((_, index) => beam(index, 4, 62)).join(", ")
 
+const steps = Array.from({ length: 13 }, (_, index) => index / 12)
+const fade = (from: number, to: number) => steps.map(part => `rgb(0 0 0 / ${+(1 - part * part * (3 - 2 * part)).toFixed(4)}) ${+(from + (to - from) * part).toFixed(2)}%`).join(", ")
+const mask = (tall: number, from: number, to: number) => ({
+  maskImage: `var(--near), radial-gradient(98% ${tall}% at 0 50%, ${fade(from, to)}), linear-gradient(0deg, ${fade(78, 99)}), linear-gradient(180deg, ${fade(78, 99)})`,
+  maskComposite: "intersect",
+})
+const dissolve = mask(100, 30, 100), wash = mask(60, 0, 92)
+
 const open = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } })
 const draw = stylex.keyframes({ from: { transform: "scaleX(0)" }, to: { transform: "none" } })
 
 const styles = stylex.create({
   root: {
+    "--fan": { default: "20cqh", [media.sidebarDown]: "15cqh" },
+    "--near": {
+      default: "radial-gradient(circle at 0 50%, transparent 0, rgb(0 0 0 / .4) 75px, #000 150px)",
+      ":is(.dark *)": "linear-gradient(#000, #000)",
+    },
     position: "absolute",
     top: { default: 0, [media.sidebarDown]: "auto" },
     bottom: { default: 0, [media.sidebarDown]: "100%" },
@@ -57,7 +70,6 @@ const styles = stylex.create({
   },
   fill: { position: "absolute", inset: 0 },
   light: {
-    maskImage: "linear-gradient(90deg, #000 0, #000 35%, rgb(0 0 0 / .62) 60%, rgb(0 0 0 / .2) 85%, transparent 100%)",
     transitionProperty: "opacity",
     transitionDuration: duration.slow,
     transitionTimingFunction: ease.out,
@@ -78,7 +90,7 @@ const styles = stylex.create({
   fan: { opacity: { default: 1, ":is(.dark *)": 0.7 } },
   source: {
     backgroundImage: {
-      default: `radial-gradient(circle at 0 50%, ${color.surfacePage} 0, color-mix(in srgb, ${color.surfacePage} 60%, transparent) 75px, transparent 150px)`,
+      default: "none",
       ":is(.dark *)": `radial-gradient(circle at 0 50%, ${color.contentPrimary} 0, color-mix(in srgb, ${color.contentPrimary} 35%, transparent) 18px, color-mix(in srgb, ${color.contentPrimary} 8%, transparent) 68px, transparent 150px)`,
     },
     maskImage: { default: "none", ":is(.dark *)": "conic-gradient(from 0deg at 0 50%, transparent calc(var(--a0) - 6deg), #000 var(--a0), #000 var(--a4), transparent calc(var(--a4) + 6deg))" },
@@ -93,11 +105,11 @@ export function Light() {
     <span {...stylex.props(styles.line)} />
     <div {...stylex.props(styles.fill, styles.opening)}>
       <div {...stylex.props(styles.fill, styles.light, styles.all)}>
-        <span {...stylex.props(styles.fill, styles.fan)} style={{ backgroundImage: fan }} />
-        <span {...stylex.props(styles.fill)} style={{ backgroundImage: spread }} />
+        <span {...stylex.props(styles.fill, styles.fan)} style={{ ...wash, backgroundImage: fan }} />
+        <span {...stylex.props(styles.fill)} style={{ ...dissolve, backgroundImage: spread }} />
         <span {...stylex.props(styles.fill, styles.source)} />
       </div>
-      {picks.map((pick, index) => <span key={index} {...stylex.props(styles.fill, styles.light, pick)} style={{ backgroundImage: beam(index, 5.6, 100) }} />)}
+      {picks.map((pick, index) => <span key={index} {...stylex.props(styles.fill, styles.light, pick)} style={{ ...dissolve, backgroundImage: beam(index, 5.6, 100) }} />)}
     </div>
   </div>
 }
