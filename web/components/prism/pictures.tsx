@@ -21,15 +21,17 @@ const styles = stylex.create({
   pair: { gridTemplateColumns: { default: "minmax(0, 1fr) minmax(0, 1fr)", [media.sidebarDown]: "minmax(0, 1fr)" }, columnGap: space[4], maxWidth: "none" },
   sheet: {
     display: "block",
-    overflow: "hidden",
+    paddingBlockEnd: space[4],
+    paddingInlineEnd: { default: 0, [media.railDown]: space[3] },
+    backgroundColor: color.surfacePage,
     borderRadius: radius.sm,
     outlineWidth: { default: null, ":focus-visible": focus.width },
     outlineStyle: { default: null, ":focus-visible": "solid" },
     outlineColor: { default: null, ":focus-visible": color.focusRing },
     outlineOffset: { default: null, ":focus-visible": focus.offset },
   },
-  crop: (wide: string, phone: string) => ({ aspectRatio: { default: wide, [media.railDown]: phone } }),
-  from: (wide: string, phone: string) => ({ marginBlockStart: { default: wide, [media.railDown]: phone } }),
+  crop: { display: "block", overflow: "hidden", borderRadius: "inherit" },
+  cut: (wide: string, phone: string) => ({ aspectRatio: { default: wide, [media.railDown]: phone } }),
   whole: { display: "block", width: { default: "100%", [media.railDown]: "200%" }, maxWidth: "none", height: "auto" },
   icon: { display: "flex", alignItems: "center", gap: space[4] },
   window: { flexShrink: 0, width: local.icon, height: local.icon, overflow: "hidden" },
@@ -43,9 +45,9 @@ function Shot({ picture, shown, icon = false }: { picture: Picture; shown: keyof
 
 export function Sheets({ sheets }: { sheets: Picture[] }) {
   return <div {...stylex.props(styles.sheets, sheets.length === 2 && styles.pair)}>
-    {sheets.map(({ src, width, height, alt, sheet }) => <a key={src} href={src} {...stylex.props(styles.sheet, styles.crop(`${width} / ${sheet!.wide}`, `${width / 2} / ${sheet!.phone}`))}>
-      <img src={src} width={width} height={height} alt={alt} loading="lazy" decoding="async" {...stylex.props(styles.whole, styles.from(`${(-100 * sheet!.top) / width}%`, `${(-200 * sheet!.top) / width}%`))} />
-    </a>)}
+    {sheets.map(({ src, width, height, alt, sheet }) => <span key={src} className={sheet!.night ? "wlkr-dark" : "wlkr-light"}><a href={src} {...stylex.props(styles.sheet)}><span {...stylex.props(styles.crop, styles.cut(`${width} / ${sheet!.wide}`, `${width / 2} / ${sheet!.phone}`))}>
+      <img src={src} width={width} height={height} alt={alt} loading="lazy" decoding="async" {...stylex.props(styles.whole)} />
+    </span></a></span>)}
   </div>
 }
 

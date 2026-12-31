@@ -88,9 +88,9 @@ const sizes: Record<string, [width: number, height: number]> = {
 }
 
 const sheets: Record<string, Crop> = {
-  "sheets/day.jpg": { top: 14, wide: 1000, phone: 1000 },
-  "sheets/night.jpg": { top: 0, wide: 1000, phone: 1000 },
-  "sheets/ours.jpg": { top: 0, wide: 836, phone: 484 },
+  "sheets/day.jpg": { wide: 1005, phone: 1005 },
+  "sheets/night.jpg": { wide: 1005, phone: 1005, night: true },
+  "sheets/ours.jpg": { wide: 834, phone: 484 },
 }
 
 const own: Record<string, [width: number, height: number]> = {
@@ -98,7 +98,7 @@ const own: Record<string, [width: number, height: number]> = {
   "/prism/window-dark.png": [1720, 1320],
 }
 
-type Crop = { top: number; wide: number; phone: number }
+type Crop = { wide: number; phone: number; night?: boolean }
 export type Picture = { src: string; width: number; height: number; alt: string; sheet?: Crop }
 export type Scene = { day: Picture; night?: Picture }
 
