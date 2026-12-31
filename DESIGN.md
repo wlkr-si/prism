@@ -123,7 +123,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 
 **Notice.** One line on an ink block over the foot of the page, with up to two underlined actions. (Prism's Toaster. Ours: Prism's corners, no timer and no drag. The app decides when it goes.)
 
-- Long words end in "…". The message keeps `label_min_w` whatever the actions say, and they share the rest. (Ours)
+- Words that do not fit run on to another line, because the reason often comes last. The message keeps `label_min_w` whatever the actions say, and they share the rest. (Ours)
 - Say what happened, then offer Undo before Dismiss. The page leaves room under its last row. (Ours)
 
 **Over the page.** One at a time. A menu sits `space_1` from the part that opened it, lines up with its nearer edge and flips when there is no room below. A sheet sits where the search card does. (Ours, from the picker's menu and the search card)

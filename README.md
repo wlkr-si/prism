@@ -165,7 +165,8 @@ wlkr_ui.reader(p, "guide", mut v)
 | `Run` | A program runs. News: `.Ended` with its exit code (below 0 for a signal) and what it wrote, `.Away` if it did not start, or `.Late`, and then it is stopped. It and what it started also stop when the app ends. With `stays: true` it is never stopped: it runs on after `.Late` and after the app, and what it writes from then on is lost |
 | `Wake` | News after that long: `.Due`. A new one with the same tag replaces the old one |
 | `Folder` | macOS asks for a folder. News: `.Chosen`, with nothing in it if nobody chose |
-| `Focus`, `Tab`, `Top`, `Back` | Put focus on a part, open a tab, scroll to the top, or back to where the page was before `Top` |
+| `Focus`, `Reveal` | Put focus on a part, or only scroll it into view, as for the line the arrows point at while a person types above the list |
+| `Tab`, `Top`, `Back` | Open a tab, scroll to the top, or back to where the page was before `Top` |
 | `Copy`, `Open` | Copy text, open a whole path or a web address |
 | `Show`, `Close`, `Quit` | Show the window, close it as the red button does, end the app |
 

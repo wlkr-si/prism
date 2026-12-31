@@ -293,6 +293,10 @@ pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.E
             .Gone => f.goal = ui.NO_KEY
         }
     }
+    if !f.reveal.is_empty() {
+        let at = if spot_of(if win.over is .Some(_) { f.over } else { f.parts }, f.reveal) is .Some(s) { s.id } else { ui.NO_KEY }
+        if at.is_none() || !(wlkr_ui.bring(win, f, mut w, at) is .Moving) { f.reveal = "" }
+    }
     let focus = if w.focus_visible() { w.focused() } else { ui.NO_KEY }
     let scrolled = w.eph.scroll_at(page, w.now_ns).x > 0.0
     if focus != f.focus || scrolled != f.scrolled {

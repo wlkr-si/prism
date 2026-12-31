@@ -7,8 +7,10 @@ priv fn one_line(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, style: ui.S
     v.text_box(name, text, w, .Fixed { pt: std.f32.ceil(style.font.size_pt * p.theme.native.line_box) }, look)
 }
 
-pub fn prose(p: wlkr_ui.Pen, size: f32, ink: ui.Color) -> ui.Style {
-    ui.Style { font: ui.Font { line_height: std.f32.round(size * p.theme.native.leading), ..font(REGULAR, size) }, color: .Some(ink) }
+pub fn prose(p: wlkr_ui.Pen, size: f32, ink: ui.Color) -> ui.Style { prose_in(p.theme, size, ink) }
+
+fn prose_in(t: wlkr_ui.Theme, size: f32, ink: ui.Color) -> ui.Style {
+    ui.Style { font: ui.Font { line_height: std.f32.round(size * t.native.leading), ..font(REGULAR, size) }, color: .Some(ink) }
 }
 
 pub fn paragraph(p: wlkr_ui.Pen, name: str, text: str, mut v: ui.View<wlkr_ui.Event>) {

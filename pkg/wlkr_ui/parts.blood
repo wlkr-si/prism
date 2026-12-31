@@ -237,27 +237,29 @@ fn notice(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let fits = [std.num.min(one, std.num.max(room / count.to_f32(), room - whole + one)) for one in each]
     let taken: f32 = 0.0
     for one in fits { taken += one }
-    let wide = std.num.min(std.f32.ceil(v.measure_text(n.text, font(REGULAR, p.text_sm))) + p.control_border, most - around - taken)
+    let need = std.f32.ceil(v.measure_text(n.text, font(REGULAR, p.text_sm))) + p.control_border
+    let wide = std.num.min(need, most - around - taken)
+    let runs_on = need > wide
     let edge = ui.Insets { left: p.layout_sidebar_w, top: 0.0, right: p.space_2, bottom: p.space_2 + p.space_4 }
     v.col("notice", ui.Box { w: across(f, mut v), h: .Fill, align: .Center, justify: .End, pad: edge }) { mut v =>
         let sheet = v.style(ui.Style { overlay: true, bg: .Some(p.action_primary), radius: p.radius_lg })
-        let inner = ui.Insets { left: p.space_4, top: 0.0, right: p.space_1, bottom: 0.0 }
-        v.row("sheet", ui.Box { w: .Hug, h: .Fixed { pt: t.native.notice_h }, align: .Center, pad: inner, style: sheet }) { mut v =>
-            let ink = v.style(words(REGULAR, p.text_sm, p.action_primary_ink))
+        let over = if runs_on { p.space_2 } else { 0.0 }
+        let inner = ui.Insets { left: p.space_4, top: over, right: p.space_1, bottom: over }
+        v.row("sheet", ui.Box { w: .Hug, min_h: t.native.notice_h, align: .Center, pad: inner, style: sheet }) { mut v =>
+            let ink = v.style(if runs_on { prose_in(t, p.text_sm, p.action_primary_ink) } else { words(REGULAR, p.text_sm, p.action_primary_ink) })
             v.text_box("words", n.text, .Fixed { pt: wide }, .Hug, ink)
             v.describe_live_polite()
             v.spacer("gap", .Fixed { pt: if n.actions.is_empty() { p.space_3 } else { p.space_2 } }, .Hug)
-            for i in 0..count { action(n.actions[i], fits[i], t, f, mut v) }
+            for i in 0..count { action(n.actions[i], fits[i], if runs_on { p.radius_lg } else { (t.native.notice_h - p.control_h_md) / 2.0 }, t, f, mut v) }
         }
     }
 }
 
-priv fn action(a: wlkr_ui.Item, wide: f32, t: wlkr_ui.Theme, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn action(a: wlkr_ui.Item, wide: f32, gap: f32, t: wlkr_ui.Theme, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
     let id = v.scope_id().child(a.key)
     let awake = glow(mut v, t, "${a.key}.awake", v.is_hovered(id))
     let word = wide - 2.0 * p.space_3
-    let gap = (t.native.notice_h - p.control_h_md) / 2.0
     let style = v.style(ui.Style {
         bg: .Some(ui.Color.mix_srgb(p.action_primary, p.action_primary_hover, awake))
         radius: nested(p.radius_lg, gap, p.radius_md)

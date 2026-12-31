@@ -186,6 +186,7 @@ pub enum Wish {
     Wake { tag: str, after_ms: u64 }
     Folder { tag: str }
     Focus(str)
+    Reveal(str)
     Tab(str)
     Top
     Back

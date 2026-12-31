@@ -61,6 +61,7 @@ pub struct Frame {
     pub pressed: ui.Id = ui.NO_KEY
     pub landed_at: ui.Rect = ui.Rect.zero()
     pub want: Option<wlkr_ui.Want> = .None
+    pub reveal: str = ""
     pub typed: bool = false
     pub ringless: bool = false
     pub leap: Option<f32> = .None

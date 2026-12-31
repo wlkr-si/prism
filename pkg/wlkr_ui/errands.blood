@@ -187,6 +187,7 @@ pub fn Desk.grant(mut d: wlkr_ui.Desk, move wishes: Vec<wlkr_ui.Wish>) needs { u
             .Run { tag, program, args, within_ms, stays } => d.errands.run(d.sh, tag, program, args, stays, now, within_ms)
             .Wake { tag, after_ms } => d.errands.wake(tag, d.clock() + after_ms * NANOS)
             .Focus(key) => d.live.frame.want = .Some(.Part(key.clone()))
+            .Reveal(key) => d.live.frame.reveal = key.clone()
             .Tab(key) => for i in 0..d.live.win.tabs.len() {
                 if d.live.win.tabs[i].key == key { d.live.frame.open_tab(d.live.win, i) }
             }
