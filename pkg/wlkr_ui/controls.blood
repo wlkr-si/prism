@@ -102,16 +102,16 @@ priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
         let track = v.style(ui.Style { bg: .Some(under), radius: p.radius_md, pad: ui.Insets.all(p.space_0_5) })
         v.row("track", ui.Box { w: each, h: .Fixed { pt: p.control_h_sm }, gap: p.space_0_5, style: track }) { mut v =>
             v.describe_label(r.label)
-            for i in 0..of.len() { option(r.key, of[i].key, of, i, of[i].key == at, each, under, t, mut v) }
+            for i in 0..of.len() { option(r.key, of[i].key, of, i, of[i].key == at, each, p.radius_md, under, t, mut v) }
         }
     }
 }
 
-fn option(key: str, name: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, w: ui.Sizing, under: ui.Color, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+fn option(key: str, name: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, w: ui.Sizing, outer: f32, under: ui.Color, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
     let p = t.prism
     let shown = glow(mut v, t, "${name}.on", on)
     let awake = glow(mut v, t, "${name}.awake", v.is_hovered(v.scope_id().child(name)))
-    let style = v.style(ui.Style { bg: .Some(washed(under, p.fill_active, shown)), radius: nested(p.radius_md, p.space_0_5, p.radius_sm), pad: ui.Insets.xy(p.control_px_sm, 0.0) })
+    let style = v.style(ui.Style { bg: .Some(washed(under, p.fill_active, shown)), radius: nested(outer, p.space_0_5, p.radius_sm), pad: ui.Insets.xy(p.control_px_sm, 0.0) })
     v.row(name, ui.Box { w, h: .Fill, align: .Center, style }) { mut v =>
         v.on_click(pick(key, of[i]))
         v.describe_radio(on)

@@ -256,9 +256,8 @@ pub fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
 
 fn State.menu(p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
     let q = p.theme.prism
-    let inner = p.within(p.room.w - 2.0 * q.space_2)
     v.col("menu", ui.Box {}) { mut v =>
-        v.col("tiers", ui.Box { pad: ui.Insets.xy(q.space_2, q.space_2) }) { mut v => wlkr_ui.segmented(inner, "tier", mut v) }
+        v.col("tiers", ui.Box { pad: ui.Insets.xy(q.space_2, q.space_3) }) { mut v => wlkr_ui.segmented(p.inset(q.space_2), "tier", mut v) }
         wlkr_ui.editor(p, "remark", mut v)
         for (key, label, ready) in [("up", "Move up", false), ("down", "Move down", true)] {
             wlkr_ui.press_row(p, key, label, q.control_h_sm, ready, mut v) { mut v =>

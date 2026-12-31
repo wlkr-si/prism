@@ -20,6 +20,12 @@ pub fn Pen.within(p: wlkr_ui.Pen, wide: f32) -> wlkr_ui.Pen {
     wlkr_ui.Pen { at: p.at.clone(), theme: p.theme.clone(), under: p.under, room: ui.Size.new(wide, p.room.h), outer: p.outer, gap: p.gap, bleed: p.bleed, f: p.f, parts: p.parts }
 }
 
+pub fn Pen.inset(p: wlkr_ui.Pen, by: f32) -> wlkr_ui.Pen {
+    let out = p.within(p.room.w - 2.0 * by)
+    out.gap += by
+    out
+}
+
 fn Pen.part(p: wlkr_ui.Pen, key: str) -> Option<u64> { p.parts.find_index({ x => x.key == key }) }
 
 pub fn Pen.round(p: wlkr_ui.Pen, own: f32) -> f32 { nested(p.outer, p.gap, own) }

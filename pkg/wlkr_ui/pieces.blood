@@ -110,7 +110,7 @@ pub fn segmented(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
     let track = v.style(ui.Style { bg: .Some(under), radius: round, pad: ui.Insets.all(s.space_0_5) })
     v.row(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: s.control_h_sm }, gap: s.space_0_5, style: track }) { mut v =>
         ring(p, lit, wide, s.control_h_sm, round, mut v)
-        for n in 0..of.len() { option(key, "$key.${of[n].key}", of, n, of[n].key == at, each, under, t, mut v) }
+        for n in 0..of.len() { option(key, "$key.${of[n].key}", of, n, of[n].key == at, each, round, under, t, mut v) }
     }
     v.describe_label(p.parts[i].label)
     v.describe(0, at)

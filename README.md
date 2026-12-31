@@ -152,6 +152,7 @@ wlkr_ui.reader(p, "guide", mut v)
 - Keep the text you are sent and give it back. If you give another text, such as someone else's version, it takes the old one's place as one undo step.
 - A link in a reader is a part named after its words, such as `guide.handbook`.
 - `copies` puts its words on the clipboard by itself, then sends `.Pressed`.
+- When you put space around a piece inside a menu or a sheet, draw it with `p.inset(space)`, so its corner and its width know about it.
 - Give the box around a part a key of its own. The first node with the part's key is taken for the part.
 
 ### Wishes and news
