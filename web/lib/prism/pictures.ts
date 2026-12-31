@@ -100,7 +100,7 @@ export function pictureAt(url: string, alt: string): Picture | undefined {
     const [width, height] = own[url.slice(HOME.length)]
     return { src: url.slice(HOME.length), width, height, alt }
   }
-  if (!url.startsWith(`${BOARD}/`) || !/\.(jpg|png|webp)$/.test(url) || /\/(kit|even-)/.test(url)) return
+  if (!url.startsWith(`${BOARD}/`) || !/\.(jpg|png|webp)$/.test(url) || /\/(kit\/|even-)/.test(url)) return
   const file = url.slice(BOARD.length + 1).replace(/^(light\/.+)\.png$/, "$1.webp")
   if (!sizes[file]) throw new Error(`lib/prism/pictures.ts has no size for ${url}.`)
   const [width, height] = sizes[file]
@@ -114,10 +114,11 @@ const isNight = /^(night|dark|by night)$/i
 export function scenesIn(text: string, name: string): Scene[] {
   const scenes: Scene[] = []
   for (const [, label, url] of text.matchAll(links)) {
+    const sheet = url.includes("/sheets/")
     const picture = pictureAt(url, isDay.test(label) || isNight.test(label) ? `${name}, by ${isDay.test(label) ? "day" : "night"}` : label)
     if (!picture) continue
     const last = scenes.at(-1)
-    if (isNight.test(label) && last && !last.night) last.night = picture
+    if (!sheet && isNight.test(label) && last && !last.night) last.night = picture
     else scenes.push({ day: picture })
   }
   return scenes

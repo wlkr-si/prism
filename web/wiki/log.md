@@ -35,3 +35,4 @@
 - 2026-12-23: Decision (Shane, in session): the footer is always below the fold. The app or page fills the first screen and you scroll to reach the footer.
 - 2026-12-23: Decision (Shane, in session): the studio's design system is called Prism (WLKR Prism in full). It is the taste and feeling on board.wlkr.si, more emotion than rules. wlkr/ui is the framework under it, so its tokens and rules are now called the foundations. The address /system and the file docs/design-system.md keep their names.
 - 2026-12-30: The repository is now wlkr-si/prism (it was wlkr-si/ui). The web project moved to web/ and the token values to values/tokens.ts. Older entries name paths without web/.
+- 2026-12-30: Decision (Shane): Prism is the one name, and wlkr/ui is a second name for the same thing. This replaces the 2026-12-23 split into taste and framework. Its home is wlkr.si/prism, served by the same Worker as ui.wlkr.si, with one Markdown file in content/prism for each page.

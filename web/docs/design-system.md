@@ -1,6 +1,6 @@
 # The wlkr/ui foundations
 
-The tokens and rules every web component is built on. Read this before building or changing any component. They are part of Prism, the WLKR.SI design system (wlkr/ui is a second name for it). Its taste and feeling are on [board.wlkr.si](https://board.wlkr.si/guide.md).
+The tokens and rules every web component is built on. Read this before building or changing any component. They are part of Prism, the WLKR.SI design system (wlkr/ui is a second name for it). Its rules and look are at [wlkr.si/prism](https://wlkr.si/prism.md).
 
 ## Where things live
 
@@ -31,7 +31,7 @@ Components use roles, so the theme switches without a single `dark:` rule. `.dar
 
 - **Surface:** `surface-page`, `surface-sunken`, `surface-raised` and `surface-overlay`. Pick by depth. `surface-scrim` is the veil behind a dialog or sheet.
 - **Content:** `content-primary`, `content-secondary`, `content-tertiary` and `content-inverse`. Pick by importance.
-- **Border:** `border-subtle` (dividers, a wash like the fills, so it shows on any surface), `border-default` (the line under a field, and the edge of a floating panel) and `border-strong` (that line under the pointer).
+- **Border:** `border-subtle` (dividers, a wash like the fills, so it shows on any surface), `border-default` (the edge of a small control, and the line between the regions of an app) and `border-strong` (that line under the pointer).
 - **Fill:** `fill-subtle`, `fill-hover`, `fill-active` and `fill-secondary`. The first three are translucent washes that work on any surface. Use them for hover, pressed and selected states instead of a solid grey.
 - **Action:** `action-primary`, `action-primary-hover` and `action-primary-ink`.
 - **Brand and status:**

@@ -6,7 +6,7 @@ wlkr/ui is a set of React components you copy into your own project, drawn in on
 
 wlkr/ui is a registry that works with the shadcn CLI. Each component is source you install with one command and then own. There is no runtime package to update and no account to make.
 
-It is the framework under [Prism](https://board.wlkr.si), the WLKR.SI design system. Prism is the taste and the feeling. wlkr/ui is the parts.
+wlkr/ui and [Prism](https://wlkr.si/prism) are two names for the same thing, the WLKR.SI design system. This site is its web side. Prism's own page has the rules, the look and the values.
 
 The components built on the foundations read only `--wlkr-*` tokens. They switch between light and dark on their own, share one control scale so equal sizes line up, and draw as little as they can: space first, then a surface, and a line only where neither will do.
 

@@ -8,7 +8,7 @@ import { color, space, text, weight } from "../../../registry/wlkr/tokens.stylex
 export const metadata: Metadata = { title: { absolute: "Not here · Prism" }, description: "This address has no page.", robots: { index: false }, alternates: { canonical: null }, openGraph: null, twitter: null }
 
 const styles = stylex.create({
-  title: { margin: 0, marginInlineStart: "-.05em", paddingBlockStart: space[8], fontSize: "clamp(44px, 6.4vw, 104px)", fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: "-.065em" },
+  title: { margin: 0, marginInlineStart: "-.045em", paddingBlockStart: space[8], fontSize: "clamp(44px, 6.4vw, 104px)", fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: "-.065em" },
   text: { marginBlockStart: space[8], color: color.contentPrimary, fontSize: text["2xl"], lineHeight: 1.4, letterSpacing: "-.02em" },
 })
 

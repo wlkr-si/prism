@@ -28,6 +28,7 @@ const styles = stylex.create({
   quiet: { color: color.contentSecondary },
   caption: { margin: 0, color: color.contentSecondary, fontSize: text.md, lineHeight: local.close, textWrap: "pretty" },
   h2: { margin: 0, marginBlockStart: space[20], fontSize: { default: text["3xl"], [media.railDown]: "26px" }, fontWeight: weight.semibold, lineHeight: 1.2, letterSpacing: local.head, textWrap: "balance", scrollMarginTop: space[20] },
+  top: { marginBlockStart: 0 },
   h3: { margin: 0, marginBlockStart: space[12], fontSize: text.xl, fontWeight: weight.semibold, lineHeight: 1.35, letterSpacing: local.sub, textWrap: "balance", scrollMarginTop: space[20] },
   list: { display: "grid", gap: space[3], margin: 0, paddingInlineStart: space[5], fontSize: text.lg, lineHeight: local.leading },
   item: { paddingInlineStart: space[1], textWrap: "pretty", "::marker": { color: color.contentSecondary, fontVariantNumeric: "tabular-nums" } },
@@ -36,7 +37,6 @@ const styles = stylex.create({
   gallery: { display: "grid", gap: space[10], margin: 0, padding: 0, listStyle: "none" },
   pre: {
     position: "relative",
-    maxWidth: local.measure,
     borderRadius: radius.xl,
     backgroundColor: color.surfaceSunken,
   },
@@ -54,13 +54,17 @@ const styles = stylex.create({
     outlineStyle: { default: null, ":focus-visible": "solid" },
     outlineColor: { default: null, ":focus-visible": color.focusRing },
   },
-  copy: { position: "absolute", top: space[2], insetInlineEnd: space[2] },
+  copy: { position: "absolute", top: space[2], insetInlineEnd: space[2], borderRadius: radius.md, backgroundColor: color.surfaceSunken },
   table: { display: { default: "table", [media.railDown]: "block" }, width: "100%", borderCollapse: "collapse", fontSize: { default: text.md, [media.railDown]: text.lg }, lineHeight: local.close },
   head: { display: { default: "table-header-group", [media.railDown]: "none" } },
   body: { display: { default: "table-row-group", [media.railDown]: "grid" }, gap: space[8] },
-  row: { display: { default: "table-row", [media.railDown]: "grid" }, gridTemplateColumns: "1fr 1fr", gap: space[1] },
+  row: { display: { default: "table-row", [media.railDown]: "grid" }, gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: space[2] },
   th: { paddingBlock: 0, paddingBlockEnd: space[2], paddingInline: 0, paddingInlineEnd: space[6], color: color.contentSecondary, fontWeight: weight.regular, textAlign: "start", whiteSpace: "nowrap" },
   td: { gridColumn: { default: null, [media.railDown]: "1 / -1" }, paddingBlock: { default: space[3], [media.railDown]: 0 }, paddingInline: 0, paddingInlineEnd: { default: space[6], [media.railDown]: 0 }, textAlign: "start", verticalAlign: "top", fontWeight: weight.regular, overflowWrap: "break-word" },
+  fixed: { tableLayout: "fixed" },
+  column: (width: string) => ({ width }),
+  middle: { verticalAlign: { default: "middle", [media.railDown]: "top" } },
+  token: { whiteSpace: { default: "nowrap", [media.railDown]: "normal" } },
   half: { gridColumn: { default: null, [media.railDown]: "auto" } },
   name: { fontWeight: weight.medium },
   empty: { display: { default: null, [media.railDown]: "none" } },
@@ -108,20 +112,23 @@ function List({ items, ordered, name, index }: { items: string[]; ordered: boole
 
 function Code({ language, code, index }: { language: string; code: string; index: number }) {
   if (language === "sh" && !code.includes("\n")) return <div {...stylex.props(styles.measure, gapFor(index))}><CopyCommand command={code} /></div>
-  return <div {...stylex.props(styles.pre, gapFor(index))}>
+  return <div {...stylex.props(styles.pre, code.split("\n").some(line => line.length > 78) ? styles.wide : styles.measure, gapFor(index))}>
     <pre tabIndex={0} {...stylex.props(styles.lines)}><code>{code}</code></pre>
     <div {...stylex.props(styles.copy)}><CopyText bare text={code} label="Copy code" done="Code copied." /></div>
   </div>
 }
 
+const widths: Record<string, string> = { Name: "232px", Light: "200px", Dark: "200px", Value: "264px" }
+
 function Table({ head, rows, index, decorate }: { head: string[]; rows: string[][]; index: number; decorate?: Decorate }) {
-  return <table role="table" {...stylex.props(styles.table, head.length > 2 ? styles.wide : styles.measure, gapFor(index))}>
-    <thead role="rowgroup" {...stylex.props(styles.head)}><tr role="row">{head.map((cell, at) => <th key={at} role="columnheader" scope="col" {...stylex.props(styles.th)}>{rich(cell)}</th>)}</tr></thead>
+  const fixed = rows.every(row => row[0].startsWith("`--"))
+  return <table role="table" {...stylex.props(styles.table, head.length > 2 ? styles.wide : styles.measure, fixed && styles.fixed, gapFor(index))}>
+    <thead role="rowgroup" {...stylex.props(styles.head)}><tr role="row">{head.map((cell, at) => <th key={at} role="columnheader" scope="col" {...stylex.props(styles.th, fixed && !!widths[cell] && styles.column(widths[cell]))}>{rich(cell)}</th>)}</tr></thead>
     <tbody role="rowgroup" {...stylex.props(styles.body)}>{rows.map((row, line) => <tr key={line} role="row" {...stylex.props(styles.row, stylex.defaultMarker())}>
       {row.map((cell, at) => {
         const Tag = at ? "td" : "th"
         const scenes = scenesIn(cell, row[0].replace(/\*\*|\[|\]\(.*\)/g, ""))
-        return <Tag key={at} role={at ? "cell" : "rowheader"} scope={at ? undefined : "row"} {...stylex.props(styles.td, !at && styles.name, /^#[0-9a-f]{6}/i.test(cell) && styles.half, !cell && styles.empty)}>
+        return <Tag key={at} role={at ? "cell" : "rowheader"} scope={at ? undefined : "row"} {...stylex.props(styles.td, !at && styles.name, !at && cell.startsWith("`--") && styles.token, /^#[0-9a-f]{6}/i.test(cell) && styles.half, decorate && styles.middle, !cell && styles.empty)}>
           {scenes.length > 0 && <Scenes scenes={scenes} size="cell" />}
           {decorate?.(cell, head[at], row) ?? rich(cell)}
         </Tag>
@@ -166,9 +173,9 @@ export function Part({ section, decorate }: { section: Section; decorate?: Decor
   </div>
 }
 
-export function Sections({ sections, decorate }: { sections: Section[]; decorate?: Decorate }) {
-  return <>{sections.map(section => <section key={section.id} aria-labelledby={section.id}>
-    <h2 id={section.id} {...stylex.props(styles.h2, styles.measure)}>{rich(section.title)}</h2>
+export function Sections({ sections, decorate, flush = false }: { sections: Section[]; decorate?: Decorate; flush?: boolean }) {
+  return <>{sections.map((section, index) => <section key={section.id} aria-labelledby={section.id}>
+    <h2 id={section.id} {...stylex.props(styles.h2, styles.measure, flush && !index && styles.top)}>{rich(section.title)}</h2>
     {section.blocks.length > 0 && <div {...stylex.props(styles.after)}><Blocks blocks={section.blocks} name={section.title} decorate={decorate} /></div>}
     {section.parts.map(part => <Part key={part.id} section={part} decorate={decorate} />)}
   </section>)}</>

@@ -5,14 +5,12 @@ import { Light } from "@/components/prism/light"
 import { Blocks } from "@/components/prism/prose"
 import { hrefOf, rich } from "@/components/prism/rich"
 import type { Outline } from "@/lib/prism/outline"
-import { color, duration, ease, focus, media, radius, space, text, weight } from "../../registry/wlkr/tokens.stylex"
+import { color, focus, media, radius, space, text, weight } from "../../registry/wlkr/tokens.stylex"
 
 const local = {
   display: "clamp(44px, 6.4vw, 104px)",
   tight: "-.065em",
-  half: "50%",
   screen: "max(calc(100svh - 64px), 620px)",
-  head: "-.035em",
   measure: "34rem",
   note: "15rem",
   intro: "23rem",
@@ -22,13 +20,13 @@ const styles = stylex.create({
   stage: {
     display: "grid",
     gridTemplateColumns: { default: "minmax(0, 1fr) minmax(0, 1fr)", [media.sidebarDown]: "minmax(0, 1fr)" },
-    gridTemplateRows: { default: "1fr auto 1fr", [media.sidebarDown]: "none" },
+    gridTemplateRows: { default: "minmax(0, 1fr) minmax(0, 1fr)", [media.sidebarDown]: "none" },
     minHeight: { default: local.screen, [media.sidebarDown]: 0 },
     paddingBlockEnd: { default: space[8], [media.sidebarDown]: 0 },
   },
-  question: { margin: 0, paddingBlockStart: { default: space[8], [media.sidebarDown]: space[3] }, fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, textWrap: "balance", marginInlineStart: "-.05em" },
+  question: { margin: 0, paddingBlockStart: { default: space[8], [media.sidebarDown]: space[3] }, fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, marginInlineStart: "-.045em" },
   first: { gridColumn: "1", gridRow: "1" },
-  answers: { position: "relative", gridColumn: { default: "2", [media.sidebarDown]: "1" }, gridRow: { default: "1 / 4", [media.sidebarDown]: "auto" }, marginBlockStart: { default: 0, [media.sidebarDown]: "112px" } },
+  answers: { position: "relative", gridColumn: { default: "2", [media.sidebarDown]: "1" }, gridRow: { default: "1 / 3", [media.sidebarDown]: "auto" }, marginBlockStart: { default: 0, [media.sidebarDown]: "112px" } },
   list: { display: "grid", gridAutoRows: { default: "1fr", [media.sidebarDown]: "auto" }, rowGap: { default: 0, [media.sidebarDown]: space[5] }, height: "100%", margin: 0, padding: 0, paddingInlineStart: { default: space[10], [media.sidebarDown]: 0 }, listStyle: "none" },
   answer: { position: "relative", display: "flex", flexDirection: "column", justifyContent: "center" },
   label: {
@@ -46,8 +44,8 @@ const styles = stylex.create({
   over: { position: "relative" },
   note: { margin: 0, color: color.contentSecondary, fontSize: text.md, lineHeight: 1.5, textWrap: "pretty" },
   under: { marginBlockStart: space[4], display: { default: "block", [media.sidebarDown]: "none" } },
-  truth: { gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, maxWidth: { default: local.note, [media.sidebarDown]: local.measure }, marginBlockStart: { default: 0, [media.sidebarDown]: space[3] } },
-  intro: { gridColumn: "1", gridRow: { default: "3", [media.sidebarDown]: "auto" }, alignSelf: "end", maxWidth: { default: local.intro, [media.sidebarDown]: local.measure }, marginBlockStart: { default: 0, [media.sidebarDown]: space[12] } },
+  truth: { gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, maxWidth: { default: local.note, [media.sidebarDown]: local.measure }, marginBlockStart: { default: space[4], [media.sidebarDown]: space[12] } },
+  intro: { gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, alignSelf: "end", maxWidth: { default: local.intro, [media.sidebarDown]: local.measure }, marginBlockStart: { default: 0, [media.sidebarDown]: space[3] } },
   chapter: {
     display: "grid",
     gridTemplateColumns: { default: "minmax(0, 1fr) minmax(0, 1fr)", [media.sidebarDown]: "minmax(0, 1fr)" },
@@ -56,7 +54,6 @@ const styles = stylex.create({
   },
   title: { margin: 0, fontSize: { default: "40px", [media.sidebarDown]: text["3xl"] }, fontWeight: weight.semibold, lineHeight: 1.1, letterSpacing: "-.045em", textWrap: "balance" },
   body: { maxWidth: local.measure, paddingInlineStart: { default: space[10], [media.sidebarDown]: 0 } },
-  fade: { transitionDuration: duration.fast, transitionTimingFunction: ease.out },
 })
 
 const paragraph = (block: Block | undefined) => (block?.kind === "paragraph" ? block.text : "")

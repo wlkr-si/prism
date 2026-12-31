@@ -17,7 +17,7 @@ const local = {
 
 const styles = stylex.create({
   grid: { display: "grid", gridTemplateColumns: { default: "minmax(0, 1fr)", [media.panelUp]: `minmax(0, 1fr) ${local.contents}` }, columnGap: space[16] },
-  title: { gridColumn: "1 / -1", margin: 0, paddingBlockStart: { default: space[8], [media.railDown]: space[3] }, marginInlineStart: "-.05em", fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, textWrap: "balance" },
+  title: { gridColumn: "1 / -1", margin: 0, paddingBlockStart: { default: space[8], [media.railDown]: space[3] }, marginInlineStart: "-.045em", fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, textWrap: "balance" },
   lede: { gridColumn: "1 / -1", margin: 0, marginBlockStart: { default: space[8], [media.railDown]: space[5] }, marginBlockEnd: space[10], maxWidth: local.lede, color: color.contentPrimary, fontSize: { default: text["2xl"], [media.railDown]: "20px" }, lineHeight: 1.4, letterSpacing: "-.02em", textWrap: "pretty" },
   text: { minWidth: 0 },
   contents: { display: { default: "none", [media.panelUp]: "block" } },
@@ -33,7 +33,7 @@ export function Article({ title, page, contents, decorate, before }: { title: st
       <div {...stylex.props(styles.text)}>
         {before}
         <Blocks blocks={intro} name={title} decorate={decorate} />
-        <Sections sections={page.sections} decorate={decorate} />
+        <Sections sections={page.sections} decorate={decorate} flush={!intro.length && !before} />
       </div>
       {contents && <div {...stylex.props(styles.contents)}><div {...stylex.props(styles.spy)}><ScrollSpy compact label="On this page" items={page.sections.map(section => ({ id: section.id, label: section.title }))} /></div></div>}
     </div>

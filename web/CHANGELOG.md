@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0 — 2026-12-30
+
+- Prism has a home at [wlkr.si/prism](https://wlkr.si/prism): the rules, the look, light, pictures, logos, values and the Mac app. Every page is also plain Markdown at the same address with `.md` on the end.
+- wlkr/ui and Prism are two names for the same thing now, and the pages here say so.
+
+No component changed.
+
 ## 0.45.3 — 2026-12-30
 
 - Nested corners run parallel. A row in a Menu, Picker, Combobox or Command menu, and the chosen option in a Segmented, now takes the outer corner minus the gap around it, 2px in each. Buttons in a flush Popover follow it too.

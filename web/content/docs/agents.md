@@ -2,7 +2,7 @@
 
 Everything an agent needs is a plain file: a text index of the site, the registry as JSON, and one JSON file per item with its source inside.
 
-Designing something for WLKR.SI? Read the guide to [Prism](https://board.wlkr.si/guide.md) first. It is the studio's design system, and wlkr/ui is the framework it is built with.
+Designing something for WLKR.SI? Read [Prism](https://wlkr.si/prism.md) first. It is the studio's design system, and wlkr/ui is another name for the same thing.
 
 ## llms.txt
 

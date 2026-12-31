@@ -302,7 +302,7 @@ Paper white `#ffffff`, ink `#010101`, neutral secondary text, and WLKR green `#3
 - The WLKR.SI name, symbol, favicon, and licensed Geist font come from the [WLKR.SI brand suite](https://wlkr.si/brand). Branding remains WLKR.SI property; no rights to its marks are granted by the source license.
 - Original component code: MIT, see [`LICENSE`](../LICENSE).
 
-The public site runs on its own Cloudflare static Worker, `wlkr-ui`, at `ui.wlkr.si`. The main website and its Worker remain unchanged. See [release verification](docs/verification.md) for the exact published source revision and acceptance evidence. Source is published in the public [wlkr-si/prism repository](https://github.com/wlkr-si/prism).
+The public site runs on its own Cloudflare Worker, `wlkr-ui`, at `ui.wlkr.si`. The same Worker serves the Prism pages at `wlkr.si/prism`; the main website and its Worker serve the rest of `wlkr.si`. See [release verification](docs/verification.md) for the exact published source revision and acceptance evidence. Source is published in the public [wlkr-si/prism repository](https://github.com/wlkr-si/prism).
 
 ## Static Cloudflare release
 

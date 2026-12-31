@@ -7,18 +7,28 @@
 
 Previous recovery release: source `2935308d0e1a68df26bbba95a6cadcf38bf8719f`, Worker `48754c13-30e6-42d4-8421-03c97810b48a`, deployment `69a3b1e9-256a-4b3b-8cd0-5bb3f8531aa4`. Earlier source `6c34da775eb20b62b4352a360586d100b62399df` and its receipts remain in the historical verification record. The commands below describe repeat releases; later publishing requires its own authorization.
 
-The site is a Next.js static export. Server components read original source at build time; all browser interactions run in the exported client assets. No Next.js server, adapter, Worker script, secret, runtime binding, or component service is required.
+The site is a Next.js static export. Server components read original source at build time; all browser interactions run in the exported client assets. No Next.js server, adapter, secret or component service is required. One small Worker script answers under `/prism` and nowhere else.
+
+## Two hosts, one Worker
+
+`ui.wlkr.si` is the Worker's own domain. `wlkr.si` belongs to the studio website's Worker, and a zone route for `wlkr.si/prism*` sends only those requests here. The route is made once, by hand, outside this repository.
+
+- **Everything a `/prism` page loads sits under `/prism/`,** because the rest of `wlkr.si` is another Worker. `assetPrefix` is `/prism`, and `scripts/prism-export.mjs` moves `out/_next` to `out/prism/_next` after the build. The `ui.wlkr.si` pages load the same files from there. Links between the pages are plain links, so no client navigation files are fetched. `pnpm release:check` fails when a `/prism` page points at any other path on its own host.
+- **The script** is `worker/index.ts`. It runs for `/prism`, `/prism.md` and `/prism/*`, except `/prism/_next/*` (`run_worker_first` in `wrangler.jsonc`). It answers `Accept: text/markdown` with the page's Markdown when that is asked for by name and not ranked below HTML, adds `Vary: Accept` and a `Link` to the Markdown, sets `no-transform` so the bytes match the receipt, and sends `www.wlkr.si` to `wlkr.si`. Unknown addresses under `/prism` get `out/prism/404.html`. Every other address is served as a plain file, without the script.
+- **One Markdown file for each page,** in `content/prism/`. The web page and its `.md` twin are both made from it at build time. `lib/prism/links.ts` holds the addresses that change, and `values/tokens.ts` fills the values page.
+- **The receipt** has a SHA-256 for every page and twin in `prismSha256`, and the hosts they are checked on in `prismHosts`. That list comes from `lib/prism/pages.ts`. It starts as `ui.wlkr.si` alone, because the first release goes out before the route exists, and the release says so in its output. Once the route is live, add `https://wlkr.si` to it and release again. From then on every release, baseline and rollback is checked on both hosts.
 
 ## Deployment boundary
 
 - Cloudflare account: `78085b86e0696bb88ab5c8d376402ea2`.
 - New standalone Worker: `wlkr-ui`.
 - Gallery and installation namespace: `https://ui.wlkr.si`.
-- Domain mappings are managed separately from code deployment. `routes` is intentionally omitted from Wrangler configuration, so publishing code preserves those mappings. The studio project registry owns the canonical domain mapping.
+- Prism pages: `https://wlkr.si/prism`, through the zone route `wlkr.si/prism*`.
+- Domain mappings and routes are managed separately from code deployment. `routes` is intentionally omitted from Wrangler configuration, so publishing code preserves those mappings. The studio project registry owns the canonical domain mapping.
 - Asset directory: `out/`, produced by `pnpm build`.
-- Unknown paths return the exported 404 page; HTML paths drop trailing slashes.
+- Unknown paths return the nearest exported 404 page; HTML paths drop trailing slashes.
 - `workers.dev` and version preview URLs are disabled.
-- Compatibility date `2026-10-07` matches the runtime bundled with the pinned Wrangler version; assets require no later runtime behavior.
+- Compatibility date `2026-10-07` matches the runtime bundled with the pinned Wrangler version; neither the assets nor the script require later runtime behavior.
 
 Source is published to `wlkr-si/prism`; the web project is its `web/` folder and the official starter is preserved as the `upstream` remote. Run every command on this page from `web/`.
 
@@ -46,10 +56,10 @@ The guarded release command inherits the caller's existing Wrangler environment 
 `pnpm run deploy` now performs this sequence:
 
 1. Acquire an exclusive local Git lock, then run `release:check` (build, lint, TypeScript, clean generated registry, and exported-file checks).
-2. Validate the local receipt against the source commit (the last commit that touched `web/` or `values/`), the complete catalog, all local registry bytes, and the required page and social preview digests. Capture the current deployment ID and its single version serving 100% of traffic. Refuse split/unknown traffic.
-3. Before any upload, verify the existing exact public receipt and every recorded registry, page, and image SHA-256 hash on `ui.wlkr.si`. Recheck that the captured deployment has not changed. This snapshot is the rollback baseline.
+2. Validate the local receipt against the source commit (the last commit that touched `web/` or `values/`), the complete catalog, all local registry bytes, the required page and social preview digests, and every Prism page and its Markdown twin. Capture the current deployment ID and its single version serving 100% of traffic. Refuse split/unknown traffic.
+3. Before any upload, verify the existing exact public receipt and every recorded registry, page, and image SHA-256 hash on `ui.wlkr.si`, and every recorded Prism page and twin on each host in the receipt's `prismHosts`. A receipt from before 0.46.0 has no Prism pages, and is checked against what it does record. Recheck that the captured deployment has not changed. This snapshot is the rollback baseline.
 4. Upload the candidate without activating it. Read its version ID from pinned Wrangler's output, then recheck the original deployment ID immediately before activation. Activate only that candidate at 100%, using a unique `ui-release:<run ID>` deployment message.
-5. Require the active deployment's version and unique message to match this run. Verify the entire exact candidate receipt (including source commit and build time), every registry, page, and image hash on `ui.wlkr.si`, and receipt stability after the hash checks. Recheck the deployment ID before accepting success.
+5. Require the active deployment's version and unique message to match this run. Verify the entire exact candidate receipt (including source commit and build time), every registry, page, and image hash on `ui.wlkr.si`, every Prism page and twin on its hosts, that `/prism` answers `Accept: text/markdown` with its twin, and receipt stability after the hash checks. Recheck the deployment ID before accepting success.
 6. On upload/activation/verification failure, reconcile provider state first. If the original deployment remains, verify that baseline and leave traffic alone. If activation is delayed or its outcome uncertain, fail with IDs/marker for inspection; do not blindly retry.
 7. If the current deployment is provably this run's candidate, recheck its exact deployment ID immediately before restoring the captured previous version to 100%. Use a unique `ui-restore:<run ID>` marker. Reconcile even a failed restore CLI response, then verify the restored exact receipt and all baseline asset hashes on `ui.wlkr.si` and the final deployment ID. A release that needed restoration still exits unsuccessfully, with the verified restore IDs.
 
