@@ -242,7 +242,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             note("help", "Say all this in words.")
         ]
         steps: [
-            note("press:NAME", "Scroll to it if needed and click its centre. On a part that takes text, that puts the cursor there.")
+            note("press:NAME", "Scroll to it if needed and click its centre. On a part that takes text, that puts the cursor there. NAME is a key or, for press, move and slide, the words on it.")
             note("key:CHORD", "Press keys, such as cmd+k, down, shift+tab, return, escape, cmd+2 or pagedown.")
             note("type:TEXT", "Type into the focused field. A real line break in TEXT is the Return key.")
             note("set:KEY=VALUE", "Change a setting by its row key.")
@@ -264,6 +264,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             note("figure.KEY", "A line of the menu under the app's picture in the menu bar. status --json lists them.")
             note("query", "The field of an open search.")
             note("result.N", "A result of an open search, counted from 1.")
+            note("WORDS", "What a screen reader calls it, such as press:Save, when no key is spelt like that. Capitals do not matter. All the words come first, then a start that ends with a whole word. Several that fit are refused with their keys, and so is anything covered or off limits.")
             note("away", "The space around an open menu, search or sheet. A press there closes it.")
         ]
         errors: [
@@ -271,6 +272,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             refusal(2, "bad_step", "A step is not one of those listed.")
             refusal(2, "bad_value", "A step's value cannot be read.")
             refusal(3, "no_such_name", "Nothing on screen has that name.")
+            refusal(3, "several", "Those words fit more than one thing. The answer names their keys.")
             refusal(3, "no_such_setting", "No setting has that key.")
             refusal(3, "no_such_option", "That setting has no such option.")
             refusal(4, "covered", "Something lies over it.")
@@ -505,11 +507,12 @@ fn find_stop(stops: Vec<wlkr_ui.Stop>, name: str) -> Option<ui.Id> {
 
 fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> fails { wlkr_ui.Fault } {
     let stops = wlkr_ui.stops(d.live.win, d.live.frame)
-    let .Some(id) = find_stop(stops, name) else {
+    let id = find_stop(stops, name) ?? ui.NO_KEY
+    if id.is_none() {
         if find_stop(wlkr_ui.under(d.live.win, mut d.live.frame), name) is .Some(_) {
             fail wrong(4, "covered", "\"$name\" is covered by what is open. Close it with key:escape first.")
         }
-        fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is named \"$name\".", names: names_of(stops) }
+        id = d.labelled(stops, name, presses)?
     }
     if wlkr_ui.bring(d.live.win, d.live.frame, mut d.w, id) is .Moving {
         d.drive.tries += 1
@@ -531,6 +534,35 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> 
         .None => fail wrong(4, "not_pressable", "Nothing takes a press at the centre of \"$name\".")
     }
     .Some(r)
+}
+
+priv fn Desk.labelled(d: wlkr_ui.Desk, stops: Vec<wlkr_ui.Stop>, label: str, presses: bool) -> ui.Id fails { wlkr_ui.Fault } {
+    let want = std.text.lower(label.trim())
+    let bytes = d.w.a11y.curr.name_bytes()
+    for whole in [true, false] {
+        let hits: Vec<wlkr_ui.Stop> = []
+        let off = false
+        for s in stops {
+            if want.is_empty() || s.name == "away" || hits.any({ x => x.id == s.id }) { continue }
+            let .Some(n) = d.w.a11y.node(s.id) else { continue }
+            let words = std.text.lower(label_of(bytes, n.label_at, n.label_len).trim())
+            if !(if whole { words == want } else { words.starts_with(want) && word_ends(words, want.len()) }) { continue }
+            if (n.flags & ui.DISABLED) != 0 { off = true } else if !presses || !(d.takes(s.id) is .Nothing) { hits.push(s.clone()) }
+        }
+        if hits.len() == 1 { return hits[0].id }
+        if hits.len() > 1 {
+            fail wlkr_ui.Fault { exit: 3, code: "several", message: "\"$label\" could be any of ${hits.len()} things here. Use a key.", names: names_of(hits) }
+        }
+        if off { fail wrong(4, "not_pressable", "\"$label\" is off limits now.") }
+    }
+    fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is named \"$label\".", names: names_of(stops) }
+}
+
+priv fn word_ends(text: str, at: u64) -> bool {
+    if at >= text.len() { return true }
+    let c: u32 = std.text.decode_char(text, at).c
+    if c < 128 { return !std.text.is_ascii_alnum(c.to_u8()) }
+    c < 0xC0 || (c >= 0x2000 && c < 0x2C00) || (c >= 0x3000 && c < 0x3040)
 }
 
 priv fn Desk.reached(d: wlkr_ui.Desk, id: ui.Id, whole: ui.Rect) -> ui.Rect {

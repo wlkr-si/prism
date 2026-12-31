@@ -244,6 +244,8 @@ tools/demo status --live waitfor:"9 times"            # until the words are on s
 tools/demo help                                       # every step, name and exit code
 ```
 
+`press:`, `move:` and `slide:` take a key or the words on the thing, such as `press:Save` or `move:"Add a chore"`. A key always wins. Capitals do not matter, all the words come before a start that ends with a whole word, and the window looks at the moment it takes the step. When several fit, the refusal is `several` and names their keys.
+
 `waitfor:WORDS` waits until those words are on screen, 30 seconds at most. `slide:NAME=X,Y` drags a part of an app's own page that many points. `folder:PATH` answers an app that asks for a folder.
 
 Only `open` opens a window. Everything else draws offscreen, starts fresh each time and saves nothing but the picture. With `--json`, stdout holds JSON alone. Words always go to stderr.
