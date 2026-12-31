@@ -105,7 +105,7 @@ fn print(r: wlkr_check.Report, json: bool) needs { std.sys.Stdio } {
         for b in r.corners { out.push("corner: ${b.said()}\n    ${b.steps}\n") }
         for u in r.unnamed { out.push("no name: ${u.what} takes a press and is not in wlkr_ui.stops.\n    ${u.steps}\n") }
         for u in r.undrawn { out.push("not drawn: ${u.what} is in the description and nothing is drawn under that key.\n    ${u.steps}\n") }
-        for u in r.clashes { out.push("same name: ${u.what} is the name of two things, and only one of them can be reached.\n    ${u.steps}\n") }
+        for u in r.clashes { out.push("same name: ${u.what} is the name of two things. Give each its own.\n    ${u.steps}\n") }
         for f in r.failed { out.push("failed: $f\n") }
         out.push("${r.states} runs, ${r.frames} frames, ${r.nestings} corners inside corners: ${r.corners.len()} corners break the rule, ${r.unnamed.len()} presses have no name, ${r.undrawn.len()} names have nothing drawn, ${r.clashes.len()} names are given twice, ${r.failed.len()} runs failed, ${r.skipped} aims skipped\n")
     }
