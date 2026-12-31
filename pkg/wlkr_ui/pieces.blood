@@ -39,7 +39,7 @@ priv fn tile(p: wlkr_ui.Pen, key: str, label: str, symbol: str, ready: bool, lit
         ring(p, lit, s.control_h_sm, s.control_h_sm, round, mut v)
         if ready { v.on_click(does.clone()) }
         v.describe_label(label)
-        v.describe(if ready { ui.SELECTABLE } else { ui.DISABLED }, "")
+        v.describe(if ready { ui.SELECTABLE } else if p.f.held == id { 0 } else { ui.DISABLED }, "")
         v.system_symbol("symbol", symbol, s.control_icon_sm, s.control_icon_xs, 1, .Color { color: if ready { ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake) } else { t.faded(p.under) } })
         v.decorative()
     }
@@ -51,7 +51,8 @@ pub fn number(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
     let t = p.theme
     let s = t.prism
     let label = p.parts[i].label
-    let lit = p.lit(key, v)
+    let id = v.scope_id().child(key)
+    let lit = p.lights(key, id) || p.lights("$key.less", id.child("$key.less")) || p.lights("$key.more", id.child("$key.more"))
     let face = font(MEDIUM, s.text_md)
     let middle = std.f32.ceil(std.num.max(v.measure_text("$least", face), v.measure_text("$most", face))) + 2.0 * s.space_1
     let wide = middle + 2.0 * s.control_h_sm
@@ -62,11 +63,19 @@ pub fn number(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
         ring(p, lit, wide, s.control_h_sm, round, mut v)
         let inner = p.on(under)
         tile(inner, "$key.less", "$label, one less", "minus", at > least, false, round, say(key, .Count(at - 1)), mut v)
+        counts(key, at, least, most, mut v)
         let ink = v.style(ui.Style { text_align: .Some(.Center), ..words(MEDIUM, s.text_md, s.content_primary) })
         v.text_box("at", "$at", .Fixed { pt: middle }, .Hug, ink)
         v.decorative()
         tile(inner, "$key.more", "$label, one more", "plus", at < most, false, round, say(key, .Count(at + 1)), mut v)
+        counts(key, at, least, most, mut v)
     }
+    counts(key, at, least, most, mut v)
+    v.describe_label(label)
+    v.describe(0, "$at")
+}
+
+priv fn counts(key: str, at: i64, least: i64, most: i64, mut v: ui.View<wlkr_ui.Event>) {
     v.on_input_masked(ui.InputMask.of(.Down).with(.Key)) { move e =>
         let to: Option<i64> = match e.kind {
             .Key { key: pressed, .. } => match pressed {
@@ -84,8 +93,6 @@ pub fn number(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
             .None => .Pass
         }
     }
-    v.describe_label(label)
-    v.describe(0, "$at")
 }
 
 fn Pen.on(p: wlkr_ui.Pen, under: ui.Color) -> wlkr_ui.Pen {
