@@ -2,7 +2,7 @@
 
 Prism is the WLKR.SI design system; wlkr/ui is a second name for it. This folder is its web side: the components, the registry and the site. The rules and the look are at [wlkr.si/prism](https://wlkr.si/prism.md), written in `content/prism/` and laid out by `components/prism/`. This site is served at wlkr.si/prism/web from `app/prism/web/`; start every link to one of its pages with `WEB` from `lib/prism/links.ts`. Run every command from this folder.
 
-Before building or changing a component, read `docs/design-system.md`. Token values live only in `../values/tokens.ts`; components use `--wlkr-*` roles and scales, never raw colours, sizes or timings, and `pnpm lint` enforces it for every component marked `system: true`. Button is the model to copy. Review new work against `/system`, the live rendering of the tokens.
+Before building or changing a component, read `docs/design-system.md`. Token values live only in `../values/tokens.ts`; components use `--wlkr-*` roles and scales, never raw colours, sizes or timings, and `pnpm lint` enforces it for every component marked `system: true`. Button is the model to copy. Review new work against `/prism/web/system`, the live rendering of the tokens.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -35,7 +35,7 @@ function wantsMarkdown(accept: string) {
 const has = async (env: Env, address: URL) => (await env.ASSETS.fetch(new Request(address, { method: "HEAD" }))).status === 200
 
 async function forward(request: Request, url: URL, env: Env) {
-  const page = url.pathname.replace(/\/+$/, "").replace(/\.html$/, "").replace(/\/index$/, "")
+  const page = url.pathname.replace(/\/{2,}/g, "/").replace(/\/$/, "").replace(/\.html$/, "").replace(/\/index$/, "")
   const target = page ? moved[page] ?? `${WEB}${page}` : url.searchParams.has("mask") ? `${WEB}/pixels` : "/prism"
   if (!(await has(env, new URL(target, url)))) {
     const lost = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method }))
