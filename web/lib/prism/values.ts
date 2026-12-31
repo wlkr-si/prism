@@ -1,9 +1,9 @@
 import { chartColour, colour, colourOf, control, elevation, layout, motion, radius, ramps, space, spectrum, type, type Token } from "../../../values/tokens"
 
-export type Paint = { hex: string; percent: number }
-export type Role = { name: string; role: string; light: Paint; dark: Paint }
-export type Value = { name: string; value: string; role: string }
-export type Mode = "light" | "dark"
+type Paint = { hex: string; percent: number }
+type Role = { name: string; role: string; light: Paint; dark: Paint }
+type Value = { name: string; value: string; role: string }
+type Mode = "light" | "dark"
 
 const retired = (token: Token) => /Kept so |\bAs (shadow|chart)-/.test(token.role ?? "")
 const variable = (name: string) => `--wlkr-${name}`
@@ -17,10 +17,9 @@ function paint(name: string, mode: Mode): Paint {
   return { hex: base.hex, percent: (base.percent * Number(mix[2])) / 100 }
 }
 
-export const written = ({ hex, percent }: Paint) => (percent === 100 ? hex : `${hex} at ${percent}%`)
-export const css = ({ hex, percent }: Paint) => (percent === 100 ? hex : `color-mix(in srgb, ${hex} ${percent}%, transparent)`)
+const written = ({ hex, percent }: Paint) => (percent === 100 ? hex : `${hex} at ${percent}%`)
 
-export const roles = [...colour, chartColour].map(group => ({
+const roles = [...colour, chartColour].map(group => ({
   id: group.id,
   title: group.title,
   description: group.description,
@@ -43,7 +42,7 @@ const plain = (tokens: Token[]): Value[] => tokens.filter(token => !retired(toke
 const controlSizes = ["xs", "sm", "md", "lg"]
 const sized = /-(xs|sm|md|lg)$/
 
-export const values = {
+const values = {
   type: plain(type),
   space: plain(space),
   radius: plain(radius),
@@ -53,11 +52,10 @@ export const values = {
   control: plain(control.filter(token => !sized.test(token.name))),
 }
 
-export const controls = [...new Set(control.filter(token => sized.test(token.name)).map(token => token.name.replace(sized, "")))].map(name => ({
+const controls = [...new Set(control.filter(token => sized.test(token.name)).map(token => token.name.replace(sized, "")))].map(name => ({
   name: variable(name),
   values: controlSizes.map(size => plain([control.find(token => token.name === `${name}-${size}`)!])[0].value),
 }))
-export { controlSizes, ramps }
 
 export const spectrumStops = [...spectrum.matchAll(/#[0-9a-f]{6}/gi)].map(([hex]) => hex)
 
@@ -75,7 +73,7 @@ export function valuesMarkdown() {
     "A value such as \"#010101 at 7%\" is a see-through wash. It tints whatever it lies on, so it works on any surface.",
     ...roles.flatMap(group => [`### ${group.title}`, group.description, table(["Name", "Light", "Dark", "For"], group.tokens.map(token => [code(token.name), written(token.light), written(token.dark), token.role]))]),
     "### Ramps",
-    "What the roles are mixed from. Use a role where one fits. The names are `--wlkr-gray-0` and so on.",
+    "What most roles are made from. Use a role where one fits. The names are `--wlkr-gray-0` and so on.",
     ramps.map(ramp => `- **${ramp.name[0].toUpperCase()}${ramp.name.slice(1)}:** ${ramp.steps.map(([step, hex]) => `${step} ${hex}`).join(", ")}`).join("\n"),
     "## Type",
     list(values.type),
@@ -87,7 +85,7 @@ export function valuesMarkdown() {
     "When one rounded shape sits close inside another, its corner is the outer corner minus the gap.",
     "## Motion",
     list(values.motion),
-    "With reduced motion, nothing moves.",
+    "When a person asks for reduced motion, nothing moves.",
     "## Controls",
     "Every button, field and tab uses this one scale, so equal sizes line up.",
     table(["Name", ...controlSizes], controls.map(row => [code(`${row.name}-*`), ...row.values])),
