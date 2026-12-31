@@ -67,7 +67,7 @@ priv fn Texts.meet(mut t: wlkr_ui.Texts, move parts: Vec<wlkr_ui.Part>) -> Vec<w
             .Editor { text, locked, grows, .. } => t.write(p.key, text, locked, grows)
             .Reader { text } => {
                 let i = t.read(p.key, text)
-                for link in t.readings[i].page.links { more.push(Part.new(link.name.clone(), "")) }
+                for link in t.readings[i].page.links { if !link.words.trim().is_empty() { more.push(Part.new(link.name.clone(), "")) } }
             }
             .Number { .. } => {
                 group = p.key.clone()
