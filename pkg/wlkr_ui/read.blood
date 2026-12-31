@@ -204,7 +204,13 @@ fn Reading.put(mut r: wlkr_ui.Reading, bytes: [u8], nib: wlkr_ui.Reading.Nib, fa
     r.runs.push(wlkr_ui.Reading.Run { from, to: r.text.len(), face, size, soft: nib.soft, struck: nib.struck > 0, link: nib.link })
 }
 
+fn opens(to: str) -> bool {
+    let low = std.text.ascii_lower_str(to)
+    low.starts_with("http://") || low.starts_with("https://") || low.starts_with("mailto:")
+}
+
 fn Reading.link(mut r: wlkr_ui.Reading, move to: str) -> u64 {
+    if !opens(to) { return 0 }
     r.links.push(wlkr_ui.Reading.Link { name: "", words: "", to: move to })
     r.links.len()
 }

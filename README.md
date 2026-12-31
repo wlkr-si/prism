@@ -150,7 +150,7 @@ wlkr_ui.reader(p, "guide", mut v)
 
 - The package keeps the caret, the selection, the scroll and undo for each key, for as long as the key is in the description. Leave the key out once to start afresh with another text.
 - Keep the text you are sent and give it back. If you give another text, such as someone else's version, it takes the old one's place as one undo step.
-- A link in a reader is a part named after its words, such as `guide.handbook`.
+- A link in a reader is a part named after its words, such as `guide.handbook`. Only http, https and mailto addresses are links. Any other is plain words.
 - `copies` puts its words on the clipboard by itself, then sends `.Pressed`.
 - When you put space around a piece inside a menu or a sheet, draw it with `p.inset(space)`, so its corner and its width know about it.
 - Give the box around a part a key of its own. The first node with the part's key is taken for the part.

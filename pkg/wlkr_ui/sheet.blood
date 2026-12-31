@@ -114,6 +114,7 @@ pub fn Sheet.fill(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.undone = []
     s.kind = .Once
     s.mark = .None
+    s.let_go()
     s.scroll = 0.0
     s.rev += 1
     s.lay_all()
@@ -203,6 +204,12 @@ fn Sheet.count(mut s: wlkr_ui.Sheet) {
     s.rows = n
 }
 
+fn Sheet.let_go(mut s: wlkr_ui.Sheet) {
+    s.clicks = 0
+    s.held = wlkr_ui.Stretch {}
+    s.goal = .None
+}
+
 fn Sheet.splice(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, new: str) needs { ui.WindowHost } {
     let first: u64 = 0
     let from: u64 = 0
@@ -222,6 +229,7 @@ fn Sheet.splice(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, new: str) needs { ui.Win
     out.push(new)
     out.push(s.text[hi..s.text.len()])
     s.text = move out
+    s.let_go()
     let fresh = s.lay(from, end - (hi - lo) + new.len())
     if first == last && fresh.len() == 1 {
         for p in move fresh { s.paras[first] = move p }
@@ -492,6 +500,12 @@ fn Sheet.unmark(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     s.pick = m.before
 }
 
+fn Sheet.drop_mark(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
+    if !s.composing() { return }
+    s.unmark()
+    s.settle(false)
+}
+
 fn Sheet.compose(mut s: wlkr_ui.Sheet, text: str, caret: u64) needs { ui.WindowHost } {
     if s.locked { return }
     s.unmark()
@@ -501,7 +515,7 @@ fn Sheet.compose(mut s: wlkr_ui.Sheet, text: str, caret: u64) needs { ui.WindowH
     let gone: str = s.text[lo..before.hi()].clone()
     s.splice(lo, before.hi(), text)
     s.mark = .Some(wlkr_ui.Sheet.Mark { at: lo, len: text.len(), gone: move gone, before })
-    s.pick = wlkr_ui.Stretch.at(lo + std.num.min(caret, text.len()))
+    s.pick = wlkr_ui.Stretch.at(s.whole(lo + std.num.min(caret, text.len())))
 }
 
 pub fn Sheet.composing(s: wlkr_ui.Sheet) -> bool { s.mark is .Some(_) }
@@ -536,6 +550,7 @@ pub fn Sheet.take(mut s: wlkr_ui.Sheet, e: wlkr_ui.Input, mut clip: wlkr_ui.Clip
     let y = e.y - s.look.top
     match e.kind {
         .Down { clicks, .. } => {
+            s.unmark()
             s.pull_y = 0.0
             s.press(x, y, clicks, e.mods.shift)
         }
@@ -568,6 +583,7 @@ pub fn Sheet.take(mut s: wlkr_ui.Sheet, e: wlkr_ui.Input, mut clip: wlkr_ui.Clip
 }
 
 fn Sheet.key(mut s: wlkr_ui.Sheet, key: ui.KeyIn, mods: ui.Mods, ns: u64, mut clip: wlkr_ui.Clip) needs { ui.WindowHost } {
+    s.unmark()
     let p = s.pick
     let keep = false
     match ui.edit_key(key, mods) {
@@ -577,8 +593,8 @@ fn Sheet.key(mut s: wlkr_ui.Sheet, key: ui.KeyIn, mods: ui.Mods, ns: u64, mut cl
         }
         .Delete { unit, right } => if !p.none() { s.edit(p.lo(), p.hi(), "", .Once, ns) } else {
             let to = s.jump(right, unit)
-            if to == p.caret && !right && to > 0 { to -= 1 }
-            if to == p.caret && right && to < s.text.len() { to += 1 }
+            if to == p.caret && !right && to > 0 { to = s.text.prev_grapheme(to) }
+            if to == p.caret && right && to < s.text.len() { to = s.text.next_grapheme(to) }
             let kind = if !(unit is .Grapheme) { Sheet.Kind.Once } else if right { Sheet.Kind.Fore } else { Sheet.Kind.Back }
             s.edit(std.num.min(p.caret, to), std.num.max(p.caret, to), "", kind, ns)
         }

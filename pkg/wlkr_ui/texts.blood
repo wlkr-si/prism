@@ -23,6 +23,8 @@ struct Texts.Read {
     page: wlkr_ui.Reading
 }
 
+priv fn same_lines(text: str, sent: str) -> bool { if sent.contains("\r") { text == unix_lines(sent) } else { text == sent } }
+
 fn Texts.none(t: wlkr_ui.Texts) -> bool { t.sheets.is_empty() && t.readings.is_empty() }
 
 fn Texts.sheet(t: wlkr_ui.Texts, key: str) -> Option<u64> { t.sheets.find_index({ x => x.key == key }) }
@@ -38,6 +40,7 @@ priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, text: str, locked: bool, gro
     let i = t.sheet(key) ?? 0
     let fresh = t.sheets[i].sheet.rev == 0
     t.sheets[i].kept = true
+    if locked { t.sheets[i].sheet.drop_mark() }
     t.sheets[i].sheet.locked = locked
     t.sheets[i].sheet.grows = grows
     if !fresh && t.sheets[i].sent == text { return }
@@ -109,6 +112,11 @@ priv fn Desk.shown_texts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Named> {
     out
 }
 
+priv fn Desk.holds_text(d: wlkr_ui.Desk, held: ui.Id, key: str) -> bool {
+    if held.is_none() { return false }
+    d.shown_texts().any({ x => x.id == held && x.key == key })
+}
+
 priv fn Desk.inset(d: wlkr_ui.Desk, key: str) -> f32 {
     let f = d.live.frame
     if d.live.win.over is .Some(o) && !o.under.is_empty() && f.anchor.h > 0.0 && o.parts.any({ p => p.key == key }) { f.theme.prism.space_2 } else { 0.0 }
@@ -149,7 +157,7 @@ fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { u
     } else if d.live.frame.texts.sheet(key) is .Some(i) {
         if d.live.frame.texts.sheets[i].sheet.take(e, mut clip) { d.live.frame.texts.follow = key.clone() }
         let s = d.live.frame.texts.sheets[i]
-        if !s.sheet.composing() && s.sheet.text != s.sent {
+        if !s.sheet.composing() && !same_lines(s.sheet.text, s.sent) {
             let text = s.sheet.text.clone()
             d.live.frame.texts.sheets[i].sent = text.clone()
             d.live.changes.push(wlkr_ui.Change { key: key.clone(), value: .Text(move text) })
@@ -166,6 +174,12 @@ fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { u
 fn Desk.mind_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
     let held = d.w.focused()
     let now: Option<(u64, ui.Rect)> = .None
+    for i in 0..d.live.frame.texts.sheets.len() {
+        if d.live.frame.texts.sheets[i].sheet.composing() && !d.holds_text(held, d.live.frame.texts.sheets[i].key.clone()) {
+            d.live.frame.texts.sheets[i].sheet.drop_mark()
+            d.w.invalidate()
+        }
+    }
     if !held.is_none() {
         for x in d.shown_texts() {
             if x.id == held && d.live.frame.texts.sheet(x.key) is .Some(i) && d.w.rect_of(x.id) is .Some(r) { now = .Some((i, r)) }
