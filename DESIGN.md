@@ -75,10 +75,24 @@ Use the piece that already does the job. If none does, add it to the package wit
 | What just happened, and a way back | `wlkr_ui.Notice` |
 | A sheet, or a menu under the part that opened it | `wlkr_ui.Over` |
 | An action | `wlkr_ui.button` |
+| An action with a symbol for a name | `wlkr_ui.icon_button` |
 | A line that can be pressed | `wlkr_ui.press_row` |
 | A line to type in, on a page or a sheet | `wlkr_ui.field` |
+| A long text to write | `Part.editor` and `wlkr_ui.editor` |
+| A note that grows as it is written | `Part.note` and `wlkr_ui.editor` |
+| A text to read, select and copy | `Part.reader` and `wlkr_ui.reader` |
+| A number to nudge | `Part.number` and `wlkr_ui.number` |
+| One of a few, as a control | `Part.choice` and `wlkr_ui.segmented` |
+| One of a few, as plain words over what they change | `Part.choice` and `wlkr_ui.one_of` |
+| Words that are pressed to copy them | `wlkr_ui.copies` |
+| A figure with its name, a note and a trend | `wlkr_ui.figure` |
+| How a number has moved | `wlkr_ui.trend` |
+| A share of a whole, in a row | `wlkr_ui.meter` |
+| A table | `wlkr_ui.head` and `wlkr_ui.cell` |
 | A heading to land on | `wlkr_ui.heading` |
-| Calm, busy or overloaded | `wlkr_ui.dot` |
+| A sentence or two | `wlkr_ui.paragraph` |
+| One line that ends in "…" when it must | `wlkr_ui.line` |
+| Calm, busy, overloaded, on or off | `wlkr_ui.dot` |
 | A titled group, or an untitled one | `wlkr_ui.Section` |
 | On or off | `Row.switch` |
 | One of a few short words | `Row.choice` |
@@ -114,6 +128,42 @@ Use the piece that already does the job. If none does, add it to the package wit
 - Escape or a press beside it closes it, and focus goes back to what opened it. (Prism's Dialog)
 - It opens with focus on its first part, so a field is ready for typing. (Prism's Dialog)
 - A menu marks the line in focus with a wash, a sheet with the ring. (Ours, after the picker's menu)
+
+**Dot.** `success`, `warning` and `danger` say how something is doing. Ink says it is there, with nothing to judge. A hollow one means off, or not known. Say the state in words too, because colour is never the only cue. (Prism's Status Dot. Ours: ink for on.)
+
+**Editor.** The text is `editor_text` with `leading` between lines, on a `fill_subtle` surface that turns to `fill_secondary` under the pointer and `fill_hover` while typing. (Prism's Textarea for the washes. Ours: a tall field shows its surface at rest, or nobody could see how far it goes.)
+
+- A note has no surface at rest, like any field, and starts one line tall. It grows and the page scrolls. (Prism: a field is its words)
+- The surface reaches out past the text by `space_2`, so the text lines up with the title and the field above it. (Ours)
+- What is selected takes the green at `picked_alpha`, and the caret is green and does not blink. (Prism's one green, which means focus. Ours for the steady caret.)
+- The caret and the wash show focus. A locked editor has neither, so it takes the ring. (Ours)
+- In a note Return lets go and ⇧Return starts a line. In an editor Return starts a line. Tab moves on in both. (Ours)
+- The wheel scrolls an editor until it reaches an end, and then the page. (macOS)
+
+**Reader.** `text_md` with `leading`, headings in `text_xl`, `text_lg` and `text_md` semibold. (Prism's scale)
+
+- Bold is semibold and italic is medium, because Geist has no italic and a slanted fake would not be Geist. Struck words are quiet with a line through them. (Ours)
+- A link is ink with a line under it that darkens under the pointer. (Prism's Text Link)
+- Code is Geist Mono, on `fill_subtle` when it stands alone. A table has one hairline, under its head. (Prism: space, then surface, then line)
+- It takes the ring as one part, then each link in turn. (Ours)
+
+**Figure.** The name in `text_sm` above the value in `text_2xl` semibold, with a quiet note on the value's line. The value is never cut to make room for the note. A value that is not known is "–". (Prism's Stat. Ours for the note beside the value.)
+
+**Trend.** One line in ink at `chart_line_width` over a soft area, ending in a point on the latest reading. No grid, no axis and no baseline. (Prism's Sparkline)
+
+- A gap in the readings is a gap in the line. Never join over it. (Ours)
+- A lone reading between two gaps is a short mark. (Ours)
+- Give it a floor and a top that mean something, such as 0 and 1 for a share. (Ours)
+
+**Meter.** `space_1` tall, ink on `fill_secondary`, with round ends. Anything above nothing shows at least a round mark. (Prism's Progress for the look, ours for the least)
+
+**Number.** Minus, the number and plus on one soft surface, and the number keeps its width. Arrows step it while it has the focus, Home and End go to the ends, and a step that cannot go further is faded. (Prism's NumberInput. Ours: it is not typed into, because the range is short.)
+
+**Plain choice.** Words in a row, the chosen one in ink and the rest in `content_secondary`. Use it for what a page shows, and a segmented control for what a page sets. (Prism's Tabs, reduced. Ours for the split.)
+
+**Copied words.** Geist Mono, for something a person pastes elsewhere. A press swaps them for "Copied" in the same place for `landing_s`. (Prism's CopyCommand. Ours: words in place of an icon.)
+
+**Table.** Rows are `control_h_md` tall with only space between them. Heads are `text_sm` medium in `content_secondary`. Numbers are `FIGURES` and end on one line, and an empty cell is "–". (Prism's Table without its rules, as space comes first)
 
 **Settings row.** One label, one control, and at most one line of detail. A row never paints a hover. Only its control reacts. (Spaceman)
 

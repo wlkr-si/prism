@@ -114,9 +114,45 @@ The package keeps everything around the page: the rail, the header, scrolling, f
 
 - **Parts.** List everything a person can press, type in or land on, in Tab order, and draw it as a node with the same key. From that list come the names for commands, Tab, search by label and other words, and what `status --json` shows. A part with no label stays out of search. `in_group` makes arrows move inside a group that Tab enters once.
 - **The pen.** `p.at` is the tab's key, or the key of what is over the page. `p.theme` has the colours and sizes, `p.under` the colour behind, and `p.room` the space there is.
-- **Pieces.** `button`, `field`, `press_row`, `heading` and `dot` come drawn. For a part of your own, send its change with `v.on_click(wlkr_ui.say(key, .Pressed))`, ask `p.lit` whether to draw the ring and `ring` to draw it. `drags` sends where it was dragged. `listens` sends every key, press and wheel turn as it comes, with typed letters always as text.
+- **Pieces.** `button`, `icon_button`, `field`, `press_row`, `heading`, `paragraph`, `line`, `dot`, `figure`, `trend`, `meter`, `head`, `cell` and `copies` come drawn. [DESIGN.md](DESIGN.md) says when to use which. For a part of your own, send its change with `v.on_click(wlkr_ui.say(key, .Pressed))`, ask `p.lit` whether to draw the ring and `ring` to draw it. `drags` sends where it was dragged. `listens` sends every key, press and wheel turn as it comes, with typed letters always as text.
 - **Changes.** They arrive in `change` as they do from settings: `.Pressed`, `.Text`, `.Drag`, `.Input`, `.Closed` when what is over the page should go, and `.Tab` when a tab opens, the first one at the start included.
 - **The rest of the window.** `Page { wide: true }` gives a wider column, and `fills: true` the full height with no scrolling. `Window` takes a `size`, an `aside` for the right end of the header (a tab can have its own), a `notice` with up to two actions, one thing `over` the page, under a part or in the middle, and `shortcuts`. ⌘W always closes the window.
+
+### Text to write, text to read and things to set
+
+Some parts hold something. Say what in the description, then draw them by key.
+
+```blood
+wlkr_ui.Page { parts: [
+    wlkr_ui.Part.editor("rule", "The rule", s.rule).with_hint("What to do, and when").locked(s.saving)
+    wlkr_ui.Part.note("note", "Note", s.note).with_hint("Good for anything")
+    wlkr_ui.Part.reader("guide", "The guide", s.markdown)
+    wlkr_ui.Part.number("cups", "Cups at once", s.cups, 1, 12)
+    wlkr_ui.Part.choice("span", "How far back", s.span, [wlkr_ui.Item.new("hour", "1 hour"), wlkr_ui.Item.new("day", "24 hours")])
+] }
+```
+
+```blood
+wlkr_ui.one_of(p, "span", mut v)
+wlkr_ui.number(p, "cups", mut v)
+wlkr_ui.editor(p, "note", mut v)
+v.col("tall", ui.Box { h: .Fixed { pt: tall } }) { mut v => wlkr_ui.editor(p, "rule", mut v) }
+wlkr_ui.reader(p, "guide", mut v)
+```
+
+| Part | Draw it with | What `change` hears |
+|---|---|---|
+| `editor` | `editor`, which fills the height it is given | `.Text` with the whole text, on every edit |
+| `note` | `editor`, which grows with its words | `.Text`, and `.Pressed` when Return lets go |
+| `reader` | `reader`, as tall as its Markdown | `.Pick` with a link's address when it is pressed. Answer with the wish `Open` |
+| `number` | `number` | `.Count` with the new number. Its buttons are `KEY.less` and `KEY.more` |
+| `choice` | `one_of` or `segmented` | `.Pick` with the option's key. The options are `KEY.OPTION`, as in settings |
+
+- The package keeps the caret, the selection, the scroll and undo for each key, for as long as the key is in the description. Leave the key out once to start afresh with another text.
+- Keep the text you are sent and give it back. If you give another text, such as someone else's version, it takes the old one's place as one undo step.
+- A link in a reader is a part named after its words, such as `guide.handbook`.
+- `copies` puts its words on the clipboard by itself, then sends `.Pressed`.
+- Give the box around a part a key of its own. The first node with the part's key is taken for the part.
 
 ### Wishes and news
 
@@ -210,6 +246,8 @@ tools/corners            # every state of the demo, offscreen
 tools/corners --json
 ```
 
+The demo here carries two more pages, Parts and Write, with every piece an app can draw. The release demo has neither. The knobs build has them too.
+
 It draws each tab, row, menu and search, hovered, focused and typed into, small and large, light and dark, with the knobs open and with changed tokens. Then it reads what was laid out and names:
 
 - a corner that does not nest, with the shape around it, both corners, the gap, the value it should have and the steps to see it
@@ -235,7 +273,9 @@ The Blood version is pinned in `workspace.blood`.
 
 ## Not here yet
 
-- A page of an app's own has a one-line field and no long text editor, no reader for Markdown and no charts yet.
+- The editor has no spell check, no scroll bar and no right-to-left text, and nobody has typed into it with an input method on a real Mac.
+- The reader leaves pictures out and shows their description.
+- A trend is a picture with a label. Nobody can point at one reading yet.
 - One thing at a time can be over the page, and a menu inside a sheet is not possible.
 - The page scrolls without a scroll bar, and long text in a field is cut without an ellipsis.
 - Bundles from `tools/demo` are signed for the Mac that built them. Signing for other people, updates and releases are up to the app.
