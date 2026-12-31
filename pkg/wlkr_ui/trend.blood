@@ -32,7 +32,7 @@ priv fn Trend.value(x: wlkr_ui.Trend, i: u64) -> Option<f32> {
     if std.f32.is_finite(n) { .Some(n) } else { .None }
 }
 
-priv fn Trend.spot(x: wlkr_ui.Trend, g: Trend.Plot, i: u64) -> Option<ui.canvas.Pt> {
+priv fn Trend.spot(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, i: u64) -> Option<ui.canvas.Pt> {
     let n = x.value(i)?
     let last = std.num.max(x.points.len(), 2) - 1
     let share = if x.top > x.floor { std.num.clamp((n - x.floor) / (x.top - x.floor), 0.0, 1.0) } else { 1.0 / 2.0 }
@@ -40,29 +40,31 @@ priv fn Trend.spot(x: wlkr_ui.Trend, g: Trend.Plot, i: u64) -> Option<ui.canvas.
     .Some(ui.canvas.Pt.new(g.left + across * (g.w - g.left - g.edge), g.edge + (1.0 - share) * (g.h - 2.0 * g.edge)))
 }
 
-priv fn Trend.slopes(x: wlkr_ui.Trend, g: Trend.Plot, wash: ui.Color) -> Vec<ui.engine.TriInst> {
+priv fn Trend.foot(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, i: u64) -> f32 {
+    let low: f32 = 0.0
+    for n in i.saturating_sub(1)..i + 2 { if x.spot(g, n) is .Some(q) { low = std.num.max(low, q.y) } }
+    low
+}
+
+priv fn Trend.slopes(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, hair: f32, wash: ui.Color) -> Vec<ui.engine.TriInst> {
     let out: Vec<ui.engine.TriInst> = []
     for i in 1..x.points.len() {
         let .Some(a) = x.spot(g, i - 1) else { continue }
         let .Some(b) = x.spot(g, i) else { continue }
-        out.push(ui.engine.tri_inst(a.x, a.y, b.x, b.y, a.x, g.h, wash, wash, wash, 1.0, ui.engine.NO_CLIP, 0))
-        out.push(ui.engine.tri_inst(b.x, b.y, b.x, g.h, a.x, g.h, wash, wash, wash, 1.0, ui.engine.NO_CLIP, 0))
+        let low = x.foot(g, i) + hair
+        out.push(ui.engine.tri_inst(a.x, a.y, b.x, b.y, a.x, low, wash, wash, wash, 1.0, ui.engine.NO_CLIP, 0))
+        out.push(ui.engine.tri_inst(b.x, b.y, b.x, low, a.x, low, wash, wash, wash, 1.0, ui.engine.NO_CLIP, 0))
     }
     out
 }
 
-priv fn Trend.seams(x: wlkr_ui.Trend, g: Trend.Plot, hair: f32) -> Vec<ui.Rect> {
+priv fn Trend.seams(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, hair: f32) -> Vec<ui.Rect> {
     let out: Vec<ui.Rect> = []
     for i in 1..x.points.len() {
         let .Some(a) = x.spot(g, i - 1) else { continue }
         let .Some(b) = x.spot(g, i) else { continue }
-        let top = std.num.max(a.y, b.y)
-        let over: f32 = 0.0
-        if x.spot(g, i + 1) is .Some(c) {
-            top = std.num.max(top, c.y)
-            over = hair
-        }
-        out.push(ui.Rect.new(a.x, top, b.x - a.x + over, g.h - top))
+        let top = x.foot(g, i)
+        out.push(ui.Rect.new(a.x, top, b.x - a.x + (if x.value(i + 1) is .Some(_) { hair } else { 0.0 }), g.h - top))
     }
     out
 }
@@ -75,7 +77,7 @@ pub fn trend(p: wlkr_ui.Pen, key: str, x: wlkr_ui.Trend, mut v: ui.View<wlkr_ui.
     let wash = wash(p.under, s.content_primary.with_alpha(t.native.trend_alpha))
     v.stack(key, ui.Box.fixed(g.w, g.h)) { mut v =>
         for r in x.seams(g, s.control_border) { let _ = v.paint_rect(ui.PaintRect { at: r, fill: wash }) }
-        v.tris(x.slopes(g, wash))
+        v.tris(x.slopes(g, s.control_border, wash))
         let from: u64 = 0
         while from < x.points.len() {
             let past = std.num.min(from + STROKES, x.points.len())
@@ -129,8 +131,8 @@ pub fn figure(p: wlkr_ui.Pen, x: wlkr_ui.Figure, mut v: ui.View<wlkr_ui.Event>) 
     let t = p.theme
     let s = t.prism
     let value = if x.value.is_empty() { "–" } else { x.value.clone() }
-    v.col(x.key, ui.Box { w: .Fixed { pt: p.room.w }, gap: s.space_1 }) { mut v =>
-        line("name", x.label, words(REGULAR, s.text_sm, t.soft(p.under)), mut v)
+    v.col(x.key, ui.Box { w: .Fixed { pt: p.room.w }, gap: s.space_0_5 }) { mut v =>
+        line(p, "name", x.label, words(REGULAR, s.text_sm, t.soft(p.under)), mut v)
         v.decorative()
         v.row("reading", ui.Box { align: .Baseline, gap: s.space_2 }) { mut v =>
             let wide = std.num.min(std.f32.ceil(v.measure_text(value, font(BIG_FIGURES, s.text_2xl))) + s.control_border, p.room.w)
@@ -138,7 +140,7 @@ pub fn figure(p: wlkr_ui.Pen, x: wlkr_ui.Figure, mut v: ui.View<wlkr_ui.Event>) 
             v.text_box("value", value, .Fixed { pt: wide }, .Hug, ink)
             v.decorative()
             if !x.note.is_empty() && p.room.w - wide > s.space_10 {
-                line("note", x.note, ui.Style { font: font(REGULAR, s.text_sm), color: .Some(t.soft(p.under)) }, mut v)
+                line(p, "note", x.note, ui.Style { font: font(REGULAR, s.text_sm), color: .Some(t.soft(p.under)) }, mut v)
                 v.decorative()
             }
         }

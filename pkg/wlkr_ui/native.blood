@@ -29,6 +29,7 @@ pub struct Native {
     pub landing_s: f32 = 1.4
     pub editor_text: f32 = 15.0
     pub leading: f32 = 1.6
+    pub line_box: f32 = 1.3
     pub picked_alpha: f32 = 0.2
     pub trend_h: f32 = 88.0
     pub trend_alpha: f32 = 0.12

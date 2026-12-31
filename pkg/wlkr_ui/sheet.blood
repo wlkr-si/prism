@@ -6,13 +6,13 @@ pub struct Stretch {
     pub caret: u64 = 0
 }
 
-pub fn Stretch.lo(p: Stretch) -> u64 { std.num.min(p.anchor, p.caret) }
+pub fn Stretch.lo(p: wlkr_ui.Stretch) -> u64 { std.num.min(p.anchor, p.caret) }
 
-pub fn Stretch.hi(p: Stretch) -> u64 { std.num.max(p.anchor, p.caret) }
+pub fn Stretch.hi(p: wlkr_ui.Stretch) -> u64 { std.num.max(p.anchor, p.caret) }
 
-pub fn Stretch.none(p: Stretch) -> bool { p.anchor == p.caret }
+pub fn Stretch.none(p: wlkr_ui.Stretch) -> bool { p.anchor == p.caret }
 
-pub fn Stretch.at(at: u64) -> Stretch { Stretch { anchor: at, caret: at } }
+pub fn Stretch.at(at: u64) -> wlkr_ui.Stretch { Stretch { anchor: at, caret: at } }
 
 @derive(Copy, Eq)
 pub struct Sheet.Face {
@@ -36,15 +36,15 @@ struct Sheet.Step {
     at: u64
     gone: str
     came: str
-    before: Stretch
-    after: Stretch
+    before: wlkr_ui.Stretch
+    after: wlkr_ui.Stretch
 }
 
 struct Sheet.Mark {
     at: u64
     len: u64
     gone: str
-    before: Stretch
+    before: wlkr_ui.Stretch
 }
 
 @derive(Copy)
@@ -73,30 +73,30 @@ pub fn Clip.get(c: wlkr_ui.Clip) -> str needs { ui.WindowHost } {
 
 pub struct Sheet {
     pub text: str = ""
-    pub pick: Stretch = Stretch {}
+    pub pick: wlkr_ui.Stretch = wlkr_ui.Stretch {}
     pub rev: u64 = 0
     pub locked: bool = false
     pub grows: bool = false
-    pub look: Sheet.Face = Sheet.Face {}
+    pub look: wlkr_ui.Sheet.Face = wlkr_ui.Sheet.Face {}
     pub width: f32 = 0.0
     pub height: f32 = 0.0
     pub scroll: f32 = 0.0
     pub rows: u64 = 1
     pub caret: ui.Rect = ui.Rect.zero()
     host: u64 = 0
-    paras: Vec<Sheet.Para> = []
+    paras: Vec<wlkr_ui.Sheet.Para> = []
     bars: Vec<ui.Rect> = []
     under: Vec<ui.Rect> = []
-    done: Vec<Sheet.Step> = []
-    undone: Vec<Sheet.Step> = []
-    kind: Sheet.Kind = Sheet.Kind.Once
+    done: Vec<wlkr_ui.Sheet.Step> = []
+    undone: Vec<wlkr_ui.Sheet.Step> = []
+    kind: wlkr_ui.Sheet.Kind = wlkr_ui.Sheet.Kind.Once
     typed_ns: u64 = 0
     goal: Option<f32> = .None
     clicks: u32 = 0
-    held: Stretch = Stretch {}
+    held: wlkr_ui.Stretch = wlkr_ui.Stretch {}
     pull_x: f32 = 0.0
     pull_y: f32 = 0.0
-    mark: Option<Sheet.Mark> = .None
+    mark: Option<wlkr_ui.Sheet.Mark> = .None
     stops: Vec<u64> = []
     xs: Vec<f32> = []
 }
@@ -107,9 +107,9 @@ const PULLS: u64 = 4
 
 fn unix_lines(text: str) -> str { if text.contains("\r") { text.replace("\r\n", "\n").replace("\r", "\n") } else { text.clone() } }
 
-pub fn Sheet.fill(mut s: Sheet, text: str) needs { ui.WindowHost } {
+pub fn Sheet.fill(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.text = unix_lines(text)
-    s.pick = Stretch {}
+    s.pick = wlkr_ui.Stretch {}
     s.done = []
     s.undone = []
     s.kind = .Once
@@ -120,7 +120,7 @@ pub fn Sheet.fill(mut s: Sheet, text: str) needs { ui.WindowHost } {
     s.settle(false)
 }
 
-pub fn Sheet.fit(mut s: Sheet, host: u64, look: Sheet.Face, width: f32, height: f32) -> bool needs { ui.WindowHost } {
+pub fn Sheet.fit(mut s: wlkr_ui.Sheet, host: u64, look: wlkr_ui.Sheet.Face, width: f32, height: f32) -> bool needs { ui.WindowHost } {
     let same = s.host == host && s.width == width && s.look == look
     if same && s.height == height { return false }
     s.host = host
@@ -132,11 +132,11 @@ pub fn Sheet.fit(mut s: Sheet, host: u64, look: Sheet.Face, width: f32, height: 
     true
 }
 
-pub fn Sheet.tall(s: Sheet) -> f32 { if s.grows { s.rows.to_f32() * s.look.line } else { s.height } }
+pub fn Sheet.tall(s: wlkr_ui.Sheet) -> f32 { if s.grows { s.rows.to_f32() * s.look.line } else { s.height } }
 
-pub fn Sheet.most(s: Sheet) -> f32 { ui.nonneg_f32(s.rows.to_f32() * s.look.line - s.tall()) }
+pub fn Sheet.most(s: wlkr_ui.Sheet) -> f32 { ui.nonneg_f32(s.rows.to_f32() * s.look.line - s.tall()) }
 
-fn Sheet.measure(mut s: Sheet, from: u64, to: u64) needs { ui.WindowHost } {
+fn Sheet.measure(mut s: wlkr_ui.Sheet, from: u64, to: u64) needs { ui.WindowHost } {
     let piece = s.text[from..to]
     s.stops.clear()
     s.stops.push(0)
@@ -158,7 +158,7 @@ fn Sheet.measure(mut s: Sheet, from: u64, to: u64) needs { ui.WindowHost } {
 
 fn is_blank(b: u8) -> bool { b == ' ' || b == '\t' }
 
-fn Sheet.cut(mut s: Sheet, from: u64, len: u64) -> Vec<u64> needs { ui.WindowHost } {
+fn Sheet.cut(mut s: wlkr_ui.Sheet, from: u64, len: u64) -> Vec<u64> needs { ui.WindowHost } {
     let cuts: Vec<u64> = [0]
     if len == 0 || s.width <= 0.0 { return cuts }
     s.measure(from, from + len)
@@ -178,32 +178,32 @@ fn Sheet.cut(mut s: Sheet, from: u64, len: u64) -> Vec<u64> needs { ui.WindowHos
     cuts
 }
 
-fn Sheet.lay(mut s: Sheet, from: u64, to: u64) -> Vec<Sheet.Para> needs { ui.WindowHost } {
-    let out: Vec<Sheet.Para> = []
+fn Sheet.lay(mut s: wlkr_ui.Sheet, from: u64, to: u64) -> Vec<wlkr_ui.Sheet.Para> needs { ui.WindowHost } {
+    let out: Vec<wlkr_ui.Sheet.Para> = []
     let at = from
     loop {
         let end = std.bytes.find_byte(s.text, at, to, 10)
         let cuts = s.cut(at, end - at)
-        out.push(Sheet.Para { len: end - at, cuts: move cuts })
+        out.push(wlkr_ui.Sheet.Para { len: end - at, cuts: move cuts })
         if end >= to { break }
         at = end + 1
     }
     out
 }
 
-fn Sheet.lay_all(mut s: Sheet) needs { ui.WindowHost } {
+fn Sheet.lay_all(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     let end = s.text.len()
     s.paras = s.lay(0, end)
     s.count()
 }
 
-fn Sheet.count(mut s: Sheet) {
+fn Sheet.count(mut s: wlkr_ui.Sheet) {
     let n: u64 = 0
     for p in s.paras { n += p.cuts.len() }
     s.rows = n
 }
 
-fn Sheet.splice(mut s: Sheet, lo: u64, hi: u64, new: str) needs { ui.WindowHost } {
+fn Sheet.splice(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, new: str) needs { ui.WindowHost } {
     let first: u64 = 0
     let from: u64 = 0
     while from + s.paras[first].len < lo {
@@ -227,11 +227,11 @@ fn Sheet.splice(mut s: Sheet, lo: u64, hi: u64, new: str) needs { ui.WindowHost 
         for p in move fresh { s.paras[first] = move p }
     } else {
         let old = std.mem.take(mut s.paras)
-        let next: Vec<Sheet.Para> = Vec.with_capacity(old.len() + fresh.len())
+        let next: Vec<wlkr_ui.Sheet.Para> = Vec.with_capacity(old.len() + fresh.len())
         let i: u64 = 0
-        let waiting: Option<Vec<Sheet.Para>> = .Some(move fresh)
+        let waiting: Option<Vec<wlkr_ui.Sheet.Para>> = .Some(move fresh)
         for p in move old {
-            if i == first && std.mem.take(mut waiting) is .Some(f) { for q in f { next.push(Sheet.Para { len: q.len, cuts: q.cuts.clone() }) } }
+            if i == first && std.mem.take(mut waiting) is .Some(f) { for q in f { next.push(wlkr_ui.Sheet.Para { len: q.len, cuts: q.cuts.clone() }) } }
             if i < first || i > last { next.push(move p) }
             i += 1
         }
@@ -241,7 +241,7 @@ fn Sheet.splice(mut s: Sheet, lo: u64, hi: u64, new: str) needs { ui.WindowHost 
     s.rev += 1
 }
 
-fn Sheet.row_at(s: Sheet, at: u64) -> Sheet.Row {
+fn Sheet.row_at(s: wlkr_ui.Sheet, at: u64) -> wlkr_ui.Sheet.Row {
     let from: u64 = 0
     let row: u64 = 0
     for p in s.paras {
@@ -256,12 +256,12 @@ fn Sheet.row_at(s: Sheet, at: u64) -> Sheet.Row {
     Sheet.Row { row: 0, from: 0, to: 0, soft: false }
 }
 
-fn Sheet.row_in(_s: Sheet, p: Sheet.Para, from: u64, row: u64, i: u64) -> Sheet.Row {
+fn Sheet.row_in(_s: wlkr_ui.Sheet, p: wlkr_ui.Sheet.Para, from: u64, row: u64, i: u64) -> wlkr_ui.Sheet.Row {
     let soft = i + 1 < p.cuts.len()
     Sheet.Row { row: row + i, from: from + p.cuts[i], to: from + (if soft { p.cuts[i + 1] } else { p.len }), soft }
 }
 
-fn Sheet.row_no(s: Sheet, want: u64) -> Sheet.Row {
+fn Sheet.row_no(s: wlkr_ui.Sheet, want: u64) -> wlkr_ui.Sheet.Row {
     let from: u64 = 0
     let row: u64 = 0
     for p in s.paras {
@@ -272,20 +272,20 @@ fn Sheet.row_no(s: Sheet, want: u64) -> Sheet.Row {
     s.row_at(s.text.len())
 }
 
-fn Sheet.edge(s: Sheet, r: Sheet.Row) -> u64 {
+fn Sheet.edge(s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row) -> u64 {
     let end = r.to
     if r.soft { while end > r.from && is_blank(s.text.byte(end - 1)) { end -= 1 } }
     if r.soft && end == r.to && end > r.from { s.text.prev_grapheme(end) } else { end }
 }
 
-fn Sheet.x_of(mut s: Sheet, r: Sheet.Row, at: u64) -> f32 needs { ui.WindowHost } {
+fn Sheet.x_of(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row, at: u64) -> f32 needs { ui.WindowHost } {
     s.measure(r.from, r.to)
     let i = s.stops.len() - 1
     while i > 0 && r.from + s.stops[i] > at { i -= 1 }
     s.xs[i]
 }
 
-fn Sheet.near(mut s: Sheet, r: Sheet.Row, x: f32) -> u64 needs { ui.WindowHost } {
+fn Sheet.near(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row, x: f32) -> u64 needs { ui.WindowHost } {
     s.measure(r.from, r.to)
     let best: u64 = 0
     for i in 1..s.stops.len() { if std.f32.abs(s.xs[i] - x) < std.f32.abs(s.xs[best] - x) { best = i } }
@@ -293,19 +293,19 @@ fn Sheet.near(mut s: Sheet, r: Sheet.Row, x: f32) -> u64 needs { ui.WindowHost }
     if r.soft && at == r.to { s.edge(r) } else { at }
 }
 
-fn Sheet.hit(mut s: Sheet, x: f32, y: f32) -> u64 needs { ui.WindowHost } {
+fn Sheet.hit(mut s: wlkr_ui.Sheet, x: f32, y: f32) -> u64 needs { ui.WindowHost } {
     let row = std.f32.floor(ui.nonneg_f32(y + s.scroll) / s.look.line).to_u64()
     if row >= s.rows { return s.text.len() }
     let r = s.row_no(row)
     s.near(r, x)
 }
 
-pub fn Sheet.in_view(s: Sheet) -> (u64, u64) {
+pub fn Sheet.in_view(s: wlkr_ui.Sheet) -> (u64, u64) {
     let first = std.f32.floor(ui.nonneg_f32(s.scroll - s.look.top) / s.look.line).to_u64()
     (first, std.num.min(s.rows, std.f32.ceil((s.scroll + s.tall() + s.look.top) / s.look.line).to_u64()))
 }
 
-fn Sheet.strips(mut s: Sheet, lo: u64, hi: u64, top: f32, h: f32) -> Vec<ui.Rect> needs { ui.WindowHost } {
+fn Sheet.strips(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, top: f32, h: f32) -> Vec<ui.Rect> needs { ui.WindowHost } {
     let out: Vec<ui.Rect> = []
     if lo >= hi { return out }
     let line = s.look.line
@@ -323,7 +323,7 @@ fn Sheet.strips(mut s: Sheet, lo: u64, hi: u64, top: f32, h: f32) -> Vec<ui.Rect
     out
 }
 
-fn Sheet.settle(mut s: Sheet, reveal: bool) needs { ui.WindowHost } {
+fn Sheet.settle(mut s: wlkr_ui.Sheet, reveal: bool) needs { ui.WindowHost } {
     let line = s.look.line
     let at = s.pick.caret
     let r = s.row_at(at)
@@ -341,18 +341,18 @@ fn Sheet.settle(mut s: Sheet, reveal: bool) needs { ui.WindowHost } {
     s.under = s.strips(mark.0, mark.1, line - 2.0 * s.look.caret_w, s.look.caret_w)
 }
 
-fn Sheet.whole(s: Sheet, at: u64) -> u64 {
+fn Sheet.whole(s: wlkr_ui.Sheet, at: u64) -> u64 {
     let p = s.para(at)
     let down = p.anchor + ui.edit_snap(s.text, p.anchor, p.caret - p.anchor, at - p.anchor)
     if down == at { at } else { s.text.next_grapheme(down) }
 }
 
-fn Sheet.edit(mut s: Sheet, lo: u64, hi: u64, new: str, kind: Sheet.Kind, ns: u64) needs { ui.WindowHost } {
+fn Sheet.edit(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, new: str, kind: wlkr_ui.Sheet.Kind, ns: u64) needs { ui.WindowHost } {
     if s.locked || (lo == hi && new.len() == 0) { return }
     let before = s.pick
     let gone: str = s.text[lo..hi].clone()
     s.splice(lo, hi, new)
-    s.pick = Stretch.at(s.whole(lo + new.len()))
+    s.pick = wlkr_ui.Stretch.at(s.whole(lo + new.len()))
     s.goal = .None
     s.undone = []
     let n = s.done.len()
@@ -375,25 +375,25 @@ fn Sheet.edit(mut s: Sheet, lo: u64, hi: u64, new: str, kind: Sheet.Kind, ns: u6
         if joined { s.done[n - 1].after = s.pick }
     }
     if !joined {
-        if n >= MOST_STEPS { let _ = try s.done.remove(0) }
-        s.done.push(Sheet.Step { at: lo, gone: move gone, came: new.clone(), before, after: s.pick })
+        if n >= MOST_STEPS { if (try s.done.remove(0)).is_err() { s.done = [] } }
+        s.done.push(wlkr_ui.Sheet.Step { at: lo, gone: move gone, came: new.clone(), before, after: s.pick })
     }
     s.kind = kind
     s.typed_ns = ns
 }
 
-pub fn Sheet.swap(mut s: Sheet, text: str) needs { ui.WindowHost } {
+pub fn Sheet.swap(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.unmark()
     let was = s.locked
     s.locked = false
     let end = s.text.len()
     s.edit(0, end, unix_lines(text), .Once, 0)
-    s.pick = Stretch {}
+    s.pick = wlkr_ui.Stretch {}
     s.locked = was
     s.settle(true)
 }
 
-fn Sheet.back(mut s: Sheet) needs { ui.WindowHost } {
+fn Sheet.back(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     if s.locked { return }
     let .Ok(step) = try s.done.pop() else { return }
     s.splice(step.at, step.at + step.came.len(), step.gone)
@@ -402,7 +402,7 @@ fn Sheet.back(mut s: Sheet) needs { ui.WindowHost } {
     s.undone.push(move step)
 }
 
-fn Sheet.again(mut s: Sheet) needs { ui.WindowHost } {
+fn Sheet.again(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     if s.locked { return }
     let .Ok(step) = try s.undone.pop() else { return }
     s.splice(step.at, step.at + step.gone.len(), step.came)
@@ -411,12 +411,12 @@ fn Sheet.again(mut s: Sheet) needs { ui.WindowHost } {
     s.done.push(move step)
 }
 
-fn Sheet.go(mut s: Sheet, to: u64, extend: bool) {
-    s.pick = Stretch { anchor: if extend { s.pick.anchor } else { to }, caret: to }
+fn Sheet.go(mut s: wlkr_ui.Sheet, to: u64, extend: bool) {
+    s.pick = wlkr_ui.Stretch { anchor: if extend { s.pick.anchor } else { to }, caret: to }
     s.kind = .Once
 }
 
-fn Sheet.jump(mut s: Sheet, right: bool, unit: ui.CaretUnit) -> u64 {
+fn Sheet.jump(mut s: wlkr_ui.Sheet, right: bool, unit: ui.CaretUnit) -> u64 {
     let at = s.pick.caret
     if unit is .Line {
         let r = s.row_at(at)
@@ -425,7 +425,7 @@ fn Sheet.jump(mut s: Sheet, right: bool, unit: ui.CaretUnit) -> u64 {
     ui.edit_step(s.text, 0, s.text.len(), at, right, unit)
 }
 
-fn Sheet.climb(mut s: Sheet, by: i64, extend: bool) needs { ui.WindowHost } {
+fn Sheet.climb(mut s: wlkr_ui.Sheet, by: i64, extend: bool) needs { ui.WindowHost } {
     let r = s.row_at(s.pick.caret)
     let x = s.goal ?? s.x_of(r, s.pick.caret)
     let to = r.row.to_i64() + by
@@ -437,25 +437,25 @@ fn Sheet.climb(mut s: Sheet, by: i64, extend: bool) needs { ui.WindowHost } {
     s.goal = .Some(x)
 }
 
-fn Sheet.para(s: Sheet, at: u64) -> Stretch {
+fn Sheet.para(s: wlkr_ui.Sheet, at: u64) -> wlkr_ui.Stretch {
     let end = std.bytes.find_byte(s.text, at, s.text.len(), 10)
     let from = at
     while from > 0 && s.text.byte(from - 1) != '\n' { from -= 1 }
     Stretch { anchor: from, caret: end }
 }
 
-fn Sheet.word(s: Sheet, at: u64) -> Stretch {
+fn Sheet.word(s: wlkr_ui.Sheet, at: u64) -> wlkr_ui.Stretch {
     let p = s.para(at)
     let (lo, hi) = ui.edit_run(s.text, p.anchor, p.caret - p.anchor, at - p.anchor)
     Stretch { anchor: p.anchor + lo, caret: p.anchor + hi }
 }
 
-fn Sheet.press(mut s: Sheet, x: f32, y: f32, clicks: u32, extend: bool) needs { ui.WindowHost } {
+fn Sheet.press(mut s: wlkr_ui.Sheet, x: f32, y: f32, clicks: u32, extend: bool) needs { ui.WindowHost } {
     let at = s.hit(x, y)
     s.clicks = (clicks - 1) % 3 + 1
     s.goal = .None
     if extend {
-        s.held = Stretch.at(s.pick.anchor)
+        s.held = wlkr_ui.Stretch.at(s.pick.anchor)
         s.go(at, true)
         s.clicks = 1
         return
@@ -465,7 +465,7 @@ fn Sheet.press(mut s: Sheet, x: f32, y: f32, clicks: u32, extend: bool) needs { 
     s.kind = .Once
 }
 
-fn Sheet.drag(mut s: Sheet, x: f32, y: f32) needs { ui.WindowHost } {
+fn Sheet.drag(mut s: wlkr_ui.Sheet, x: f32, y: f32) needs { ui.WindowHost } {
     if s.clicks == 0 { return }
     s.pull_x = x
     s.pull_y = y
@@ -474,9 +474,9 @@ fn Sheet.drag(mut s: Sheet, x: f32, y: f32) needs { ui.WindowHost } {
     s.pick = if near.anchor < s.held.anchor { Stretch { anchor: s.held.caret, caret: near.anchor } } else { Stretch { anchor: s.held.anchor, caret: std.num.max(near.caret, s.held.caret) } }
 }
 
-pub fn Sheet.pulling(s: Sheet) -> bool { s.clicks > 0 && !s.grows && (s.pull_y < 0.0 || s.pull_y > s.height) }
+pub fn Sheet.pulling(s: wlkr_ui.Sheet) -> bool { s.clicks > 0 && !s.grows && (s.pull_y < 0.0 || s.pull_y > s.height) }
 
-pub fn Sheet.pull(mut s: Sheet) needs { ui.WindowHost } {
+pub fn Sheet.pull(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     if !s.pulling() { return }
     let over = if s.pull_y < 0.0 { s.pull_y } else { s.pull_y - s.height }
     s.scroll = std.num.clamp(s.scroll + over / PULLS.to_f32(), 0.0, s.most())
@@ -486,13 +486,13 @@ pub fn Sheet.pull(mut s: Sheet) needs { ui.WindowHost } {
     s.settle(false)
 }
 
-fn Sheet.unmark(mut s: Sheet) needs { ui.WindowHost } {
+fn Sheet.unmark(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     let .Some(m) = std.mem.take(mut s.mark) else { return }
     s.splice(m.at, m.at + m.len, m.gone)
     s.pick = m.before
 }
 
-fn Sheet.compose(mut s: Sheet, text: str, caret: u64) needs { ui.WindowHost } {
+fn Sheet.compose(mut s: wlkr_ui.Sheet, text: str, caret: u64) needs { ui.WindowHost } {
     if s.locked { return }
     s.unmark()
     if text.len() == 0 { return }
@@ -500,20 +500,20 @@ fn Sheet.compose(mut s: Sheet, text: str, caret: u64) needs { ui.WindowHost } {
     let lo = before.lo()
     let gone: str = s.text[lo..before.hi()].clone()
     s.splice(lo, before.hi(), text)
-    s.mark = .Some(Sheet.Mark { at: lo, len: text.len(), gone: move gone, before })
-    s.pick = Stretch.at(lo + std.num.min(caret, text.len()))
+    s.mark = .Some(wlkr_ui.Sheet.Mark { at: lo, len: text.len(), gone: move gone, before })
+    s.pick = wlkr_ui.Stretch.at(lo + std.num.min(caret, text.len()))
 }
 
-pub fn Sheet.composing(s: Sheet) -> bool { s.mark is .Some(_) }
+pub fn Sheet.composing(s: wlkr_ui.Sheet) -> bool { s.mark is .Some(_) }
 
 fn typed_letter(key: ui.KeyIn, mods: ui.Mods) -> Option<str> {
     if mods.cmd || mods.ctrl || mods.opt { return .None }
     if key is .Char(ch) && ch >= 32 && ch != 127 { .Some(std.text.from_scalar(ch)) } else { .None }
 }
 
-fn Sheet.lets_go(s: Sheet, mods: ui.Mods) -> bool { s.grows && !mods.shift && !mods.opt }
+fn Sheet.lets_go(s: wlkr_ui.Sheet, mods: ui.Mods) -> bool { s.grows && !mods.shift && !mods.opt }
 
-pub fn Sheet.wants(s: Sheet, e: ui.InputEvent) -> bool {
+pub fn Sheet.wants(s: wlkr_ui.Sheet, e: ui.InputEvent) -> bool {
     match e.kind {
         .Down { button, .. } => button is .Left
         .Move => s.clicks > 0
@@ -530,7 +530,7 @@ pub fn Sheet.wants(s: Sheet, e: ui.InputEvent) -> bool {
     }
 }
 
-pub fn Sheet.take(mut s: Sheet, e: wlkr_ui.Input, mut clip: wlkr_ui.Clip) -> bool needs { ui.WindowHost } {
+pub fn Sheet.take(mut s: wlkr_ui.Sheet, e: wlkr_ui.Input, mut clip: wlkr_ui.Clip) -> bool needs { ui.WindowHost } {
     let reveal = true
     let x = e.x - s.look.left
     let y = e.y - s.look.top
@@ -567,7 +567,7 @@ pub fn Sheet.take(mut s: Sheet, e: wlkr_ui.Input, mut clip: wlkr_ui.Clip) -> boo
     reveal
 }
 
-fn Sheet.key(mut s: Sheet, key: ui.KeyIn, mods: ui.Mods, ns: u64, mut clip: Clip) needs { ui.WindowHost } {
+fn Sheet.key(mut s: wlkr_ui.Sheet, key: ui.KeyIn, mods: ui.Mods, ns: u64, mut clip: wlkr_ui.Clip) needs { ui.WindowHost } {
     let p = s.pick
     let keep = false
     match ui.edit_key(key, mods) {
@@ -582,7 +582,7 @@ fn Sheet.key(mut s: Sheet, key: ui.KeyIn, mods: ui.Mods, ns: u64, mut clip: Clip
             let kind = if !(unit is .Grapheme) { Sheet.Kind.Once } else if right { Sheet.Kind.Fore } else { Sheet.Kind.Back }
             s.edit(std.num.min(p.caret, to), std.num.max(p.caret, to), "", kind, ns)
         }
-        .SelectAll => s.pick = Stretch { anchor: 0, caret: s.text.len() }
+        .SelectAll => s.pick = wlkr_ui.Stretch { anchor: 0, caret: s.text.len() }
         .Copy => if !p.none() { clip.put(s.text[p.lo()..p.hi()].clone()) }
         .Cut => if !p.none() && !s.locked {
             clip.put(s.text[p.lo()..p.hi()].clone())
@@ -628,7 +628,7 @@ fn Sheet.key(mut s: Sheet, key: ui.KeyIn, mods: ui.Mods, ns: u64, mut clip: Clip
     if !keep { s.goal = .None }
 }
 
-pub fn Sheet.cursor(s: Sheet, at: ui.Rect) -> ui.ImeCursor {
+pub fn Sheet.cursor(s: wlkr_ui.Sheet, at: ui.Rect) -> ui.ImeCursor {
     if s.locked { return ui.ImeCursor.inactive() }
     let from = match s.mark { .Some(m) => m.at, .None => s.pick.lo() }
     let to = match s.mark { .Some(m) => m.at, .None => s.pick.hi() }
@@ -638,13 +638,16 @@ pub fn Sheet.cursor(s: Sheet, at: ui.Rect) -> ui.ImeCursor {
     ui.ImeCursor.at(s.caret.offset(at.x + s.look.left, at.y + s.look.top), lo, hi)
 }
 
-fn Sheet.paint(s: Sheet, held: bool, hint: str, ink: ui.Color, quiet: ui.Color, picked: ui.Color, green: ui.Color, mut v: ui.View<wlkr_ui.Event>) {
+fn Sheet.paint(s: wlkr_ui.Sheet, held: bool, hint: str, ink: ui.Color, quiet: ui.Color, picked: ui.Color, green: ui.Color, mut v: ui.View<wlkr_ui.Event>) {
     let line = s.look.line
     let (left, top) = (s.look.left, s.look.top)
     let face = font(s.look.face, s.look.size)
     if held { for r in s.bars { let _ = v.paint_rect(ui.PaintRect { at: r.offset(left, top), fill: picked }) } }
     for r in s.under { let _ = v.paint_rect(ui.PaintRect { at: r.offset(left, top), fill: green }) }
-    if held && !s.locked && s.pick.none() { let _ = v.paint_rect(ui.PaintRect { at: s.caret.offset(left, top), fill: green, radius: s.look.caret_w / 2.0 }) }
+    if held && !s.locked && s.pick.none() {
+        let at = ui.Rect.new(left + s.caret.x, top + s.caret.y + s.look.caret_w, s.caret.w, line - 2.0 * s.look.caret_w)
+        let _ = v.paint_rect(ui.PaintRect { at, fill: green, radius: s.look.caret_w / 2.0 })
+    }
     if s.text.is_empty() {
         let _ = v.paint_text(hint, ui.PaintText { at: ui.Rect.new(left, top, s.width, line), color: quiet, font: face })
         return

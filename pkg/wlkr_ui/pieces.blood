@@ -1,8 +1,10 @@
 namespace wlkr_ui
 
-pub fn line(name: str, text: str, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) {
+pub fn line(p: wlkr_ui.Pen, name: str, text: str, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) { one_line(p, name, text, .Fill, style, mut v) }
+
+priv fn one_line(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) {
     let look = v.style(style)
-    v.text_box(name, text, .Fill, .Fixed { pt: std.f32.ceil(style.font.size_pt) }, look)
+    v.text_box(name, text, w, .Fixed { pt: std.f32.ceil(style.font.size_pt * p.theme.native.line_box) }, look)
 }
 
 pub fn prose(p: wlkr_ui.Pen, size: f32, ink: ui.Color) -> ui.Style {
@@ -157,8 +159,8 @@ pub fn copies(p: wlkr_ui.Pen, key: str, text: str, mut v: ui.View<wlkr_ui.Event>
         v.on_click(.Copy(wlkr_ui.Change { key: key.clone(), value: .Text(text.clone()) }))
         v.describe_label("Copy $text")
         v.describe(ui.SELECTABLE, if done { COPIED } else { "" })
-        if done { line("done", COPIED, words(REGULAR, s.text_sm, s.content_primary), mut v) } else {
-            line("words", text, words(MONO, s.text_sm, ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake)), mut v)
+        if done { line(p, "done", COPIED, words(REGULAR, s.text_sm, s.content_primary), mut v) } else {
+            line(p, "words", text, words(MONO, s.text_sm, ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake)), mut v)
         }
         v.decorative()
     }
@@ -168,7 +170,7 @@ const COPIED: str = "Copied"
 
 pub fn head(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, end: bool, mut v: ui.View<wlkr_ui.Event>) {
     let s = p.theme.prism
-    boxed(name, text, w, ui.Style { text_align: .Some(if end { .Right } else { .Left }), ..words(MEDIUM, s.text_sm, p.theme.soft(p.under)) }, mut v)
+    one_line(p, name, text, w, ui.Style { text_align: .Some(if end { .Right } else { .Left }), ..words(MEDIUM, s.text_sm, p.theme.soft(p.under)) }, mut v)
 }
 
 pub fn cell(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, end: bool, mut v: ui.View<wlkr_ui.Event>) {
@@ -176,10 +178,5 @@ pub fn cell(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, end: bool, mut v
     let none = text.is_empty()
     let ink = if none { p.theme.soft(p.under) } else { s.content_primary }
     let style = ui.Style { text_align: .Some(if end { .Right } else { .Left }), ..words(if end { FIGURES } else { REGULAR }, s.text_md, ink) }
-    boxed(name, if none { "–" } else { text }, w, style, mut v)
-}
-
-priv fn boxed(name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) {
-    let look = v.style(style)
-    v.text_box(name, text, w, .Fixed { pt: std.f32.ceil(style.font.size_pt) }, look)
+    one_line(p, name, if none { "–" } else { text }, w, style, mut v)
 }

@@ -12,6 +12,9 @@ pub struct State {
     title: str = "How to leave the house"
     pressed: str = ""
     locked: bool = false
+    open: bool = false
+    tier: str = "top"
+    remark: str = ""
 }
 
 const RULE: str = """
@@ -112,6 +115,12 @@ pub fn describe(s: State) -> wlkr_ui.Window {
     let w = demo.describe(s.app)
     w.tabs.push(s.parts())
     w.tabs.push(s.write())
+    if s.open { w.over = .Some(wlkr_ui.Over { key: "menu", label: "More", under: "more", parts: [
+        wlkr_ui.Part.choice("tier", "Tier", s.tier, [item("top", "Top"), item("middle", "Middle"), item("low", "Low")])
+        wlkr_ui.Part.note("remark", "Remark", s.remark).with_hint("Say something kind")
+        wlkr_ui.Part.new("up", "Move up")
+        wlkr_ui.Part.new("down", "Move down")
+    ] }) }
     w
 }
 
@@ -128,7 +137,11 @@ pub fn change(mut s: State, move c: wlkr_ui.Change, mut out: Vec<wlkr_ui.Wish>) 
         "theirs" => s.rule = "Leave by the window.\n"
         "lock" => s.locked = !s.locked
         "page" => if c.value is .Pick(to) { out.push(.Open(to.clone())) }
-        "more" | "less" | "copy-gate" | "save" | "ask" => {}
+        "tier" => if c.value is .Pick(at) { s.tier = at.clone() }
+        "remark" => if c.value is .Text(text) { s.remark = text.clone() }
+        "more" => s.open = true
+        "menu" | "down" => s.open = false
+        "less" | "copy-gate" | "save" | "ask" => {}
         _ => demo.change(mut s.app, move c, mut out)
     }
 }
@@ -214,6 +227,7 @@ fn State.controls(p: wlkr_ui.Pen, s: State, mut v: ui.View<wlkr_ui.Event>) {
 
 pub fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
     if p.at == "write" { return s.sheet(p, mut v) }
+    if p.at == "menu" { return State.menu(p, mut v) }
     if p.at != "parts" { return demo.draw(s.app, p, mut v) }
     let q = p.theme.prism
     v.col("parts", ui.Box { gap: q.space_6 }) { mut v =>
@@ -237,6 +251,21 @@ pub fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
             wlkr_ui.button(p, "lock", if s.locked { "Unlock" } else { "Lock" }, .Quiet, true, mut v)
         }
         wlkr_ui.reader(p, "page", mut v)
+    }
+}
+
+fn State.menu(p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+    let q = p.theme.prism
+    let inner = p.within(p.room.w - 2.0 * q.space_2)
+    v.col("menu", ui.Box {}) { mut v =>
+        v.col("tiers", ui.Box { pad: ui.Insets.xy(q.space_2, q.space_2) }) { mut v => wlkr_ui.segmented(inner, "tier", mut v) }
+        wlkr_ui.editor(p, "remark", mut v)
+        for (key, label, ready) in [("up", "Move up", false), ("down", "Move down", true)] {
+            wlkr_ui.press_row(p, key, label, q.control_h_sm, ready, mut v) { mut v =>
+                wlkr_ui.line(p, "words", label, wlkr_ui.words(wlkr_ui.REGULAR, q.text_sm, q.content_primary), mut v)
+                v.decorative()
+            }
+        }
     }
 }
 

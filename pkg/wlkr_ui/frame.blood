@@ -269,7 +269,7 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
             f.near = tab_id(w, to)
             if !f.focus.is_none() { f.goal = f.near }
         }
-        .Next(by) => f.go(next_stop(stops(w, f), if f.focus.is_none() { f.near } else { f.focus }, by))
+        .Next(by) => f.go(next_stop(stops(w, f), f.leaves(), by))
         .Scroll(pages) => f.nudge = pages
         .Escape => if f.query is .None && f.menu is .None {
             f.near = ui.NO_KEY
@@ -349,6 +349,11 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
         .Ask(_) | .Raw(_) | .Shut => {}
     }
     .None
+}
+
+priv fn Frame.leaves(f: wlkr_ui.Frame) -> ui.Id {
+    if !f.focus.is_none() { return f.focus }
+    if !f.held.is_none() && (f.parts.any({ x => x.id == f.held }) || f.over.any({ x => x.id == f.held })) { f.held } else { f.near }
 }
 
 priv fn Frame.touch(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, c: wlkr_ui.Change) {

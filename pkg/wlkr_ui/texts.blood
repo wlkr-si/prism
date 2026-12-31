@@ -3,8 +3,8 @@ namespace wlkr_ui
 pub struct Texts {
     pub clip: wlkr_ui.Clip = wlkr_ui.Clip {}
     pub leaving: Vec<str> = []
-    sheets: Vec<Texts.Written> = []
-    readings: Vec<Texts.Read> = []
+    sheets: Vec<wlkr_ui.Texts.Written> = []
+    readings: Vec<wlkr_ui.Texts.Read> = []
     follow: str = ""
     names_text: bool = false
 }
@@ -34,7 +34,7 @@ fn Texts.role(t: wlkr_ui.Texts, key: str) -> Option<str> {
 }
 
 priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, text: str, locked: bool, grows: bool) needs { ui.WindowHost } {
-    if t.sheet(key) is .None { t.sheets.push(Texts.Written { key: key.clone(), sent: "", sheet: wlkr_ui.Sheet {} }) }
+    if t.sheet(key) is .None { t.sheets.push(wlkr_ui.Texts.Written { key: key.clone(), sent: "", sheet: wlkr_ui.Sheet {} }) }
     let i = t.sheet(key) ?? 0
     let fresh = t.sheets[i].sheet.rev == 0
     t.sheets[i].kept = true
@@ -51,7 +51,7 @@ priv fn Texts.read(mut t: wlkr_ui.Texts, key: str, source: str) -> u64 {
         return i
     }
     t.readings.retain { x => x.key != key }
-    t.readings.push(Texts.Read { key: key.clone(), source: source.clone(), page: Reading.parse(key, source) })
+    t.readings.push(wlkr_ui.Texts.Read { key: key.clone(), source: source.clone(), page: Reading.parse(key, source) })
     t.readings.len() - 1
 }
 
@@ -130,7 +130,7 @@ fn Desk.fit_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
         let grows = d.live.frame.texts.sheets[i].sheet.grows
         let size = if grows { t.prism.text_md } else { t.native.editor_text }
         let top = if grows { note_edge(t) } else { t.prism.space_3 }
-        let look = Sheet.Face { size, line: std.f32.round(size * t.native.leading), caret_w: t.prism.focus_width, left, top }
+        let look = wlkr_ui.Sheet.Face { size, line: std.f32.round(size * t.native.leading), caret_w: t.prism.focus_width, left, top }
         let tall = if grows { 0.0 } else { ui.nonneg_f32(r.h - 2.0 * top) }
         if d.live.frame.texts.sheets[i].sheet.fit(d.sh.host_handle(), look, wide, tall) { again = true }
     }
