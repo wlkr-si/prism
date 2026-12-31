@@ -2,10 +2,10 @@
 import { metas } from "./catalog-metas"
 import { templates } from "./catalog-templates"
 import { isChart } from "./charts"
+import { REGISTRY } from "./prism/links"
 import { blockKinds, categories, type BlockEntry, type BlockKind, type CatalogEntry, type CategoryId } from "./component-meta"
 
-export const SITE = "https://ui.wlkr.si"
-export const REPOSITORY = "https://github.com/wlkr-si/prism"
+export { REPOSITORY, SITE } from "./prism/links"
 
 /** Already in catalog order: category, then `order`, then name. */
 const catalog: CatalogEntry[] = metas.map(([slug, meta]) => ({ ...meta, slug }))
@@ -56,5 +56,5 @@ export function getFeaturedBlocks() {
 }
 
 export function installTarget(entry: CatalogEntry | BlockEntry) {
-  return ("install" in entry ? entry.install : undefined) ?? `${SITE}/r/${entry.slug}.json`
+  return ("install" in entry ? entry.install : undefined) ?? `${REGISTRY}/r/${entry.slug}.json`
 }

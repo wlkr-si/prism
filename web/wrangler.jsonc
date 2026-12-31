@@ -9,7 +9,7 @@
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
-    "run_worker_first": ["/prism", "/prism.md", "/prism/*", "!/prism/_next/*"],
+    "run_worker_first": ["/*", "!/r/*", "!/registry.json", "!/build-info.json", "!/llms.txt", "!/site-footer.js", "!/cut-glass.js", "!/fonts/*", "!/prism/_next/*", "!/prism/*.txt"],
     "not_found_handling": "404-page",
     "html_handling": "drop-trailing-slash"
   }

@@ -1,6 +1,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { highlightCode } from "@/lib/highlight-code"
+import { HOME, SITE } from "@/lib/prism/links"
 import { CodePanel } from "@/components/code-panel"
 import { CopyCommand } from "@/registry/wlkr/copy-command"
 
@@ -73,8 +74,8 @@ export function inline(text: string): React.ReactNode[] {
     if (match[1] !== undefined) out.push(<code key={key}>{match[1]}</code>)
     else if (match[2] !== undefined) out.push(<strong key={key}>{inline(match[2])}</strong>)
     else {
-      const href = match[4]
-      out.push(href.startsWith("/") && !/\.(txt|json)$/.test(href)
+      const href = match[4].startsWith(`${SITE}/`) ? match[4].slice(HOME.length) : match[4]
+      out.push(href.startsWith("/") && !/\.\w+$/.test(href)
         ? <Link key={key} className="text-link" href={href} prefetch={false}>{inline(match[3])}</Link>
         : <a key={key} className="text-link" href={href}>{inline(match[3])}</a>)
     }

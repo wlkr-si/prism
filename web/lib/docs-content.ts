@@ -1,8 +1,9 @@
 /** Docs pages written in Markdown under content/docs. The same text renders the page and fills Copy page. */
 import { readFile } from "node:fs/promises"
+import { fill } from "@/lib/prism/links"
 
 export async function readDoc(name: string) {
-  const markdown = (await readFile(`${process.cwd()}/content/docs/${name}.md`, "utf8")).trim() + "\n"
+  const markdown = fill((await readFile(`${process.cwd()}/content/docs/${name}.md`, "utf8")).trim() + "\n", `content/docs/${name}.md`)
   const [, title = name, rest = ""] = markdown.match(/^# (.+)\n+([\s\S]*)$/) ?? []
   const [lede, ...body] = rest.split(/\n\n/)
   return { title, lede: lede.trim(), body: body.join("\n\n"), markdown }

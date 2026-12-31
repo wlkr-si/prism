@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
-import { REPOSITORY } from "@/lib/prism/links"
+import { REPOSITORY, WEB } from "@/lib/prism/links"
 import { pages } from "@/lib/prism/pages"
 import { CopyText } from "@/components/prism/copy"
 import { Button } from "@/registry/wlkr/button"
@@ -86,6 +86,8 @@ const styles = stylex.create({
   main: { minHeight: local.screen, paddingBlockEnd: layout.gutter, outline: "none", overflowX: "clip" },
 })
 
+const places: { path: string; name: string }[] = [...pages.slice(0, -1), { path: WEB, name: "Web" }, ...pages.slice(-1)]
+
 const here = (path: string, current?: string) => (path === current ? "page" as const : undefined)
 
 export function Frame({ path, markdown, children }: { path?: string; markdown?: string; children: ReactNode }) {
@@ -95,7 +97,7 @@ export function Frame({ path, markdown, children }: { path?: string; markdown?: 
       <nav aria-label="Prism" {...stylex.props(styles.column, styles.bar)}>
         <a href={pages[0].path} aria-current={here(pages[0].path, path)} {...stylex.props(styles.home, styles.ring)}>Prism</a>
         <ul {...stylex.props(styles.words)}>
-          {pages.slice(1).map(page => <li key={page.path}><a href={page.path} aria-current={here(page.path, path)} {...stylex.props(styles.word, styles.ring)}>{page.name}</a></li>)}
+          {places.slice(1).map(page => <li key={page.path}><a href={page.path} aria-current={here(page.path, path)} {...stylex.props(styles.word, styles.ring)}>{page.name}</a></li>)}
         </ul>
         <div {...stylex.props(styles.tools)}>
           {markdown && <CopyText text={markdown} label="Copy as Markdown" done="Page copied as Markdown." />}
@@ -104,7 +106,7 @@ export function Frame({ path, markdown, children }: { path?: string; markdown?: 
         </div>
         <div id="menu" popover="auto" {...stylex.props(styles.menu)}>
           <ul {...stylex.props(styles.menuList)}>
-            {pages.map(page => <li key={page.path}><a href={page.path} aria-current={here(page.path, path)} {...stylex.props(styles.menuWord, styles.ring)}>{page.name}</a></li>)}
+            {places.map(page => <li key={page.path}><a href={page.path} aria-current={here(page.path, path)} {...stylex.props(styles.menuWord, styles.ring)}>{page.name}</a></li>)}
           </ul>
         </div>
       </nav>

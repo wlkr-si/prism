@@ -9,7 +9,7 @@ export default function CardWithTools() {
         <CardTitle>Listening activity</CardTitle>
         <CardTools>
           <Button asChild variant="secondary">
-            <Link href="/components/stat">View stats</Link>
+            <Link href="/prism/web/components/stat">View stats</Link>
           </Button>
         </CardTools>
       </CardHeader>

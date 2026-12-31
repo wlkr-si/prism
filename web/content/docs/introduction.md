@@ -21,8 +21,8 @@ The components built on the foundations read only `--wlkr-*` tokens. They switch
 
 ## Where to start
 
-1. Follow [Installation](/installation) to set up a project and add your first component.
-2. Read the [foundations](/system) to see the tokens every component reads.
-3. Browse [all components](/components) and take what you need.
+1. Follow [Installation]({{web}}/installation) to set up a project and add your first component.
+2. Read the [foundations]({{web}}/system) to see the tokens every component reads.
+3. Browse [all components]({{web}}/components) and take what you need.
 
-Building with an agent? Point it at [For agents](/docs/agents).
+Building with an agent? Point it at [For agents]({{web}}/docs/agents).

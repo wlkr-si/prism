@@ -3,13 +3,14 @@ import { spawnSync } from "node:child_process"
 import { open, readFile, unlink } from "node:fs/promises"
 import { isDeepStrictEqual } from "node:util"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { pages, prismHosts, twinOf } from "../lib/prism/pages.ts"
+import { HOME as HOME_URL, REGISTRY as GALLERY_URL, WEB } from "../lib/prism/links.ts"
+import { forwards, pages, prismHosts, twinOf } from "../lib/prism/pages.ts"
 import { SOURCE_COMMIT } from "./source.mjs"
+import { fileOf, webFiles } from "./web-files.mjs"
 
-const GALLERY_URL = "https://ui.wlkr.si"
-const HOME_URL = "https://wlkr.si"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const sha = bytes => createHash("sha256").update(bytes).digest("hex")
+const neededWeb = ["", ".md", "/pixels", "/pixels.md", "/contrast", "/contrast.md", "/opengraph-image", "/pixels/opengraph-image", "/contrast/opengraph-image"].map(path => WEB + path)
 export class ConflictError extends Error {}
 
 export function processAdapter(command, args, spawn = spawnSync) {
@@ -41,6 +42,13 @@ export function validateReceipt(receipt) {
     !prism?.["/prism"] || Object.entries(prism).some(([path, hash]) => !/^\/prism(\/[a-z0-9-]+)*(\.md)?$/.test(path) || !/^[0-9a-f]{64}$/.test(hash) || !prism[path.endsWith(".md") ? path.slice(0, -3) : `${path}.md`])
     || ![[GALLERY_URL], [GALLERY_URL, HOME_URL]].some(known => isDeepStrictEqual(hosts, known))
   )) throw new Error("Invalid Prism receipt: expected a SHA-256 for every /prism page and its Markdown twin, and the hosts that serve them.")
+  const kept = receipt.keptSha256, web = receipt.webSha256, moved = receipt.forwards
+  const hashed = (files, pattern, needed) => files && needed.every(path => files[path]) && Object.entries(files).every(([path, hash]) => pattern.test(path) && /^[0-9a-f]{64}$/.test(hash))
+  if ([kept, web, moved].some(part => part !== undefined) && (
+    !hosts?.includes(HOME_URL) || !hashed(kept, /^\/(llms\.txt|site-footer\.js|cut-glass\.js|fonts\/[\w.-]+)$/, ["/llms.txt", "/site-footer.js", "/cut-glass.js", "/fonts/geist-latin-wght-normal.woff2"])
+    || !hashed(web, /^\/prism\/[\w./-]+$/, neededWeb)
+    || !moved?.["/"] || Object.entries(moved).some(([from, to]) => !/^\/(?!prism)/.test(from) || !/^\/prism(\/|$)/.test(to))
+  )) throw new Error("Invalid Prism Web receipt: expected a SHA-256 for the kept files and every /prism/web page, image and Markdown twin, and the addresses that forward.")
   return receipt
 }
 export function latestDeployment(raw) {
@@ -58,19 +66,18 @@ function owned(deployment, version, message) {
   return deployment.versions.length === 1 && deployment.versions[0].percentage === 100 && deployment.versions[0].version_id === version && deployment.annotations?.["workers/message"] === message
 }
 
-export async function localReceipt(run = processAdapter, read = readFile) {
+export async function localReceipt(run = processAdapter, read = readFile, list = webFiles) {
   const receipt = validateReceipt(JSON.parse(await read("out/build-info.json", "utf8")))
   const revision = required(await run("git", SOURCE_COMMIT), "Read source revision").trim()
   if (receipt.sourceCommit !== revision) throw new Error("Build receipt does not match the last commit of web/ or values/; rebuild before deployment.")
   const catalog = JSON.parse(await read("out/registry.json", "utf8"))
   const paths = ["/registry.json", "/r/registry.json", ...catalog.items.map(item => `/r/${item.name}.json`)].sort()
   if (!isDeepStrictEqual(paths, Object.keys(receipt.registrySha256).sort())) throw new Error("Build receipt does not match the complete registry catalog.")
-  if (!isDeepStrictEqual(Object.keys(receipt.pageSha256 || {}).sort(), ["/", "/contrast", "/pixels"])) throw new Error("Candidate receipt is missing the gallery, Pixels or Contrast page; rebuild before deployment.")
-  if (!isDeepStrictEqual(Object.keys(receipt.imageSha256 || {}).sort(), ["/contrast/opengraph-image", "/opengraph-image", "/pixels/opengraph-image"])) throw new Error("Candidate receipt is missing one of the three social previews; rebuild before deployment.")
+  const { kept, web } = await list()
+  if (![[receipt.keptSha256, kept], [receipt.webSha256, web]].every(([files, paths]) => isDeepStrictEqual(Object.keys(files || {}).sort(), paths.sort())) || !isDeepStrictEqual(receipt.forwards, forwards)) throw new Error("Candidate receipt does not match the Prism Web files in out/ and the forwards in lib/prism/pages.ts; rebuild before deployment.")
   if (!isDeepStrictEqual(Object.keys(receipt.prismSha256 || {}).sort(), pages.flatMap(({ path }) => [path, twinOf(path)]).sort()) || !isDeepStrictEqual(receipt.prismHosts, prismHosts)) throw new Error("Candidate receipt does not match the Prism pages and hosts in lib/prism/pages.ts; rebuild before deployment.")
-  const pageFiles = { "/": "out/index.html", "/pixels": "out/pixels.html", "/contrast": "out/contrast.html", ...Object.fromEntries(pages.map(({ path }) => [path, `out${path}.html`])) }
-  const assetHashes = { ...receipt.registrySha256, ...receipt.pageSha256, ...receipt.imageSha256, ...receipt.prismSha256 }
-  for (const [path, hash] of Object.entries(assetHashes)) if (sha(await read(pageFiles[path] || `out${path}`)) !== hash) throw new Error(`Local asset differs from receipt: ${path}`)
+  const assetHashes = { ...receipt.registrySha256, ...receipt.keptSha256, ...receipt.prismSha256, ...receipt.webSha256 }
+  for (const [path, hash] of Object.entries(assetHashes)) if (sha(await read(fileOf(path))) !== hash) throw new Error(`Local asset differs from receipt: ${path}`)
   return receipt
 }
 
@@ -78,23 +85,30 @@ export async function verifyGallery(expected, { fetchImpl = fetch, sleep = ms =>
   let failure
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
+      const request = (path, host, options) => fetchImpl(`${host}${path}${path.includes("?") ? "&" : "?"}release=${nonce}-${attempt}`, { credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(timeoutMs), ...options, headers: { "Cache-Control": "no-cache", ...options?.headers } })
       async function get(path, host = GALLERY_URL, accept) {
-        const response = await fetchImpl(`${host}${path}?release=${nonce}-${attempt}`, { credentials: "omit", redirect: "error", cache: "no-store", headers: { "Cache-Control": "no-cache", ...(accept && { Accept: accept }) }, signal: AbortSignal.timeout(timeoutMs) })
+        const response = await request(path, host, accept && { headers: { Accept: accept } })
         if (!response.ok) throw new Error(`${host}${path}: HTTP ${response.status}`)
         return Buffer.from(await response.arrayBuffer())
+      }
+      async function checkForward(path, to) {
+        const response = await request(path, GALLERY_URL, { redirect: "manual" })
+        const expected = `${HOME_URL}${to}${to.includes("?") ? "&" : "?"}release=${nonce}-${attempt}`
+        if (response.status !== 301 || response.headers.get("location") !== expected) throw new Error(`${GALLERY_URL}${path}: expected a 301 to ${expected}, got ${response.status} to ${response.headers.get("location")}`)
       }
       const receipt = validateReceipt(JSON.parse((await get("/build-info.json")).toString("utf8")))
       const target = expected || receipt
       if (!isDeepStrictEqual(receipt, target)) throw new Error(`Public build receipt differs from the exact expected receipt: expected ${target.sourceCommit}@${target.builtAt}; ${GALLERY_URL} reported ${receipt.sourceCommit}@${receipt.builtAt}`)
-      const prism = Object.entries(target.prismSha256 || {})
+      const files = (hashes, host) => Object.entries(hashes || {}).map(([path, hash]) => [path, hash, host])
+      const asMarkdown = (hashes, host) => Object.entries(hashes).filter(([path]) => path.endsWith(".md")).map(([path, hash]) => [path.slice(0, -3), hash, host, "text/markdown"])
       const checks = [
-        ...Object.entries({ ...target.registrySha256, ...target.pageSha256, ...target.imageSha256 }).map(check => [...check, GALLERY_URL]),
-        ...(target.prismHosts || []).flatMap(host => [...prism.map(check => [...check, host]), ...prism.filter(([path]) => !path.endsWith(".md")).map(([path]) => [path, target.prismSha256[twinOf(path)], host, "text/markdown"])]),
-      ]
+        ...files({ ...target.registrySha256, ...target.keptSha256, ...target.pageSha256, ...target.imageSha256 }, GALLERY_URL),
+        ...(target.prismHosts || []).flatMap(host => [files, asMarkdown].flatMap(list => list({ ...target.prismSha256, ...target.webSha256 }, host))),
+      ].map(([path, hash, host, accept]) => async () => {
+        if (sha(await get(path, host, accept)) !== hash) throw new Error(`${host}${path}${accept ? ` as ${accept}` : ""}: asset SHA-256 mismatch`)
+      }).concat(Object.entries(target.forwards || {}).map(([path, to]) => () => checkForward(path, to)))
       for (let offset = 0; offset < checks.length; offset += 4) {
-        const batch = await Promise.allSettled(checks.slice(offset, offset + 4).map(async ([path, hash, host, accept]) => {
-          if (sha(await get(path, host, accept)) !== hash) throw new Error(`${host}${path}${accept ? ` as ${accept}` : ""}: asset SHA-256 mismatch`)
-        }))
+        const batch = await Promise.allSettled(checks.slice(offset, offset + 4).map(check => check()))
         const rejected = batch.find(result => result.status === "rejected")
         if (rejected) throw rejected.reason
       }
@@ -105,6 +119,14 @@ export async function verifyGallery(expected, { fetchImpl = fetch, sleep = ms =>
     if (attempt + 1 < attempts) await sleep(delayMs)
   }
   throw new Error(`Public verification failed after ${attempts} attempts: ${failure?.message || "no attempts configured"}`)
+}
+
+export async function checkHosts(hosts, { fetchImpl = fetch, timeoutMs = 5000, nonce = randomUUID() } = {}) {
+  const answers = await Promise.all(hosts.map(async host => {
+    const response = await fetchImpl(`${host}/prism.md?release=${nonce}`, { credentials: "omit", redirect: "manual", cache: "no-store", headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(timeoutMs) })
+    return `${response.status} ${sha(Buffer.from(await response.arrayBuffer()))}`
+  }))
+  if (new Set(answers).size > 1) throw new Error(`${hosts.join(" and ")} do not answer /prism.md alike, so a host has no route to wlkr-ui. Every old address would forward to nothing. Add the route first; nothing was uploaded.`)
 }
 
 export async function release({ run = processAdapter, readCandidate = () => localReceipt(run), fetchImpl = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), id = randomUUID(), log = console.log, verifyOptions = {} } = {}) {
@@ -123,6 +145,7 @@ export async function release({ run = processAdapter, readCandidate = () => loca
   const priorVersion = stableVersion(previous)
   log(`Captured deployment ${previous.id}; prior version ${priorVersion}.`)
   const baseline = await verify(null)
+  await checkHosts(candidate.prismHosts, { fetchImpl, ...verifyOptions })
   await assertCurrent(previous)
   const message = `ui-release:${id}`
   const rollbackMessage = `ui-restore:${id}`
@@ -142,8 +165,7 @@ export async function release({ run = processAdapter, readCandidate = () => loca
     if (!owned(active, version, message)) throw new ConflictError(`Candidate ownership cannot be established at deployment ${active.id}. No rollback: inspect wlkr-ui deployments.`)
     await verify(candidate)
     await assertCurrent(active)
-    log(`Verified source ${candidate.sourceCommit}, all ${Object.keys(candidate.registrySha256).length} registry hashes, all pages and all three social previews at ${GALLERY_URL}, and every Prism page and twin at ${candidate.prismHosts.join(" and ")}.`)
-    if (!candidate.prismHosts.includes(HOME_URL)) log(`NOT CHECKED: ${HOME_URL}/prism. Once its route exists, add ${HOME_URL} to prismHosts in lib/prism/pages.ts and release again.`)
+    log(`Verified source ${candidate.sourceCommit}, all ${Object.keys(candidate.registrySha256).length} registry hashes, the kept files and ${Object.keys(candidate.forwards).length} forwards at ${GALLERY_URL}, and every Prism and Prism Web page, image and twin at ${candidate.prismHosts.join(" and ")}.`)
     return { sourceCommit: candidate.sourceCommit, version, deployment: active.id, previousVersion: priorVersion, previousDeployment: previous.id, hosts: [GALLERY_URL], prismHosts: candidate.prismHosts }
   } catch (failure) {
     if (failure instanceof ConflictError) throw failure

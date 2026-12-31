@@ -19,8 +19,8 @@ const ink = {
 }
 
 const svg = (path: string) => "data:image/svg+xml;base64," + readFileSync(path).toString("base64")
-const mark = svg("public/wlkr-mark-dark.svg")
-const wordmark = svg("public/brand/wlkr-si-name-dark.svg")
+const mark = svg("public/prism/web/wlkr-mark-dark.svg")
+const wordmark = svg("public/prism/web/brand/wlkr-si-name-dark.svg")
 const face = (name: string, file: string, weight: 400 | 500 | 600) => ({ name, data: readFileSync(`lib/og-fonts/${file}`), weight, style: "normal" as const })
 const fonts = [face("Geist", "geist-400.ttf", 400), face("Geist", "geist-500.ttf", 500), face("Geist", "geist-600.ttf", 600), face("Geist Mono", "geist-mono-400.ttf", 400)]
 

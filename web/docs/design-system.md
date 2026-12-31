@@ -13,7 +13,7 @@ The tokens and rules every web component is built on. Read this before building 
 | Installable tokens | the `theme` and `stylex` registry items, filled by the same script |
 | The one plain-CSS escape hatch | `registry/wlkr/slots.css`, listed by `pnpm lint` |
 | Where StyleX writes its CSS | `app/stylex.css` (the `@stylex` directive). `scripts/dev.mjs` refreshes it during `pnpm dev` |
-| The living reference | `/system` on the site, rendered from `../values/tokens.ts` |
+| The living reference | `/prism/web/system` on the site, rendered from `../values/tokens.ts` |
 | The model component | `registry/wlkr/button.tsx` with `registry/meta/button.ts` and `components/examples/button/` |
 
 ## Changing a value
@@ -146,7 +146,7 @@ Components are written with [StyleX](https://stylexjs.com). It compiles `stylex.
     - Set `system: true`.
     - List `@stylexjs/stylex` in `dependencies`, and `https://ui.wlkr.si/r/theme.json` and `https://ui.wlkr.si/r/stylex.json` in `registryDependencies`.
     - Document `xstyle` in the API, and write examples, one per variant, size and state, each with a sentence on when to use it.
-13. Give it a board on /system: `components/system-boards/<slug>.tsx`, a default export showing every variant and size with its states in rows of `<div className="sys-board-row"><code>label</code><div>…</div></div>`. `pnpm registry:build` picks it up; never edit the System page itself for this.
+13. Give it a board on `/prism/web/system`: `components/system-boards/<slug>.tsx`, a default export showing every variant and size with its states in rows of `<div className="sys-board-row"><code>label</code><div>…</div></div>`. `pnpm registry:build` picks it up; never edit the System page itself for this.
 
 ## What the build enforces
 
@@ -167,4 +167,4 @@ It also prints every plain-CSS rule in `slots.css`, so escape hatches stay few a
 
 ## Reviewing a new component
 
-Compare it with `/system`, not with another library. Its sizes must sit on the control scale, its colours must be roles, and it must look at home beside Button on the board, in both light and dark. Other libraries are a sanity check on proportions, never the target.
+Compare it with `/prism/web/system`, not with another library. Its sizes must sit on the control scale, its colours must be roles, and it must look at home beside Button on the board, in both light and dark. Other libraries are a sanity check on proportions, never the target.

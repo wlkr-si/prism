@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { HOME, slots } from "./links"
+import { fill, HOME } from "./links"
 import type { PrismPage } from "./pages"
 import { valuesMarkdown } from "./values"
 
@@ -7,10 +7,7 @@ const people = /<!-- people -->\n([\s\S]*?)<!-- \/people -->\n\n?/g
 
 async function read(page: PrismPage) {
   const text = await readFile(`${process.cwd()}/content/prism/${page.file}.md`, "utf8")
-  return text.replace("{{values}}", () => valuesMarkdown()).replace(/\{\{(\w+)\}\}/g, (_, name: string) => {
-    if (!slots[name]) throw new Error(`content/prism/${page.file}.md uses {{${name}}}, which lib/prism/links.ts does not have.`)
-    return slots[name]
-  }).trim() + "\n"
+  return fill(text.replace("{{values}}", () => valuesMarkdown()), `content/prism/${page.file}.md`).trim() + "\n"
 }
 
 export async function readPage(page: PrismPage) {

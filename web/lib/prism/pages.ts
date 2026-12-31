@@ -1,3 +1,5 @@
+import { HOME, REGISTRY, WEB } from "./links.ts"
+
 export type PrismPage = { path: string; file: string; name: string; title: string; description: string; contents?: boolean }
 
 export const pages: PrismPage[] = [
@@ -11,7 +13,36 @@ export const pages: PrismPage[] = [
   { path: "/prism/macos", file: "macos", name: "macOS", title: "Prism macOS", description: "The window every WLKR.SI Mac app starts from. An alpha, written in Blood.", contents: true },
 ]
 
-export const prismHosts = ["https://ui.wlkr.si", "https://wlkr.si"]
+export const prismHosts = [REGISTRY, HOME]
+
+const drawing = "v2.8.33f282.183c7effff7e3c18"
+
+export const forwards: Record<string, string> = {
+  "/": "/prism",
+  "/docs": `${WEB}/docs`,
+  "/docs/": `${WEB}/docs`,
+  "/docs.html": `${WEB}/docs`,
+  "/installation": `${WEB}/installation`,
+  "/components": `${WEB}/components`,
+  "/components/button": `${WEB}/components/button`,
+  "/components/bar-chart": `${WEB}/charts/bar`,
+  "/components/bar-chart.html": `${WEB}/charts/bar`,
+  "/blocks": `${WEB}/blocks`,
+  "/templates": `${WEB}/blocks`,
+  "/templates/dashboard/preview": `${WEB}/blocks/dashboard/preview`,
+  "/charts/line": `${WEB}/charts/line`,
+  "/animation": `${WEB}/components/wlkr-loader`,
+  "/typeset": `${WEB}/typeset`,
+  "/create": `${WEB}/create`,
+  "/contrast?bg=%23171717": `${WEB}/contrast?bg=%23171717`,
+  "/pixels": `${WEB}/pixels`,
+  [`/?mask=${drawing}`]: `${WEB}/pixels?mask=${drawing}`,
+  "/opengraph-image": `${WEB}/opengraph-image`,
+  "/og/button.png": `${WEB}/og/button.png`,
+  "/icon.svg": "/prism/icon.svg",
+  "/wlkr-mark.svg": `${WEB}/wlkr-mark.svg`,
+  "/sitemap.xml": "/prism/sitemap.xml",
+}
 
 export const twinOf = (path: string) => `${path}.md`
 export const cardOf = (page: PrismPage) => `/prism/og/${page.file}.png`

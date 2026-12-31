@@ -28,9 +28,9 @@
 .menuGroup a:focus-visible { outline: var(--wlkr-focus-width) solid var(--wlkr-focus-ring); outline-offset: var(--wlkr-focus-offset); border-radius: var(--wlkr-radius-md); }
 
 @media (prefers-reduced-motion: reduce) { .menuIcon path { transition: none; } }
-@media (min-width: 1024px) and (max-width: 1279px) { .search { flex-basis: 192px; } }
-/* The row of words folds into Menu below 1024px, the reference's lg. */
-@media (max-width: 1023px) {
+@media (min-width: 1100px) and (max-width: 1279px) { .search { flex-basis: 192px; } }
+/* The row of words folds into Menu below 1100px, where it would meet the search. */
+@media (max-width: 1099px) {
   .nav { display: none; }
   .menuSlot { display: contents; }
   .github > span { display: none; }

@@ -2,6 +2,7 @@
  *  Accent (any colour, shades generated, refused when it cannot meet the system's contrast), Gray, Chart colours and
  *  Radius from curated sets, and the heading and body fonts from the site's shared list. Everything else stays WLKR.
  *  Every contrast figure comes from the Contrast tool's own maths in lib/contrast.ts. */
+import { SITE } from "@/lib/prism/links"
 import { contrastRatio, generateAAOptions, parseOpaqueHex, type RGB } from "@/lib/contrast"
 import { fonts, getFont } from "@/lib/fonts"
 import { chartSeries, colourOf, radius as radiusTokens, ramps } from "../../values/tokens"
@@ -304,7 +305,7 @@ export function themeCss(values: PaletteValues) {
   if (body) parts.push(`body {\n  font-family: ${body};\n}`)
   if (heading) parts.push(`h1, h2, h3, h4, h5, h6 {\n  font-family: ${heading};\n}`)
   if (!parts.length) return "/* Nothing to paste: this is WLKR's own palette. */\n"
-  return ["/* wlkr/ui palette from ui.wlkr.si/create. Paste after the theme item's variables. */", ...parts].join("\n\n") + "\n"
+  return [`/* wlkr/ui palette from ${SITE.slice(8)}/create. Paste after the theme item's variables. */`, ...parts].join("\n\n") + "\n"
 }
 
 /** A new look that still meets every rule: a bright accent that carries the ink, and any of the curated sets. */

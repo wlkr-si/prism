@@ -2,12 +2,13 @@ import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { getNeighbours } from "@/lib/docs-nav"
+import { readWebTwin } from "@/lib/web-twins"
 import { Button } from "@/registry/wlkr/button"
 import { CopyPage } from "@/components/docs/copy-page"
 
 /** The top of every docs page: title, Copy page and the arrows to the pages either side in the sidebar, then the lede. */
-export async function DocPageHeader({ href, title, lede, eyebrow, markdown }: { href: string; title: React.ReactNode; lede?: React.ReactNode; eyebrow?: React.ReactNode; markdown: string }) {
-  const { previous, next } = await getNeighbours(href)
+export async function DocPageHeader({ href, title, lede, eyebrow }: { href: string; title: React.ReactNode; lede?: React.ReactNode; eyebrow?: React.ReactNode }) {
+  const [{ previous, next }, markdown] = await Promise.all([getNeighbours(href), readWebTwin(href)])
   return <header className="doc-head">
     {eyebrow && <p className="doc-eyebrow">{eyebrow}</p>}
     <div className="doc-head-row">

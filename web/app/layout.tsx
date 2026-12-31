@@ -1,26 +1,9 @@
-import type { Metadata, Viewport } from "next"
+import type { Viewport } from "next"
 import localFont from "next/font/local"
-import { homeShareImage } from "@/lib/share-image"
 import { colourOf } from "../../values/tokens"
 import "./globals.css"
 import "./stylex.css"
-const geist = localFont({ src: "../public/fonts/geist-latin-wght-normal.woff2", variable: "--font-geist-sans", display: "swap" })
-export const metadata: Metadata = {
-  metadataBase: new URL("https://ui.wlkr.si"),
-  title: { default: "wlkr/ui", template: "%s — wlkr/ui" },
-  description: "React components, a shadcn registry, pixel art and colour contrast tools.",
-  alternates: { canonical: "https://ui.wlkr.si/" },
-  icons: { icon: [{ url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" }, { url: "/icon.svg", sizes: "any", type: "image/svg+xml" }], apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" } },
-  openGraph: {
-    type: "website",
-    url: "https://ui.wlkr.si/",
-    siteName: "wlkr/ui",
-    title: "wlkr/ui",
-    description: "React components, a shadcn registry, pixel art and colour contrast tools.",
-    images: [homeShareImage],
-  },
-  twitter: { card: "summary_large_image", images: [homeShareImage] },
-}
+const geist = localFont({ src: "../public/prism/fonts/geist-latin-wght-normal.woff2", variable: "--font-geist-sans", display: "swap" })
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

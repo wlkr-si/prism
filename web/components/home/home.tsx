@@ -7,6 +7,7 @@ import {
   Disc3, FileMusic, Globe, HardDriveDownload, KeyRound, ListMusic, Mail, Mic, Palette,
   Radio, Receipt, RefreshCw, Search, Shield, Upload, User, Users,
 } from "lucide-react"
+import { SITE, WEB } from "@/lib/prism/links"
 import { Badge } from "@/registry/wlkr/badge"
 import { BarChart } from "@/registry/wlkr/bar-chart"
 import { Button } from "@/registry/wlkr/button"
@@ -98,7 +99,7 @@ const tasks = [
 ]
 
 const trail: CrumbItem[] = [
-  { label: "Studio", href: "/" }, { label: "Projects", href: "/" }, { label: "Goldberg", href: "/" }, { label: "Delivery" },
+  { label: "Studio", href: WEB }, { label: "Projects", href: WEB }, { label: "Goldberg", href: WEB }, { label: "Delivery" },
 ]
 const crumbLink = (_item: CrumbItem, props: CrumbLinkProps) => <a {...props} onClick={event => event.preventDefault()} />
 
@@ -269,10 +270,10 @@ function Wall() {
 
         <div className={s.column} data-col="4">
           <Card>
-            <QrCode value="https://ui.wlkr.si" size={144} label="Open wlkr/ui on your phone" />
+            <QrCode value={SITE} size={144} label="Open wlkr/ui on your phone" />
             <div className={s.lead}>
               <CardTitle>Take it with you</CardTitle>
-              <CardCaption>Point a phone at the code to open ui.wlkr.si.</CardCaption>
+              <CardCaption>Point a phone at the code to open {SITE.slice(8)}.</CardCaption>
             </div>
           </Card>
           <Card>
@@ -313,8 +314,8 @@ export function Home() {
       <h1>Interfaces, reduced.</h1>
       <p>React components and whole blocks you install as source. Keep the tokens and change whatever you like.</p>
       <div className={s.heroActions}>
-        <Button asChild size="lg"><Link href="/installation" prefetch={false}>Get started</Link></Button>
-        <Button asChild size="lg" variant="ghost"><Link href="/components" prefetch={false}>View components</Link></Button>
+        <Button asChild size="lg"><Link href={`${WEB}/installation`} prefetch={false}>Get started</Link></Button>
+        <Button asChild size="lg" variant="ghost"><Link href={`${WEB}/components`} prefetch={false}>View components</Link></Button>
       </div>
     </section>
     <Reveal><Wall /></Reveal>

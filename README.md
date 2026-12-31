@@ -8,7 +8,7 @@ To point an agent at it: "Use the Prism design system at [wlkr.si/prism](https:/
 
 | You are building | Go to |
 | --- | --- |
-| A website or web app | Install from [ui.wlkr.si](https://ui.wlkr.si). To change what it serves, [web/](web/README.md) |
+| A website or web app | Start at [wlkr.si/prism/web](https://wlkr.si/prism/web) and install from `ui.wlkr.si`. To change either, [web/](web/README.md) |
 | A Mac app | [Prism macOS](https://wlkr.si/prism/macos), in alpha, written in [wlkr-si/wlkr-blood-ui](https://github.com/wlkr-si/wlkr-blood-ui) |
 | An app for Linux, Windows, iOS or Android | Not built. Follow [the look](https://wlkr.si/prism/look) and [the values](https://wlkr.si/prism/values) |
 | A change to the rules, the look or any other page at wlkr.si/prism | [web/content/prism/](web/content/prism), one Markdown file for each page |
@@ -17,7 +17,7 @@ To point an agent at it: "Use the Prism design system at [wlkr.si/prism](https:/
 ## Folders
 
 - `values/`: every token value, written once.
-- `web/`: the React components, the registry, the site at ui.wlkr.si and the pages at wlkr.si/prism.
+- `web/`: the React components, the registry at ui.wlkr.si, and every page at wlkr.si/prism.
 - `desktop/`: not here yet, it is still written in [wlkr-si/wlkr-blood-ui](https://github.com/wlkr-si/wlkr-blood-ui).
 - `mobile/`: not built.
 

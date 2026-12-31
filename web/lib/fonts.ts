@@ -1,5 +1,5 @@
 /** The site's shared font list (decision 7 of #115), used by Typeset and Create.
- *  Every family is open-licence and hosted in public/fonts beside its licence. The browser fetches a file only
+ *  Every family is open-licence and hosted in public/prism/fonts beside its licence. The browser fetches a file only
  *  when text on the page uses its family, so a family loads only once someone chooses it. */
 
 export type FontCategory = "sans" | "serif" | "mono"
@@ -14,7 +14,7 @@ export type Font = {
   family: string
   /** Where a project gets it. Null for the system stack. */
   package: { name: string; imports: string[] } | null
-  /** Latin woff2 files in public/fonts. Empty for the system stack. */
+  /** Latin woff2 files in public/prism/fonts. Empty for the system stack. */
   files: FontFile[]
   licence: string | null
 }
@@ -26,11 +26,11 @@ const variable = (slug: string, family: string, fallback: string, weight: string
     { file: `${slug}-latin-wght-normal.woff2`, weight, style: "normal" },
     { file: `${slug}-latin-wght-italic.woff2`, weight, style: "italic" },
   ],
-  licence: `/fonts/${slug}-LICENSE.txt`,
+  licence: `/prism/fonts/${slug}-LICENSE.txt`,
 })
 
 export const fonts: readonly Font[] = [
-  { id: "geist", name: "Geist", category: "sans", family: '"Geist Variable", sans-serif', package: { name: "@fontsource-variable/geist", imports: ["@fontsource-variable/geist"] }, files: [{ file: "geist-latin-wght-normal.woff2", weight: "100 900", style: "normal" }], licence: "/fonts/OFL.txt" },
+  { id: "geist", name: "Geist", category: "sans", family: '"Geist Variable", sans-serif', package: { name: "@fontsource-variable/geist", imports: ["@fontsource-variable/geist"] }, files: [{ file: "geist-latin-wght-normal.woff2", weight: "100 900", style: "normal" }], licence: "/prism/fonts/OFL.txt" },
   { id: "inter", name: "Inter", category: "sans", ...variable("inter", "Inter Variable", "sans-serif", "100 900") },
   { id: "ibm-plex-sans", name: "IBM Plex Sans", category: "sans", ...variable("ibm-plex-sans", "IBM Plex Sans Variable", "sans-serif", "100 700") },
   { id: "source-serif-4", name: "Source Serif 4", category: "serif", ...variable("source-serif-4", "Source Serif 4 Variable", "serif", "200 900") },
@@ -42,7 +42,7 @@ export const fonts: readonly Font[] = [
     id: "ibm-plex-mono", name: "IBM Plex Mono", category: "mono", family: '"IBM Plex Mono", monospace',
     package: { name: "@fontsource/ibm-plex-mono", imports: ["@fontsource/ibm-plex-mono/400.css", "@fontsource/ibm-plex-mono/600.css"] },
     files: ["400", "600"].flatMap(weight => (["normal", "italic"] as const).map(style => ({ file: `ibm-plex-mono-latin-${weight}-${style}.woff2`, weight, style }))),
-    licence: "/fonts/ibm-plex-mono-LICENSE.txt",
+    licence: "/prism/fonts/ibm-plex-mono-LICENSE.txt",
   },
 ]
 
@@ -74,5 +74,5 @@ const latin = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U
  *  site renders the same in a project. Declaring a face fetches nothing until text uses it. */
 export const fontFaceCss = fonts.flatMap(font => font.files.map(({ file, weight, style }) => {
   const name = font.family.split(",")[0]
-  return `@font-face{font-family:${name};font-style:${style};font-display:swap;font-weight:${weight};src:url(/fonts/${file}) format("woff2");unicode-range:${latin}}`
+  return `@font-face{font-family:${name};font-style:${style};font-display:swap;font-weight:${weight};src:url(/prism/fonts/${file}) format("woff2");unicode-range:${latin}}`
 })).join("\n")

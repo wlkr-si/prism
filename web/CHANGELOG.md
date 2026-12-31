@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.47.0 — 2026-12-30
+
+- These pages moved to [wlkr.si/prism/web](https://wlkr.si/prism/web). Every old address at `ui.wlkr.si` forwards to its new one, and links to shared drawings, colour pairs and settings still open.
+- Nothing changes for installed projects. The `@wlkr` namespace, the registry, `site-footer.js`, `cut-glass.js` and the fonts stay at `ui.wlkr.si`.
+- Every page with a Copy page button is also plain Markdown at its address with `.md` on the end. The index for agents is [wlkr.si/prism/web.md](https://wlkr.si/prism/web.md), and `ui.wlkr.si/llms.txt` has the same text.
+
+No component changed.
+
 ## 0.46.0 — 2026-12-30
 
 - Prism has a home at [wlkr.si/prism](https://wlkr.si/prism): the rules, the look, light, pictures, logos, values and the Mac app. Every page is also plain Markdown at the same address with `.md` on the end.

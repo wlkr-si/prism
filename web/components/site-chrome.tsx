@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Plus } from "lucide-react"
 import * as stylex from "@stylexjs/stylex"
+import { WEB } from "@/lib/prism/links"
 import { getSearchItems } from "@/lib/search"
 import { getDocsGroups } from "@/lib/docs-nav"
 import { SiteSearch } from "@/components/site-search"
@@ -29,7 +30,7 @@ export async function SiteHeader({ searchHotkey = true, newButton = true }: { se
       <div className={s.search}><SiteSearch hotkey={searchHotkey} items={searchItems} /></div>
       <GithubStar repository="wlkr-si/prism" count={null} className={s.github} />
       <ThemeToggle />
-      {newButton && <Button asChild size="sm" xstyle={layout.new}><Link href="/create" prefetch={false}><Plus aria-hidden="true" />New</Link></Button>}
+      {newButton && <Button asChild size="sm" xstyle={layout.new}><Link href={`${WEB}/create`} prefetch={false}><Plus aria-hidden="true" />New</Link></Button>}
     </div>
   </header>
 }

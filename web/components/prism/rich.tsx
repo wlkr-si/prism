@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
-import { HOME } from "@/lib/prism/links"
+import { HOME, slots } from "@/lib/prism/links"
 import { color, control, duration, ease, focus, font, media, radius, weight } from "../../registry/wlkr/tokens.stylex"
 
 const local = { ring: "3px", under: ".2em" }
@@ -29,6 +29,7 @@ const styles = stylex.create({
 
 export function hrefOf(url: string) {
   if (!url.startsWith(`${HOME}/prism`)) return url
+  if (url === slots.webguide) return url.slice(HOME.length)
   return url.slice(HOME.length).replace(/\.md(?=#|$)/, "")
 }
 
