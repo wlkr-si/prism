@@ -56,7 +56,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 - A shape inside another has the outer corner less the gap between them, while the gap is smaller than the outer corner. With a wider gap the inner shape is free and keeps its own token. (Hex and Spaceman, "Concentric radius system", chosen by Shane on 2026-12-30)
 - On their own, controls and rail rows are `radius_md`, menus and the search card are `radius_lg`, and the page is `radius_xl`. These are tighter than Hex's and Spaceman's on purpose. (Prism)
 - Work a nested corner out with `wlkr_ui.nested(outer, gap, own)` and never write the answer down, so a changed token keeps it true. That gives a menu row, a search result and a segmented option a smaller corner than the controls. When the two gaps differ, give it the wider one. (Ours)
-- A ring around a shape goes the other way: its corner is the shape's plus the gap, as the focus ring and the knobs' picking line do. What only sits inside a ring, such as the area under a trend, has to stay clear of its curve. (Ours)
+- A ring around a shape goes the other way: its corner is the shape's plus the gap, as the focus ring and the knobs' picking line do. What only sits inside a ring, such as the area under a trend, has to stay clear of its curve. What lies under a card is not inside the ring around that card. (Ours)
 - A switch is a capsule, so its thumb and ring nest by themselves. (Ours)
 - A corner counts only when it sits within the outer corner's reach both across and down. Rows further on take the first row's corner. (Shane's brief, 2026-12-30)
 - What slides past a corner while a list scrolls is judged only at the end it rests against. (Ours)
@@ -92,7 +92,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 | A share of a whole, in a row | `wlkr_ui.meter` |
 | A table | `wlkr_ui.head` and `wlkr_ui.cell` |
 | A heading to land on | `wlkr_ui.heading` |
-| A sentence or two | `wlkr_ui.paragraph` |
+| A sentence or two | `wlkr_ui.paragraph`, or `wlkr_ui.wraps` in a style of your own |
 | One line that ends in "…" when it must | `wlkr_ui.line` |
 | Calm, busy, overloaded, on or off | `wlkr_ui.dot` |
 | A titled group, or an untitled one | `wlkr_ui.Section` |
@@ -122,7 +122,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 - What is off limits, here and in a row, an icon button or an end of a number, is `content_secondary` at `disabled_opacity`, mixed over what it lies on before it is drawn. So it is quieter than any other words, in light and dark. A primary button that is off limits has that for its fill, and its label fades into it. (Prism's opacity. Ours: from `content_secondary`, and mixed first, because the window's own blending comes out too bright in dark)
 - In a sheet the buttons end at the right, the primary one last. (Ours, as macOS does)
 
-**Notice.** One line on an ink block over the foot of the page, with up to two underlined actions. (Prism's Toaster. Ours: Prism's corners, no timer and no drag. The app decides when it goes.)
+**Notice.** One line on an ink block over the foot of the page, with up to two underlined actions. A longer one runs on over more lines, and a page that scrolls leaves room for all of it under its last row. (Prism's Toaster. Ours: Prism's corners, no timer and no drag. The app decides when it goes.)
 
 - Words that do not fit run on to another line, because the reason often comes last. The message keeps `label_min_w` whatever the actions say, and they share the rest. (Ours)
 - While what an action asked for is on its way, leave the actions out. Focus that was on one comes back with the answer, unless it has moved on. (Ours)
@@ -144,6 +144,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 - The caret and the wash show focus. A locked editor has neither, so it takes the ring. (Ours)
 - In a note Return lets go and ⇧Return starts a line. In an editor Return starts a line. Tab moves on in both. (Ours)
 - The wheel scrolls an editor until it reaches an end, and then the page. (macOS)
+- Words break after a space, a hyphen inside a word or a slash, and a word with none of these breaks where the line is full. The editor, the reader and every sentence here share that rule. (Ours)
 - A tab goes on to the next `space_8`, counted from the start of its line, in the reader too. (Ours)
 
 **Reader.** `text_md` with `leading`, headings in `text_xl`, `text_lg` and `text_md` semibold. (Prism's scale)
@@ -163,7 +164,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 
 **Meter.** `space_1` tall, ink on `fill_secondary`, with round ends. Anything above nothing shows at least a round mark. (Prism's Progress for the look, ours for the least)
 
-**Number.** Minus, the number and plus on one soft surface, and the number keeps its width. Arrows step it while it has the focus, Home and End go to the ends, and a step that cannot go further is faded. (Prism's NumberInput. Ours: it is not typed into, because the range is short.)
+**Number.** Minus, the number and plus on one soft surface, and the number keeps its width. Arrows step it while it or one of its buttons has the focus, Home and End go to the ends, and a step that cannot go further is faded. (Prism's NumberInput. Ours: it is not typed into, because the range is short.)
 
 **Plain choice.** Words in a row, the chosen one in ink and the rest in `content_secondary`. Use it for what a page shows, and a segmented control for what a page sets. (Prism's Tabs, reduced. Ours for the split.)
 

@@ -89,3 +89,38 @@ priv fn Ruler.word_widths(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.F
         k = past
     }
 }
+
+fn splits(text: str, at: u64, past: u64) -> bool {
+    let c = text.byte(at)
+    if is_blank(c) { return true }
+    if past >= text.len() { return false }
+    if c == '/' { return text.byte(past) != '/' }
+    c == '-' && at > 0 && !is_blank(text.byte(at - 1)) && text.byte(at - 1) != '\n'
+}
+
+fn Ruler.cuts(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, width: f32) -> Vec<u64> needs { ui.WindowHost } {
+    let cuts: Vec<u64> = [0]
+    if piece.is_empty() || width <= 0.0 { return cuts }
+    r.widths(host, face, piece)
+    let start: u64 = 0
+    let gap: u64 = 0
+    let sum: f32 = 0.0
+    let since: f32 = 0.0
+    for i in 0..r.xs.len() {
+        let b = piece.byte(r.stops[i])
+        let w = if is_tab(b) { past_tab(sum, face.tab) - sum } else { r.xs[i] }
+        if !is_blank(b) && sum + w > width && i > start {
+            sum = if gap > start { since } else { 0.0 }
+            start = if gap > start { gap } else { i }
+            since = sum
+            cuts.push(r.stops[start])
+        }
+        sum += w
+        since += w
+        if splits(piece, r.stops[i], r.stops[i + 1]) {
+            gap = i + 1
+            since = 0.0
+        }
+    }
+    cuts
+}

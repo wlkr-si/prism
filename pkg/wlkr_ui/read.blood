@@ -390,7 +390,7 @@ fn Reading.flow(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge,
         let w = r.step(i, sum, g)
         sum += w
         since += w
-        if space || c == '-' || c == '/' {
+        if splits(r.text, r.ats[i], if i + 1 < n { r.ats[i + 1] } else { r.text.len() }) {
             gap = i + 1
             since = 0.0
         }

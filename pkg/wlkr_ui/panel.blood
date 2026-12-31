@@ -39,11 +39,15 @@ fn column_room(t: wlkr_ui.Theme, window: f32, wide: f32) -> f32 {
 
 fn own_id(w: wlkr_ui.Window, tab: u64) -> ui.Id { page_id(w, tab).child("body").child("column") }
 
+priv fn room_under(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> f32 {
+    f.theme.prism.space_8 + (if w.notice is .Some(_) { std.num.max(f.notice_h, f.theme.native.notice_h) } else { 0.0 })
+}
+
 priv fn own_page(w: wlkr_ui.Window, own: wlkr_ui.Page, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
     let t = f.theme
     let p = t.prism
     let side = p.space_5 - reach(t)
-    let foot = if own.fills { p.space_6 } else if w.notice is .Some(_) { p.space_8 + t.native.notice_h } else { p.space_8 }
+    let foot = if own.fills { p.space_6 } else { room_under(w, f) }
     let tall: ui.Sizing = if own.fills { .Fill } else { .Hug }
     v.col("body", ui.Box { h: tall, align: .Center, pad: ui.Insets { left: side, top: p.space_2, right: side, bottom: foot } }) { mut v =>
         v.col("column", column_box(t, column(w, f)).with_h(tall).with_pad_xy(reach(t), 0.0)) { mut v =>
@@ -101,7 +105,7 @@ priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>)
     let t = f.theme
     let p = t.prism
     let side = p.space_5 - reach(t)
-    let edge = ui.Insets { left: side, top: p.space_2, right: side, bottom: p.space_8 }
+    let edge = ui.Insets { left: side, top: p.space_2, right: side, bottom: room_under(w, f) }
     v.col("body", ui.Box { align: .Center, pad: edge }) { mut v =>
         v.col("column", column_box(t, t.native.column_w)) { mut v =>
             for i in 0..w.tabs[f.tab].sections.len() {

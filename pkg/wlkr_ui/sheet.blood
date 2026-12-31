@@ -150,33 +150,7 @@ fn Sheet.measure(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row) needs { ui.WindowHo
 
 fn is_blank(b: u8) -> bool { b == ' ' || b == '\t' }
 
-fn Sheet.cut(mut s: wlkr_ui.Sheet, from: u64, len: u64) -> Vec<u64> needs { ui.WindowHost } {
-    let cuts: Vec<u64> = [0]
-    if len == 0 || s.width <= 0.0 { return cuts }
-    s.ruler.widths(s.host, s.look, s.text[from..from + len])
-    let last = s.ruler.xs.len()
-    let start: u64 = 0
-    let gap: u64 = 0
-    let sum: f32 = 0.0
-    let since: f32 = 0.0
-    for i in 0..last {
-        let b = s.text.byte(from + s.ruler.stops[i])
-        let w = if is_tab(b) { past_tab(sum, s.look.tab) - sum } else { s.ruler.xs[i] }
-        if !is_blank(b) && sum + w > s.width && i > start {
-            sum = if gap > start { since } else { 0.0 }
-            start = if gap > start { gap } else { i }
-            since = sum
-            cuts.push(s.ruler.stops[start])
-        }
-        sum += w
-        since += w
-        if is_blank(b) || b == '-' {
-            gap = i + 1
-            since = 0.0
-        }
-    }
-    cuts
-}
+fn Sheet.cut(mut s: wlkr_ui.Sheet, from: u64, len: u64) -> Vec<u64> needs { ui.WindowHost } { s.ruler.cuts(s.host, s.look, s.text[from..from + len], s.width) }
 
 fn Sheet.lay(mut s: wlkr_ui.Sheet, from: u64, to: u64) -> Vec<wlkr_ui.Sheet.Para> needs { ui.WindowHost } {
     let out: Vec<wlkr_ui.Sheet.Para> = []

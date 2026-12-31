@@ -5,6 +5,7 @@ pub struct Texts {
     pub leaving: Vec<str> = []
     sheets: Vec<wlkr_ui.Texts.Written> = []
     readings: Vec<wlkr_ui.Texts.Read> = []
+    folds: Vec<wlkr_ui.Texts.Fold> = []
     follow: str = ""
     names_text: bool = false
 }

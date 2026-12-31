@@ -574,10 +574,12 @@ pub fn Desk.feed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, input: ui.Input, side: S,
 fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool needs { ui.WindowHost, wlkr_ui.Mac } {
     let system = d.system()
     wlkr_ui.ready(mut d.live, mut d.w, mut d.sh, system)
-    let fits = !d.live.frame.texts.none()
+    let fits = true
     let kind = loop {
         let drawn = d.w.step_host_with(d.live, mut d.sh, |l, mut v| wlkr_ui.draw(l, side, page, mut v))
-        if !fits || !d.fit_texts() { break drawn }
+        if !fits { break drawn }
+        let laid = !d.live.frame.texts.none() && d.fit_texts()
+        if !d.fit_wraps() && !laid { break drawn }
         fits = false
     }
     let active = d.w.wants_frame()

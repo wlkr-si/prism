@@ -13,10 +13,9 @@ fn prose_in(t: wlkr_ui.Theme, size: f32, ink: ui.Color) -> ui.Style {
     ui.Style { font: ui.Font { line_height: std.f32.round(size * t.native.leading), ..font(REGULAR, size) }, color: .Some(ink) }
 }
 
-pub fn paragraph(p: wlkr_ui.Pen, name: str, text: str, mut v: ui.View<wlkr_ui.Event>) {
-    let look = v.style(prose(p, p.theme.prism.text_md, p.theme.soft(p.under)))
-    v.text_box(name, text, .Fill, .Hug, look)
-}
+pub fn paragraph(p: wlkr_ui.Pen, name: str, text: str, mut v: ui.View<wlkr_ui.Event>) { wraps(p, name, text, .Fill, prose(p, p.theme.prism.text_md, p.theme.soft(p.under)), mut v) }
+
+pub fn wraps(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) { wraps_in(p.f, name, text, w, style, mut v) }
 
 pub fn icon_button(p: wlkr_ui.Pen, key: str, label: str, symbol: str, ready: bool, mut v: ui.View<wlkr_ui.Event>) {
     let s = p.theme.prism

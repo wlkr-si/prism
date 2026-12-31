@@ -56,6 +56,7 @@ pub struct Frame {
     pub parts: Vec<wlkr_ui.Named> = []
     pub over: Vec<wlkr_ui.Named> = []
     pub over_h: f32 = 0.0
+    notice_h: f32 = 0.0
     pub over_back: ui.Id = ui.NO_KEY
     pub notice_back: str = ""
     pub held: ui.Id = ui.NO_KEY

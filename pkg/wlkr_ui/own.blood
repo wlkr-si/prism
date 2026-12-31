@@ -58,6 +58,10 @@ fn Frame.find(mut f: wlkr_ui.Frame, win: wlkr_ui.Window, mut w: ui.Scene<wlkr_ui
         f.over_h = r.h
         return true
     }
+    if win.notice is .Some(_) && w.rect_of(notice_id()) is .Some(r) && r.h != f.notice_h {
+        f.notice_h = r.h
+        again = true
+    }
     if spot_of(f.parts, f.landed) is .Some(s) && w.rect_of(s.id) is .Some(r) && w.rect_of(own_id(win, f.tab)) is .Some(base) {
         let at = ui.Rect.new(r.x - base.x, r.y - base.y, r.w, r.h)
         if at != f.landed_at {

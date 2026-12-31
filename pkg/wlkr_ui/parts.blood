@@ -257,8 +257,10 @@ fn notice(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
         let over = if runs_on { p.space_2 } else { 0.0 }
         let inner = ui.Insets { left: p.space_4, top: over, right: p.space_1, bottom: over }
         v.row("sheet", ui.Box { w: .Hug, min_h: t.native.notice_h, align: .Center, pad: inner, style: sheet }) { mut v =>
-            let ink = v.style(if runs_on { prose_in(t, p.text_sm, p.action_primary_ink) } else { words(REGULAR, p.text_sm, p.action_primary_ink) })
-            v.text_box("words", n.text, .Fixed { pt: wide }, .Hug, ink)
+            if runs_on { wraps_in(f, "words", n.text, .Fixed { pt: wide }, prose_in(t, p.text_sm, p.action_primary_ink), mut v) } else {
+                let ink = v.style(words(REGULAR, p.text_sm, p.action_primary_ink))
+                v.text_box("words", n.text, .Fixed { pt: wide }, .Hug, ink)
+            }
             v.describe_live_polite()
             v.spacer("gap", .Fixed { pt: if n.actions.is_empty() { p.space_3 } else { p.space_2 } }, .Hug)
             for i in 0..count { action(n.actions[i], fits[i], if runs_on { p.radius_lg } else { (t.native.notice_h - p.control_h_md) / 2.0 }, t, f, mut v) }
