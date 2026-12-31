@@ -337,7 +337,7 @@ The Blood version is pinned in `workspace.blood`.
 ## Not here yet
 
 - The editor has no spell check and no scroll bar, and nobody has typed into it with an input method on a real Mac.
-- Right-to-left text is drawn and wraps, in the editor and the reader, but it starts from the left edge and a line that mixes styles keeps their order from the left. A right-to-left word longer than its line can pass the edge by a few points.
+- Right-to-left text is drawn and wraps, in the editor and the reader, but it starts from the left edge and a line that mixes styles keeps their order from the left. A word longer than its line, in any direction, can pass the edge by a few points.
 - A table in the reader that is wider than the page even with its columns squeezed is cut at the page's edge.
 - The reader leaves pictures out and shows their description.
 - A trend is a picture with a label. Nobody can point at one reading yet.
