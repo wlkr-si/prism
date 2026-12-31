@@ -9,7 +9,7 @@ Every colour, size, corner and timing in Prism. They are all written in one file
 ## Get them as files
 
 - **For the web,** install the theme: `npx shadcn@latest add https://ui.wlkr.si/r/theme.json`. Every name below becomes a CSS variable, and `class="dark"` on `<html>` switches to dark. Any Prism component you install brings it along.
-- **For a Mac app,** they come inside [the package](https://wlkr.si/prism/macos.md), as `{{package}}/tokens.blood`. After a value changes, run `node tools/tokens.mjs <path to values/tokens.ts>` in [its repository]({{desktop}}) to write it again.
+- **For a Mac app,** they come inside [the package](https://wlkr.si/prism/macos.md), as `desktop/pkg/prism/tokens.blood`. After a value changes, run `node tools/tokens.mjs` in `desktop/` to make them again.
 - **For anything else,** read [the raw file](https://raw.githubusercontent.com/wlkr-si/prism/main/values/tokens.ts). It is plain TypeScript with no imports.
 
 The typeface is Geist: [one variable font file](https://ui.wlkr.si/fonts/geist-latin-wght-normal.woff2), free under the [SIL Open Font License](https://ui.wlkr.si/fonts/OFL.txt).

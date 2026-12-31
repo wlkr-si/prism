@@ -1,10 +1,10 @@
 # Prism macOS
 
-The window every WLKR.SI Mac app starts from. A side rail with search and tabs, one scrolling page of settings, light and dark, all of it reachable by keyboard and by command. It is written in [Blood](https://github.com/anomalyco/blood), and [its code]({{desktop}}) is open.
+The window every WLKR.SI Mac app starts from. A side rail with search and tabs, pages of settings or pages the app draws itself, light and dark, all of it reachable by keyboard and by command. It is written in [Blood](https://github.com/anomalyco/blood), and [its code](https://github.com/wlkr-si/prism/tree/main/desktop) is open.
 
 The demo window by [day](https://wlkr.si/prism/window-light.png) and by [night](https://wlkr.si/prism/window-dark.png).
 
-**It is an alpha.** It makes settings-style windows. Pages of an app's own are coming. It needs macOS 15 or later on Apple silicon, and Blood 0.0.28:
+**It is an alpha,** and for the Mac only. It needs macOS 15 or later on Apple silicon, and Blood 0.0.28:
 
 ```sh
 blood toolchain install 0.0.28
@@ -21,8 +21,12 @@ Package {
     toolchain: "0.0.28"
     deps: [
         Dep {
-            name: "{{module}}"
-            source: .Git { url: "{{desktop}}.git", branch: "main", path: "{{package}}" }
+            name: "prism"
+            source: .Git {
+                url: "https://github.com/wlkr-si/prism.git"
+                branch: "main"
+                path: "desktop/pkg/prism"
+            }
             allow_ffi: true
             caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio]
         }
@@ -38,28 +42,28 @@ namespace tiny
 
 pub struct State { login: bool = true }
 
-fn describe(s: State) -> {{module}}.Window {
-    {{module}}.Window { name: "Tiny", version: "0.0.0-alpha", icon: "icon.png", tabs: [
-        {{module}}.Tab { key: "general", label: "General", icon: "gearshape", sections: [
-            {{module}}.Section { rows: [{{module}}.Row.switch("login", "Open at login", s.login)] }
+fn describe(s: State) -> prism.Window {
+    prism.Window { name: "Tiny", version: "0.0.0-alpha", icon: "icon.png", tabs: [
+        prism.Tab { key: "general", label: "General", icon: "gearshape", sections: [
+            prism.Section { rows: [prism.Row.switch("login", "Open at login", s.login)] }
         ] }
     ] }
 }
 
-fn change(mut s: State, move c: {{module}}.Change) {
+fn change(mut s: State, move c: prism.Change) {
     if c.key == "login" && c.value is .On(on) { s.login = on }
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, {{module}}.Mac, std.sys.Host } {
-        {{module}}.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
+    provide { ui.WindowHost, prism.Mac, std.sys.Host } {
+        prism.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
     }
 }
 ```
 
-The app runs from inside a bundle. Copy the Geist files and their licence from `{{package}}/fonts` into its `Resources` folder, beside your icon as a PNG. The `tools/demo` script in the repository makes such a bundle, and `demo/main.blood` is the fuller example to copy.
+The app runs from inside a bundle. Copy the Geist files and their licence from `desktop/pkg/prism/fonts` into its `Resources` folder, beside your icon as a PNG. The `desktop/tools/demo` script makes such a bundle, and `desktop/demo/main.blood` is the fuller example to copy.
 
-## What it can do
+## Settings, as data
 
 | Job | Piece |
 | --- | --- |
@@ -73,16 +77,33 @@ The app runs from inside a bundle. Copy the Geist files and their licence from `
 
 Search on ⌘K, the Tab order, focus and the studio's name at the foot of the rail come with it. A row's key is its name for people and agents: short, plain and unique in the window.
 
+## A page of your own
+
+A tab can hold a page the app draws. List what a person can press, type in or land on, then draw it. The rail, header, scrolling, search, focus, themes and commands stay the package's job.
+
+| Job | Piece |
+| --- | --- |
+| An action | `button`, `icon_button`, `press_row` |
+| Text to write | `field` for a line, `editor` for more |
+| Text to read | `heading`, `paragraph`, and `reader` for Markdown |
+| Something to set | `number`, `one_of`, `segmented` |
+| Something to compare | `figure`, `trend`, `meter`, `head` and `cell` for a table |
+| Something to copy | `copies` |
+
+An app can also show a notice with Undo, open a menu or a sheet over the page, and live in the menu bar after its window closes. [The README](https://github.com/wlkr-si/prism/blob/main/desktop/README.md#draw-a-page-of-your-own) has a whole small app and every piece.
+
 ## What it cannot do yet
 
-- A tab holds settings rows only.
+- It runs on the Mac only. Linux and Windows are not built.
+- A table in the reader that is much wider than the page is cut at the edge.
+- The editor has no spell check.
 - The page scrolls without a scroll bar, and long text in a field is cut without an ellipsis.
 - Signing for other people, updates and releases are up to the app.
 - VoiceOver has labels to read, but nobody has tried the window with it.
 
 ## Run it and see it
 
-From a checkout of the repository:
+From `desktop/` in a checkout of [the repository](https://github.com/wlkr-si/prism):
 
 ```sh
 tools/demo open                                   # the real window, behind your work
@@ -109,6 +130,8 @@ It is [the studio look](https://wlkr.si/prism/look.md) in a Mac window. The pack
 - Sentence case everywhere. No introduction above a group, and no "on" or "off" beside a switch.
 - If a piece is missing, add it to the package, never to one app.
 
+[DESIGN.md](https://github.com/wlkr-si/prism/blob/main/desktop/DESIGN.md) has every rule and where it came from.
+
 Check pictures in light and dark at 700x540, as it opens, and at 1200x900. A picture proves layout. It does not prove the trackpad or VoiceOver, so say when nobody has tried those.
 
 ## Knobs
@@ -121,3 +144,7 @@ tools/knobs shot out.png knob:radius_xl=14
 ```
 
 Drag any number or colour. Copy gives the changed values as text. A change to one of [Prism's own values](https://wlkr.si/prism/values.md) is a proposal, so show Shane.
+
+## Check it
+
+An app gets a check from `prism_check`: it draws every state and names a corner that does not nest, a press with no name, or a name with nothing behind it. Like the knobs, it stays out of the released app.

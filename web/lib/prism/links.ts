@@ -7,9 +7,6 @@ export const REPOSITORY = "https://github.com/wlkr-si/prism"
 export const slots: Record<string, string> = {
   web: SITE,
   webguide: `${SITE}.md`,
-  desktop: "https://github.com/wlkr-si/wlkr-blood-ui",
-  package: "pkg/wlkr_ui",
-  module: "wlkr_ui",
 }
 
 export function fill(text: string, name: string) {

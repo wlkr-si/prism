@@ -13,7 +13,7 @@ A prism takes in one white light and sends out many colours. WLKR.SI is the ligh
 This page and the pages it names are all you need to start.
 
 - **A website or web app.** Go to [Prism Web]({{web}}), or [its agent guide]({{webguide}}), for React parts and setup. No React? [Start from the values](#without-react). For a landing page, read [the look](https://wlkr.si/prism/look.md) too.
-- **A Mac app.** Read [Prism macOS](https://wlkr.si/prism/macos.md). It is an alpha, and gives you a working window with settings, search, light and dark.
+- **A Mac app.** Read [Prism macOS](https://wlkr.si/prism/macos.md). It is an alpha, and gives you a working window with settings, pages of your own, search, light and dark.
 - **A picture or a post.** Read [the look](https://wlkr.si/prism/look.md) for how it should feel, and [logos](https://wlkr.si/prism/logos.md) for the name and the symbol. If it needs light, [the light page](https://wlkr.si/prism/look/light.md) has ready-made art.
 - **An iPhone, iPad, Android, Windows or Linux app.** Prism has no parts for these yet: they are not built. Read [the look](https://wlkr.si/prism/look.md) for how it should feel, then make plain parts from [the values](https://wlkr.si/prism/values.md). The rules on this page still hold.
 - **A project with its own world.** Its `DESIGN.md` holds its colours, type and art. None yet? [The rules](https://wlkr.si/prism/rules.md) show how to write one.
