@@ -128,20 +128,35 @@ priv fn tab_plans(win: wlkr_ui.Window, tab: u64, size: str, mode: str, mut out: 
     }
 }
 
+priv fn found(win: wlkr_ui.Window, query: str, step: str, most: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..std.num.min(wlkr_ui.results(win, query).len(), most) { out.push("$step:result.${i + 1}") }
+    out
+}
+
+priv fn landing(win: wlkr_ui.Window, label: str) -> Vec<str> {
+    let out: Vec<str> = ["type:$label"]
+    for s in found(win, label, "move", 1) { out.push(s.clone()) }
+    for s in ["key:return", "wait:200", "wait:2000"] { out.push(s.clone()) }
+    out
+}
+
 priv fn search_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_check.Plan>) {
     let open: Vec<str> = ["key:cmd+k"]
-    out.push(plan(size, mode, open, ["move:result.1", "move:result.2", "key:up", "key:up", "key:down", "key:down", "key:tab", "move:away", "press:away"]))
+    let rest = found(win, "", "move", 2)
+    for s in ["key:up", "key:up", "key:down", "key:down", "key:tab", "move:away", "press:away"] { rest.push(s.clone()) }
+    out.push(plan(size, mode, open, move rest))
     out.push(plan(size, mode, open, ["type:zzzz", "key:escape"]))
     for tab in win.tabs {
         if tab.page is .Some(page) {
             for x in page.parts {
                 if x.label.is_empty() { continue }
-                out.push(plan(size, mode, open, ["type:${x.label}", "move:result.1", "key:return", "wait:200", "wait:2000"]))
+                out.push(plan(size, mode, open, landing(win, x.label)))
                 break
             }
         }
         if tab.sections.is_empty() || tab.sections[0].rows.is_empty() { continue }
-        out.push(plan(size, mode, open, ["type:${tab.sections[0].rows[0].label}", "move:result.1", "key:return", "wait:200", "wait:2000"]))
+        out.push(plan(size, mode, open, landing(win, tab.sections[0].rows[0].label)))
     }
 }
 
@@ -191,7 +206,7 @@ priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_
     let picks: Vec<str> = ["key:cmd+k", "knobs:pick"]
     picks.push("aim:search.card")
     picks.push("aim:query")
-    picks.push("aim:result.1")
+    for s in found(win, "", "aim", 1) { picks.push(s.clone()) }
     picks.push("press:knobs.glass")
     out.push(plan(size, mode, open, move picks))
     for tab in 0..win.tabs.len() {
@@ -215,7 +230,7 @@ priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_
         }
         press.push("move:search")
         press.push("key:cmd+k")
-        press.push("move:result.1")
+        for s in found(win, "", "move", 1) { press.push(s.clone()) }
         press.push("key:up")
         out.push(plan(size, mode, first, move press))
     }

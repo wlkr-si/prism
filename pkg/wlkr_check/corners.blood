@@ -22,6 +22,10 @@ priv fn holds(o: wlkr_check.Shape, c: wlkr_check.Shape) -> bool {
     c.at.x >= o.at.x - hair() && c.at.y >= o.at.y - hair() && c.at.right() <= o.at.right() + hair() && c.at.bottom() <= o.at.bottom() + hair()
 }
 
+priv fn beneath(all: Vec<wlkr_check.Shape>, o: wlkr_check.Shape, c: wlkr_check.Shape) -> bool {
+    all.any({ s => !s.ring && s.node > c.node && s.layer != c.layer && holds(o, s) && goes_round(o, s, o.radii[0]) })
+}
+
 priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64, w: ui.Scene<wlkr_ui.Event>) -> Option<u64> {
     let c = all[i]
     let best: Option<u64> = .None
@@ -30,7 +34,7 @@ priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64, w: ui.Scene<wlkr_ui.Event>)
         if i == j { continue }
         let o = all[j]
         let behind = !o.ring && o.node < c.node && (o.layer == c.layer || c.node < w.slab.v.decl.end[o.node.to_u64()])
-        if !(behind || o.ring) || !holds(o, c) { continue }
+        if !(behind || o.ring) || !holds(o, c) || (o.ring && beneath(all, o, c)) { continue }
         let area = o.at.w * o.at.h
         if area > least || (o.ring && c.ring && o.node > c.node && area == c.at.w * c.at.h) { continue }
         least = area
