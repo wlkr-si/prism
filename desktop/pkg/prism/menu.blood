@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 fn menu_sheet() -> ui.Id { ui.key("window").child("menu").child("place").child("list") }
 
@@ -6,7 +6,7 @@ fn menu_list() -> ui.Id { menu_sheet().child("options") }
 
 fn menu_item(key: str) -> ui.Id { menu_list().child("items").child(key) }
 
-fn menu(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn menu(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let .Some(key) = f.menu else { return }
     let .Some((s, r)) = find_row(w, f.tab, key) else { return }
     if w.tabs[f.tab].sections[s].rows[r].control is .Picker { at, of } {
@@ -14,7 +14,7 @@ fn menu(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn menu_of(key: str, label: str, at: str, of: Vec<wlkr_ui.Item>, w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn menu_of(key: str, label: str, at: str, of: Vec<prism.Item>, w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let face = font(MEDIUM, p.control_text_sm)
@@ -47,7 +47,7 @@ priv fn menu_of(key: str, label: str, at: str, of: Vec<wlkr_ui.Item>, w: wlkr_ui
     }
 }
 
-priv fn menu_row(key: str, item: wlkr_ui.Item, i: u64, count: u64, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn menu_row(key: str, item: prism.Item, i: u64, count: u64, on: bool, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let aimed = i == f.point

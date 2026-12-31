@@ -1,8 +1,8 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
-fn asks(text: str) -> wlkr_ui.Event { .Ask(text.clone()) }
+fn asks(text: str) -> prism.Event { .Ask(text.clone()) }
 
-fn toggle(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) {
+fn toggle(k: prism_knobs.Knobs, l: prism.Live, mut v: ui.View<prism.Event>) {
     let word = if k.open { "knobs:close" } else { "knobs:open" }
     let chord = ui.Mods { ctrl: true, opt: true, cmd: true }
     v.key(.Char { ch: 'k' }, chord, asks(word))
@@ -11,7 +11,7 @@ fn toggle(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) {
     v.stack("knobs.keys", ui.Box { w: .Fill, h: .Fill, style: over }) { mut v => v.key(.Char { ch: 'k' }, chord, asks(word)) }
 }
 
-fn panel(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) {
+fn panel(k: prism_knobs.Knobs, l: prism.Live, mut v: ui.View<prism.Event>) {
     let t = k.base.side(l.frame.theme.dark)
     let p = t.prism
     v.key(.Char { ch: 'z' }, ui.Mods { cmd: true }, asks("knobs:undo"))
@@ -31,13 +31,13 @@ fn panel(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>) {
     if k.panel.picking { picking(k, l, t, mut v) }
 }
 
-priv fn head(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, focus: ui.Id, mut v: ui.View<wlkr_ui.Event>) {
+priv fn head(k: prism_knobs.Knobs, t: prism.Theme, focus: ui.Id, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let picked = !k.target.is_empty()
     let edge = ui.Insets { left: if picked { p.space_2 } else { p.space_4 }, top: p.space_12, right: p.space_2, bottom: 0.0 }
     v.row("head", ui.Box { h: .Fixed { pt: p.space_12 + p.control_h_sm }, align: .Center, pad: edge }) { mut v =>
         if picked { button(Button { name: "all", symbol: "chevron.left", label: "All tokens", ask: "pick:none", ready: true }, focus, t, mut v) }
-        let title = v.style(wlkr_ui.words(wlkr_ui.SEMIBOLD, if picked && !k.panel.picking { p.text_lg } else { p.text_xl }, p.content_primary))
+        let title = v.style(prism.words(prism.SEMIBOLD, if picked && !k.panel.picking { p.text_lg } else { p.text_xl }, p.content_primary))
         v.text_box("title", if k.panel.picking { "Pick a part" } else if picked { k.target.clone() } else { "Knobs" }, .Fill, .Hug, title)
         v.describe_heading()
         button(Button { name: "pick", symbol: "scope", label: "Pick a part", ask: if k.panel.picking { "knobs:rest" } else { "knobs:pick" }, ready: true, lit: k.panel.picking }, focus, t, mut v)
@@ -57,11 +57,11 @@ struct Button {
     lit: bool = false
 }
 
-priv fn button(b: wlkr_knobs.Button, focus: ui.Id, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn button(b: prism_knobs.Button, focus: ui.Id, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let id = v.scope_id().child(b.name)
-    let awake = wlkr_ui.glow(mut v, t, "${b.name}.awake", b.ready && (v.is_hovered(id) || b.lit))
-    let bg = wlkr_ui.washed(t.rail(), p.fill_hover, awake)
+    let awake = prism.glow(mut v, t, "${b.name}.awake", b.ready && (v.is_hovered(id) || b.lit))
+    let bg = prism.washed(t.rail(), p.fill_hover, awake)
     let rest = t.soft(t.rail())
     let ink = if b.ready { ui.Color.mix_srgb(rest, p.content_primary, awake) } else { t.faded(t.rail()) }
     let style = v.style(ui.Style { bg: .Some(bg), radius: p.radius_md, border_w: p.focus_width, border: .Some(if focus == id { p.focus_ring } else { ui.Color.clear() }) })
@@ -74,11 +74,11 @@ priv fn button(b: wlkr_knobs.Button, focus: ui.Id, t: wlkr_ui.Theme, mut v: ui.V
     }
 }
 
-priv fn filter(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, focus: ui.Id, mut v: ui.View<wlkr_ui.Event>) {
+priv fn filter(k: prism_knobs.Knobs, t: prism.Theme, focus: ui.Id, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let text = k.panel.filter
-    let awake = wlkr_ui.glow(mut v, t, "filter.awake", v.hover_within(side_id().child("filter")) || focus == filter_id())
-    let bg = wlkr_ui.washed(t.rail(), p.fill_hover, awake)
+    let awake = prism.glow(mut v, t, "filter.awake", v.hover_within(side_id().child("filter")) || focus == filter_id())
+    let bg = prism.washed(t.rail(), p.fill_hover, awake)
     let under = if awake == 0.0 { t.rail() } else { bg }
     let ink = ui.Color.mix_srgb(t.quiet(under), p.content_primary, awake)
     v.col("filter", ui.Box { pad: ui.Insets.xy(p.space_2, 0.0) }) { mut v =>
@@ -94,11 +94,11 @@ priv fn filter(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, focus: ui.Id, mut v: ui.Vi
                 hover_bg: clear
                 pressed_bg: clear
                 pad: ui.Insets.zero()
-                font: wlkr_ui.font(wlkr_ui.REGULAR, p.text_sm)
+                font: prism.font(prism.REGULAR, p.text_sm)
                 color: .Some(if text.is_empty() { ink } else { p.content_primary })
                 caret_ink: .Some(p.focus_ring)
             })
-            v.field("field", "Filter", text, ui.FieldSpec { h: .Fixed { pt: p.control_h_xs }, style: face }, |move typed| wlkr_ui.Event.Ask("filter:$typed"))
+            v.field("field", "Filter", text, ui.FieldSpec { h: .Fixed { pt: p.control_h_xs }, style: face }, |move typed| prism.Event.Ask("filter:$typed"))
             if !text.is_empty() { v.on_key(.Escape, ui.Mods {}, asks("filter:")) }
             v.on_key(.Down, ui.Mods {}, asks("go:first"))
             v.on_key(.Enter, ui.Mods {}, asks("go:first"))
@@ -106,16 +106,16 @@ priv fn filter(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, focus: ui.Id, mut v: ui.Vi
     }
 }
 
-priv fn nothing(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn nothing(k: prism_knobs.Knobs, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     v.row("nothing", ui.Box { h: .Fixed { pt: p.control_h_md }, align: .Center, pad: ui.Insets.xy(p.space_4, 0.0) }) { mut v =>
-        let style = v.style(wlkr_ui.words(wlkr_ui.REGULAR, p.text_sm, t.soft(t.rail())))
+        let style = v.style(prism.words(prism.REGULAR, p.text_sm, t.soft(t.rail())))
         v.text_box("words", if k.panel.filter.trim().is_empty() { "This part uses no tokens" } else { "No tokens match “${k.panel.filter.trim()}”" }, .Fill, .Hug, style)
         v.describe_live_polite()
     }
 }
 
-priv fn list(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn list(k: prism_knobs.Knobs, l: prism.Live, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let fade = v.style(ui.Style { scroll_fade_top: p.space_4.to_u8() })
     v.scroll("list", ui.Box { w: .Fill, h: .Fill, style: fade }) { mut v =>

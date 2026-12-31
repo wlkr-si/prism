@@ -1,13 +1,13 @@
-namespace wlkr_ui
+namespace prism
 
-fn away(name: str, leave: wlkr_ui.Event, mut v: ui.View<wlkr_ui.Event>) {
+fn away(name: str, leave: prism.Event, mut v: ui.View<prism.Event>) {
     let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
     v.button_box("away", "", .Fill, .Fill, clear, leave.clone())
     v.describe_label(name)
 }
 
 @inline
-fn layer(key: str, name: str, veil: ui.Color, leave: wlkr_ui.Event, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>, body: |mut ui.View<wlkr_ui.Event>| -> ()) {
+fn layer(key: str, name: str, veil: ui.Color, leave: prism.Event, f: prism.Frame, mut v: ui.View<prism.Event>, body: |mut ui.View<prism.Event>| -> ()) {
     let cover = v.style(ui.Style { overlay: true, bg: if veil.a > 0.0 { .Some(veil) } else { .None } })
     v.stack(key, ui.Box { w: across(f, mut v), h: .Fill, style: cover }) { mut v =>
         v.key(.Escape, ui.Mods {}, leave.clone())
@@ -16,7 +16,7 @@ fn layer(key: str, name: str, veil: ui.Color, leave: wlkr_ui.Event, f: wlkr_ui.F
     }
 }
 
-fn card(t: wlkr_ui.Theme) -> ui.Style {
+fn card(t: prism.Theme) -> ui.Style {
     ui.Style { overlay: true, bg: .Some(t.prism.surface_overlay), radius: t.prism.radius_lg, clip_children: true }
 }
 
@@ -27,7 +27,7 @@ struct Berth {
     tall: f32
 }
 
-fn berth(f: wlkr_ui.Frame, wide: f32, need: f32) -> wlkr_ui.Berth {
+fn berth(f: prism.Frame, wide: f32, need: f32) -> prism.Berth {
     let p = f.theme.prism
     let across = f.view.w - f.room
     let middle = p.layout_sidebar_w + (across - p.layout_sidebar_w) / 2.0
@@ -36,7 +36,7 @@ fn berth(f: wlkr_ui.Frame, wide: f32, need: f32) -> wlkr_ui.Berth {
     let above = f.anchor.y - p.space_1 - p.space_2
     let under = need <= below || below >= above
     let tall = std.num.min(need, if under { below } else { above })
-    wlkr_ui.Berth {
+    prism.Berth {
         left: std.num.max(std.num.min(side, across - wide - p.space_2), p.space_2)
         top: if under { f.anchor.bottom() + p.space_1 } else { f.anchor.y - p.space_1 - tall }
         tall
@@ -49,11 +49,11 @@ fn over_list() -> ui.Id { over_card().child("scroll") }
 
 fn over_body() -> ui.Id { over_list().child("body") }
 
-fn over_w(o: wlkr_ui.Over, t: wlkr_ui.Theme) -> f32 {
+fn over_w(o: prism.Over, t: prism.Theme) -> f32 {
     if o.w > 0.0 { o.w } else if o.under.is_empty() { t.native.palette_w } else { t.native.menu_over_w }
 }
 
-fn over(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
+fn over(w: prism.Window, f: prism.Frame, draw: |prism.Pen, mut ui.View<prism.Event>| -> (), mut v: ui.View<prism.Event>) {
     let .Some(o) = w.over else { return }
     let t = f.theme
     let p = t.prism
@@ -61,7 +61,7 @@ fn over(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlk
     let edge = if menu { p.space_1 } else { p.space_5 }
     let wide = std.num.min(over_w(o, t), f.view.w - f.room - 2.0 * p.space_2)
     let place = if menu { berth(f, wide, f.over_h) } else {
-        wlkr_ui.Berth { left: 0.0, top: t.native.palette_top, tall: std.num.min(f.over_h, f.view.h - t.native.palette_top - p.space_5) }
+        prism.Berth { left: 0.0, top: t.native.palette_top, tall: std.num.min(f.over_h, f.view.h - t.native.palette_top - p.space_5) }
     }
     layer("over", "Close", if menu { ui.Color.clear() } else { t.scrim() }, .Leave, f, mut v) { mut v =>
         own_chords(w, mut v)
@@ -75,7 +75,7 @@ fn over(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlk
                 v.scroll("scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                     v.col("body", ui.Box { pad: ui.Insets.all(edge) }) { mut v =>
                         let room = ui.Size.new(wide - 2.0 * edge, f.view.h)
-                        let pen = wlkr_ui.Pen.new(o.key, f, o.parts, p.surface_overlay, room, p.radius_lg, edge, if menu { 0.0 } else { p.space_2 })
+                        let pen = prism.Pen.new(o.key, f, o.parts, p.surface_overlay, room, p.radius_lg, edge, if menu { 0.0 } else { p.space_2 })
                         v.col("own", ui.Box {}) { mut v => draw(pen, mut v) }
                     }
                 }

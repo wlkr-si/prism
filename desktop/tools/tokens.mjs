@@ -4,10 +4,10 @@ import { relative, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
-const out = resolve(root, "pkg/wlkr_ui/tokens.blood")
+const out = resolve(root, "pkg/prism/tokens.blood")
 const args = process.argv.slice(2)
 const check = args.includes("--check")
-const source = resolve(args.find(a => a !== "--check") ?? resolve(root, "../ui/lib/tokens.ts"))
+const source = resolve(args.find(a => a !== "--check") ?? resolve(root, "../values/tokens.ts"))
 
 const omitted = new Set([
   "font-mono", "spectrum", "color-scheme", "text-2xs",
@@ -83,20 +83,20 @@ const fields = tokens.filter(t => !omitted.has(t.name)).map(t => {
 
 const themed = fields.filter(f => f.light !== f.dark)
 const theme = name => [
-  `pub fn Prism.${name}() -> wlkr_ui.Prism {`,
-  "    wlkr_ui.Prism {",
+  `pub fn Values.${name}() -> prism.Values {`,
+  "    prism.Values {",
   ...themed.map(f => `        ${f.name}: ${f[name]},`),
   "    }",
   "}",
 ]
 
 const text = [
-  "namespace wlkr_ui",
+  "namespace prism",
   "",
   `pub const PRISM_SOURCE: str = "${createHash("sha256").update(readFileSync(source)).digest("hex")}"`,
   "",
-  "@derive(wlkr_ui.Tokens)",
-  "pub struct Prism {",
+  "@derive(prism.Tokens)",
+  "pub struct Values {",
   ...fields.map(f => `    pub ${f.name}: ${f.type}${f.light === f.dark ? ` = ${f.light}` : ""},`),
   "}",
   "",
@@ -115,7 +115,7 @@ try {
 const label = relative(root, out)
 if (current === text) console.log(`tokens: no difference, ${label} is up to date (${fields.length} fields)`)
 else if (check) {
-  console.error(`tokens: ${label} differs from tokens.ts, run node tools/tokens.mjs`)
+  console.error(`tokens: ${label} differs from values/tokens.ts, run node desktop/tools/tokens.mjs`)
   process.exit(1)
 } else {
   writeFileSync(out, text)

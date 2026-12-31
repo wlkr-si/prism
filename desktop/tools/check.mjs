@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
-const tokenFiles = new Set(["pkg/wlkr_ui/tokens.blood", "pkg/wlkr_ui/native.blood"])
+const tokenFiles = new Set(["pkg/prism/tokens.blood", "pkg/prism/native.blood"])
 
 const lengths = new Set(["pt", "w", "h", "gap", "size_pt", "pt_size", "line_height", "border_w", "min_w", "max_w", "min_h", "max_h", "shadow_blur", "shadow_dy", "enter_dy", "letter_spacing", "scroll_fade_top"])
 const corners = new Set(["radius", "radii"])
@@ -45,10 +45,10 @@ const calls = {
 }
 
 const advice = {
-  colour: "use a wlkr_ui.Prism colour, such as content_primary or fill_hover",
-  size: "use a wlkr_ui.Prism token, such as space_*, control_*, text_*, layout_*, press_scale or disabled_opacity",
-  radius: "use a wlkr_ui.Prism radius_* token",
-  duration: "use a wlkr_ui.Prism duration_* or ease_* token",
+  colour: "use a prism.Values colour, such as content_primary or fill_hover",
+  size: "use a prism.Values token, such as space_*, control_*, text_*, layout_*, press_scale or disabled_opacity",
+  radius: "use a prism.Values radius_* token",
+  duration: "use a prism.Values duration_* or ease_* token",
 }
 
 const pattern = /(\/\/[^\n]*)|(b?r(#*)"[\s\S]*?"\3)|(b?")|(b?'(?:\\[^']+|[^'\\\n])')|(0[xXbBoO][0-9a-fA-F_]+(?:[iu](?:8|16|32|64|size))?|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?(?:[iuf](?:8|16|32|64|size))?|(?<![\w)\]])\.\d+)|([A-Za-z_]\w*)|(\.\.=?|=>|->|==|!=|<=|>=|&&|\|\||[+\-*/]=|[^\s])|(\s+)/y
@@ -240,7 +240,7 @@ function scan(text) {
       }
     }
 
-    if (name === "Size" && owner === "wlkr_ui" && is(i + 1, "{")) {
+    if (name === "Size" && owner === "prism" && is(i + 1, "{")) {
       for (let j = i + 2; j < end(i + 1) && j < t.length; j++) quiet.add(j)
     }
 

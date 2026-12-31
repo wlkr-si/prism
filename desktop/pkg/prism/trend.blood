@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 pub struct Trend {
     pub label: str
@@ -13,7 +13,7 @@ pub struct Figure {
     pub label: str
     pub value: str
     pub note: str = ""
-    pub trend: Option<wlkr_ui.Trend> = .None
+    pub trend: Option<prism.Trend> = .None
 }
 
 @derive(Copy)
@@ -26,13 +26,13 @@ struct Trend.Plot {
 
 const STROKES: u64 = 200
 
-priv fn Trend.value(x: wlkr_ui.Trend, i: u64) -> Option<f32> {
+priv fn Trend.value(x: prism.Trend, i: u64) -> Option<f32> {
     if i >= x.points.len() { return .None }
     let .Some(n) = x.points[i] else { return .None }
     if std.f32.is_finite(n) { .Some(n) } else { .None }
 }
 
-priv fn Trend.spot(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, i: u64) -> Option<ui.canvas.Pt> {
+priv fn Trend.spot(x: prism.Trend, g: prism.Trend.Plot, i: u64) -> Option<ui.canvas.Pt> {
     let n = x.value(i)?
     if !std.f32.is_finite(x.top - x.floor) { return .None }
     let last = std.num.max(x.points.len(), 2) - 1
@@ -41,13 +41,13 @@ priv fn Trend.spot(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, i: u64) -> Option<ui
     .Some(ui.canvas.Pt.new(g.left + across * (g.w - g.left - g.edge), g.edge + (1.0 - share) * (g.h - 2.0 * g.edge)))
 }
 
-priv fn Trend.foot(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, i: u64) -> f32 {
+priv fn Trend.foot(x: prism.Trend, g: prism.Trend.Plot, i: u64) -> f32 {
     let low: f32 = 0.0
     for n in i.saturating_sub(1)..i + 2 { if x.spot(g, n) is .Some(q) { low = std.num.max(low, q.y) } }
     low
 }
 
-priv fn Trend.slopes(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, hair: f32, wash: ui.Color) -> Vec<ui.engine.TriInst> {
+priv fn Trend.slopes(x: prism.Trend, g: prism.Trend.Plot, hair: f32, wash: ui.Color) -> Vec<ui.engine.TriInst> {
     let out: Vec<ui.engine.TriInst> = []
     for i in 1..x.points.len() {
         let .Some(a) = x.spot(g, i - 1) else { continue }
@@ -59,7 +59,7 @@ priv fn Trend.slopes(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, hair: f32, wash: u
     out
 }
 
-priv fn Trend.seams(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, hair: f32) -> Vec<ui.Rect> {
+priv fn Trend.seams(x: prism.Trend, g: prism.Trend.Plot, hair: f32) -> Vec<ui.Rect> {
     let out: Vec<ui.Rect> = []
     for i in 1..x.points.len() {
         let .Some(a) = x.spot(g, i - 1) else { continue }
@@ -70,7 +70,7 @@ priv fn Trend.seams(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, hair: f32) -> Vec<u
     out
 }
 
-pub fn trend(p: wlkr_ui.Pen, key: str, x: wlkr_ui.Trend, mut v: ui.View<wlkr_ui.Event>) {
+pub fn trend(p: prism.Pen, key: str, x: prism.Trend, mut v: ui.View<prism.Event>) {
     let t = p.theme
     let s = t.prism
     let round = s.chart_point_size + 2.0 * s.chart_ring_width
@@ -112,7 +112,7 @@ pub fn trend(p: wlkr_ui.Pen, key: str, x: wlkr_ui.Trend, mut v: ui.View<wlkr_ui.
     v.describe(0, x.says)
 }
 
-pub fn meter(p: wlkr_ui.Pen, key: str, label: str, share: f32, mut v: ui.View<wlkr_ui.Event>) {
+pub fn meter(p: prism.Pen, key: str, label: str, share: f32, mut v: ui.View<prism.Event>) {
     let s = p.theme.prism
     let part = std.num.clamp(if std.f32.is_finite(share) { share } else { 0.0 }, 0.0, 1.0)
     let track = v.style(ui.Style { bg: .Some(wash(p.under, s.fill_secondary)), corners: .Capsule })
@@ -128,7 +128,7 @@ pub fn meter(p: wlkr_ui.Pen, key: str, label: str, share: f32, mut v: ui.View<wl
 
 const PERCENT: u64 = 100
 
-pub fn figure(p: wlkr_ui.Pen, x: wlkr_ui.Figure, mut v: ui.View<wlkr_ui.Event>) {
+pub fn figure(p: prism.Pen, x: prism.Figure, mut v: ui.View<prism.Event>) {
     let t = p.theme
     let s = t.prism
     let value = if x.value.is_empty() { "–" } else { x.value.clone() }

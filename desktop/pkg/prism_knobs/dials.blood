@@ -1,4 +1,4 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
 @derive(Copy, Eq)
 pub struct Dial {
@@ -22,22 +22,22 @@ const CURVE_PARTS: [str; 4] = ["x1", "y1", "x2", "y2"]
 const TENTHS: u64 = 10
 const GRADES: (u64, u64) = (100, 900)
 
-pub fn Dial.whole(at: u64) -> wlkr_knobs.Dial { wlkr_knobs.Dial { at, part: 0 } }
+pub fn Dial.whole(at: u64) -> prism_knobs.Dial { prism_knobs.Dial { at, part: 0 } }
 
-fn part_word(w: wlkr_ui.Worth, part: u64) -> str { if w is .Colour(_) { INK_PARTS[part - 1].clone() } else { CURVE_PARTS[part - 1].clone() } }
+fn part_word(w: prism.Worth, part: u64) -> str { if w is .Colour(_) { INK_PARTS[part - 1].clone() } else { CURVE_PARTS[part - 1].clone() } }
 
-pub fn Knobs.word(k: wlkr_knobs.Knobs, d: wlkr_knobs.Dial) -> str {
+pub fn Knobs.word(k: prism_knobs.Knobs, d: prism_knobs.Dial) -> str {
     if d.part == 0 { return name(d.at) }
     "${name(d.at)}.${part_word(worth(k.base.light, d.at), d.part)}"
 }
 
-pub fn Knobs.dial(k: wlkr_knobs.Knobs, word: str) -> Option<wlkr_knobs.Dial> {
+pub fn Knobs.dial(k: prism_knobs.Knobs, word: str) -> Option<prism_knobs.Dial> {
     let dot = word.find(".") ?? word.len()
     let at = find(word[0..dot])?
     if dot == word.len() { return .Some(Dial.whole(at)) }
     let w = worth(k.base.light, at)
     if w is .Number(_) { return .None }
-    for part in 1..=4u64 { if part_word(w, part) == word[dot + 1..] { return .Some(wlkr_knobs.Dial { at, part }) } }
+    for part in 1..=4u64 { if part_word(w, part) == word[dot + 1..] { return .Some(prism_knobs.Dial { at, part }) } }
     .None
 }
 
@@ -53,51 +53,51 @@ priv fn grain(x: f32) -> f32 {
     std.num.max(step, 1.0 / PERCENT.to_f32())
 }
 
-priv fn number_span(at: u64, was: f32, p: wlkr_ui.Prism) -> wlkr_knobs.Span {
+priv fn number_span(at: u64, was: f32, p: prism.Values) -> prism_knobs.Span {
     let fine = 1.0 / PERCENT.to_f32()
-    if is_time(at) { return wlkr_knobs.Span { from: 0.0, to: std.f32.ceil((2.0 * was + p.duration_fast) * TENTHS.to_f32()) / TENTHS.to_f32(), step: fine } }
-    if is_grade(at) { return wlkr_knobs.Span { from: GRADES.0.to_f32(), to: GRADES.1.to_f32(), step: GRADES.0.to_f32() } }
-    if is_share(at) && was <= 1.0 { return wlkr_knobs.Span { from: 0.0, to: 1.0, step: fine } }
+    if is_time(at) { return prism_knobs.Span { from: 0.0, to: std.f32.ceil((2.0 * was + p.duration_fast) * TENTHS.to_f32()) / TENTHS.to_f32(), step: fine } }
+    if is_grade(at) { return prism_knobs.Span { from: GRADES.0.to_f32(), to: GRADES.1.to_f32(), step: GRADES.0.to_f32() } }
+    if is_share(at) && was <= 1.0 { return prism_knobs.Span { from: 0.0, to: 1.0, step: fine } }
     let four = p.space_1
-    wlkr_knobs.Span { from: 0.0, to: std.f32.ceil((2.0 * was + p.space_2) / four) * four, step: grain(was) }
+    prism_knobs.Span { from: 0.0, to: std.f32.ceil((2.0 * was + p.space_2) / four) * four, step: grain(was) }
 }
 
-priv fn corners_of(w: wlkr_ui.Worth) -> [f32; 4] { if w is .Curve(.Bezier { x1, y1, x2, y2 }) { [x1, y1, x2, y2] } else { [0.0, 0.0, 1.0, 1.0] } }
+priv fn corners_of(w: prism.Worth) -> [f32; 4] { if w is .Curve(.Bezier { x1, y1, x2, y2 }) { [x1, y1, x2, y2] } else { [0.0, 0.0, 1.0, 1.0] } }
 
-pub fn Knobs.ink_of(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_knobs.Ink {
+pub fn Knobs.ink_of(k: prism_knobs.Knobs, dark: bool, at: u64) -> prism_knobs.Ink {
     let c = if k.read(dark, at) is .Colour(c) { c } else { ui.Color.clear() }
     if k.ink is .Some((of, i)) && of == at && tidy(.Colour(i.colour())) == .Colour(c) { return i }
     Ink.of(c)
 }
 
-fn Knobs.part_of(k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) -> u64 {
+fn Knobs.part_of(k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial) -> u64 {
     if d.part > 0 { return d.part }
     if k.was(dark, d.at) is .Colour(c) && c.a < 1.0 { CLEAR } else { LIGHT }
 }
 
-pub fn Knobs.span(k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) -> wlkr_knobs.Span {
+pub fn Knobs.span(k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial) -> prism_knobs.Span {
     if k.held is .Some(h) && h.dial == d { return h.span }
     let fine = 1.0 / PERCENT.to_f32()
     let s = match k.was(dark, d.at) {
         .Number(was) => number_span(d.at, was, k.base.light.prism)
         .Curve(_) => {
             let over: f32 = if k.part_of(dark, d) % 2 == 1 { 0.0 } else { 1.0 }
-            wlkr_knobs.Span { from: -over, to: 1.0 + over, step: fine }
+            prism_knobs.Span { from: -over, to: 1.0 + over, step: fine }
         }
         .Colour(_) => match k.part_of(dark, d) {
             CHROMA => {
                 let i = k.ink_of(dark, d.at)
-                wlkr_knobs.Span { from: 0.0, to: std.num.max(most_chroma(i.l, i.h), 1.0 / MILLIS.to_f32()), step: 1.0 / (2 * PERCENT).to_f32() }
+                prism_knobs.Span { from: 0.0, to: std.num.max(most_chroma(i.l, i.h), 1.0 / MILLIS.to_f32()), step: 1.0 / (2 * PERCENT).to_f32() }
             }
-            HUE => wlkr_knobs.Span { from: 0.0, to: TURN.to_f32(), step: 1.0 }
-            _ => wlkr_knobs.Span { from: 0.0, to: 1.0, step: fine }
+            HUE => prism_knobs.Span { from: 0.0, to: TURN.to_f32(), step: 1.0 }
+            _ => prism_knobs.Span { from: 0.0, to: 1.0, step: fine }
         }
     }
     let now = k.value(dark, d)
-    if d.part == CHROMA { s } else { wlkr_knobs.Span { from: std.num.min(s.from, now), to: std.num.max(s.to, now), step: s.step } }
+    if d.part == CHROMA { s } else { prism_knobs.Span { from: std.num.min(s.from, now), to: std.num.max(s.to, now), step: s.step } }
 }
 
-pub fn Knobs.value(k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) -> f32 {
+pub fn Knobs.value(k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial) -> f32 {
     match k.read(dark, d.at) {
         .Number(x) => x
         .Curve(e) => corners_of(.Curve(e))[k.part_of(dark, d) - 1]
@@ -108,18 +108,18 @@ pub fn Knobs.value(k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) -> f32 {
     }
 }
 
-pub fn Span.share(s: wlkr_knobs.Span, x: f32) -> f32 { if s.to > s.from { std.num.clamp((x - s.from) / (s.to - s.from), 0.0, 1.0) } else { 0.0 } }
+pub fn Span.share(s: prism_knobs.Span, x: f32) -> f32 { if s.to > s.from { std.num.clamp((x - s.from) / (s.to - s.from), 0.0, 1.0) } else { 0.0 } }
 
-pub fn Ink.with(i: wlkr_knobs.Ink, part: u64, x: f32) -> wlkr_knobs.Ink {
+pub fn Ink.with(i: prism_knobs.Ink, part: u64, x: f32) -> prism_knobs.Ink {
     match part {
-        LIGHT => wlkr_knobs.Ink { l: x, ..i }
-        CHROMA => wlkr_knobs.Ink { c: x, ..i }
-        HUE => wlkr_knobs.Ink { h: x, ..i }
-        _ => wlkr_knobs.Ink { a: x, ..i }
+        LIGHT => prism_knobs.Ink { l: x, ..i }
+        CHROMA => prism_knobs.Ink { c: x, ..i }
+        HUE => prism_knobs.Ink { h: x, ..i }
+        _ => prism_knobs.Ink { a: x, ..i }
     }
 }
 
-fn Knobs.put(mut k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial, x: f32) {
+fn Knobs.put(mut k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial, x: f32) {
     match k.read(dark, d.at) {
         .Number(_) => k.write(dark, d.at, .Number(x))
         .Curve(e) => {
@@ -135,7 +135,7 @@ fn Knobs.put(mut k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial, x: f32) {
     }
 }
 
-pub fn Knobs.told(k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) -> str {
+pub fn Knobs.told(k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial) -> str {
     let now = k.read(dark, d.at)
     if d.part == 0 { return said(d.at, now) }
     let x = k.value(dark, d)
@@ -147,14 +147,14 @@ pub fn Knobs.told(k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) -> str {
     }
 }
 
-pub fn Knobs.pull(mut k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial) {
+pub fn Knobs.pull(mut k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial) {
     k.drop()
     let span = k.span(dark, d)
     let from = k.value(dark, d)
-    k.held = .Some(wlkr_knobs.Held { dial: d, dark, span, from, seen: span.share(from), before: k.now.clone(), ink: k.ink })
+    k.held = .Some(prism_knobs.Held { dial: d, dark, span, from, seen: span.share(from), before: k.now.clone(), ink: k.ink })
 }
 
-pub fn Knobs.move_to(mut k: wlkr_knobs.Knobs, share: f32) {
+pub fn Knobs.move_to(mut k: prism_knobs.Knobs, share: f32) {
     let .Some(h) = k.held.clone() else { return }
     let reach = h.span.to - h.span.from
     let raw = std.num.clamp(h.from + share * reach, h.span.from, h.span.to)
@@ -166,14 +166,14 @@ pub fn Knobs.move_to(mut k: wlkr_knobs.Knobs, share: f32) {
     k.put(dark, d, to)
 }
 
-pub fn Knobs.jump_to(mut k: wlkr_knobs.Knobs, share: f32) {
+pub fn Knobs.jump_to(mut k: prism_knobs.Knobs, share: f32) {
     let .Some(h) = k.held else { return }
     let to = h.span.from + share * (h.span.to - h.span.from)
     let near = h.span.share(h.from)
     if to != h.from { k.move_to(share - near) }
 }
 
-pub fn Knobs.let_go(mut k: wlkr_knobs.Knobs) {
+pub fn Knobs.let_go(mut k: prism_knobs.Knobs) {
     let held = std.mem.replace(mut k.held, .None)
     if held is .Some(h) {
         k.ink = h.ink
@@ -181,7 +181,7 @@ pub fn Knobs.let_go(mut k: wlkr_knobs.Knobs) {
     }
 }
 
-pub fn Knobs.nudge(mut k: wlkr_knobs.Knobs, dark: bool, d: wlkr_knobs.Dial, by: f32, now_ns: u64) {
+pub fn Knobs.nudge(mut k: prism_knobs.Knobs, dark: bool, d: prism_knobs.Dial, by: f32, now_ns: u64) {
     k.drop()
     let s = k.span(dark, d)
     let from = k.value(dark, d)

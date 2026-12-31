@@ -1,5 +1,5 @@
 Package {
-    name: "wlkr_ui"
+    name: "prism"
     version: "0.0.0"
     deps: [
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
@@ -10,7 +10,7 @@ Package {
         Dep { name: "svg", source: .Blood, caps: [] }
     ]
     ffi: .Some { value: Ffi {
-        symbols: ["wlkr_ui_*"]
+        symbols: ["prism_*"]
         macos: Link {
             c_sources: ["mac/system.m", "mac/errands.m", "mac/figure.m"]
             c_flags: ["-fobjc-arc"]

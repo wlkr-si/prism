@@ -12,7 +12,7 @@ Every WLKR.SI Mac app starts from this window: a rail with search and tabs, one 
 - Light is designed first, and dark is finished before anything ships. (Prism)
 - Each rule names its source in brackets. "Ours" marks a choice made here that Shane has not ruled on, so it can still change.
 
-Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generated from Prism's `tokens.ts`, so change Prism there and generate it again. `pkg/wlkr_ui/native.blood` holds the sizes only a Mac window needs. This file uses their names and leaves the numbers to them. (Hex and Spaceman, asked for by Shane)
+Values live in two files and nowhere else. `pkg/prism/tokens.blood` is generated from Prism's `tokens.ts`, so change Prism there and generate it again. `pkg/prism/native.blood` holds the sizes only a Mac window needs. This file uses their names and leaves the numbers to them. (Hex and Spaceman, asked for by Shane)
 
 ## Colors
 
@@ -55,7 +55,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 
 - A shape inside another has the outer corner less the gap between them, while the gap is smaller than the outer corner. With a wider gap the inner shape is free and keeps its own token. (Hex and Spaceman, "Concentric radius system", chosen by Shane on 2026-12-30)
 - On their own, controls and rail rows are `radius_md`, menus and the search card are `radius_lg`, and the page is `radius_xl`. These are tighter than Hex's and Spaceman's on purpose. (Prism)
-- Work a nested corner out with `wlkr_ui.nested(outer, gap, own)` and never write the answer down, so a changed token keeps it true. That gives a menu row, a search result and a segmented option a smaller corner than the controls. When the two gaps differ, give it the wider one. (Ours)
+- Work a nested corner out with `prism.nested(outer, gap, own)` and never write the answer down, so a changed token keeps it true. That gives a menu row, a search result and a segmented option a smaller corner than the controls. When the two gaps differ, give it the wider one. (Ours)
 - A ring around a shape goes the other way: its corner is the shape's plus the gap, as the focus ring and the knobs' picking line do. What only sits inside a ring, such as the area under a trend, has to stay clear of its curve. What lies under a card is not inside the ring around that card. (Ours)
 - A switch is a capsule, so its thumb and ring nest by themselves. (Ours)
 - A corner counts only when it sits within the outer corner's reach both across and down. Rows further on take the first row's corner. (Shane's brief, 2026-12-30)
@@ -68,34 +68,34 @@ Use the piece that already does the job. If none does, add it to the package wit
 
 | Job | Piece |
 |---|---|
-| The whole window | `wlkr_ui.Window` |
-| A place in the menu bar | `wlkr_ui.MenuFigure` |
-| A line in the menu under it | `wlkr_ui.MenuLine` |
-| A place in the rail | `wlkr_ui.Tab` |
-| A page the app draws | `wlkr_ui.Page` |
+| The whole window | `prism.Window` |
+| A place in the menu bar | `prism.MenuFigure` |
+| A line in the menu under it | `prism.MenuLine` |
+| A place in the rail | `prism.Tab` |
+| A page the app draws | `prism.Page` |
 | How things stand, on every page | `Window.aside` or `Tab.aside` |
-| What just happened, and a way back | `wlkr_ui.Notice` |
-| A sheet, or a menu under the part that opened it | `wlkr_ui.Over` |
-| An action | `wlkr_ui.button` |
-| An action with a symbol for a name | `wlkr_ui.icon_button` |
-| A line that can be pressed | `wlkr_ui.press_row` |
-| A line to type in, on a page or a sheet | `wlkr_ui.field` |
-| A long text to write | `Part.editor` and `wlkr_ui.editor` |
-| A note that grows as it is written | `Part.note` and `wlkr_ui.editor` |
-| A text to read, select and copy | `Part.reader` and `wlkr_ui.reader` |
-| A number to nudge | `Part.number` and `wlkr_ui.number` |
-| One of a few, as a control | `Part.choice` and `wlkr_ui.segmented` |
-| One of a few, as plain words over what they change | `Part.choice` and `wlkr_ui.one_of` |
-| Words that are pressed to copy them | `wlkr_ui.copies` |
-| A figure with its name, a note and a trend | `wlkr_ui.figure` |
-| How a number has moved | `wlkr_ui.trend` |
-| A share of a whole, in a row | `wlkr_ui.meter` |
-| A table | `wlkr_ui.head` and `wlkr_ui.cell` |
-| A heading to land on | `wlkr_ui.heading` |
-| A sentence or two | `wlkr_ui.paragraph`, or `wlkr_ui.wraps` in a style of your own |
-| One line that ends in "…" when it must | `wlkr_ui.line` |
-| Calm, busy, overloaded, on or off | `wlkr_ui.dot` |
-| A titled group, or an untitled one | `wlkr_ui.Section` |
+| What just happened, and a way back | `prism.Notice` |
+| A sheet, or a menu under the part that opened it | `prism.Over` |
+| An action | `prism.button` |
+| An action with a symbol for a name | `prism.icon_button` |
+| A line that can be pressed | `prism.press_row` |
+| A line to type in, on a page or a sheet | `prism.field` |
+| A long text to write | `Part.editor` and `prism.editor` |
+| A note that grows as it is written | `Part.note` and `prism.editor` |
+| A text to read, select and copy | `Part.reader` and `prism.reader` |
+| A number to nudge | `Part.number` and `prism.number` |
+| One of a few, as a control | `Part.choice` and `prism.segmented` |
+| One of a few, as plain words over what they change | `Part.choice` and `prism.one_of` |
+| Words that are pressed to copy them | `prism.copies` |
+| A figure with its name, a note and a trend | `prism.figure` |
+| How a number has moved | `prism.trend` |
+| A share of a whole, in a row | `prism.meter` |
+| A table | `prism.head` and `prism.cell` |
+| A heading to land on | `prism.heading` |
+| A sentence or two | `prism.paragraph`, or `prism.wraps` in a style of your own |
+| One line that ends in "…" when it must | `prism.line` |
+| Calm, busy, overloaded, on or off | `prism.dot` |
+| A titled group, or an untitled one | `prism.Section` |
 | On or off | `Row.switch` |
 | One of a few short words | `Row.choice` |
 | One of many, or of longer words | `Row.picker` |

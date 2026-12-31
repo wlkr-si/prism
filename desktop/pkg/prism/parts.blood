@@ -1,58 +1,58 @@
-namespace wlkr_ui
+namespace prism
 
 pub struct Pen {
     pub at: str
-    pub theme: wlkr_ui.Theme
+    pub theme: prism.Theme
     pub under: ui.Color
     pub room: ui.Size
     outer: f32
     gap: f32
     bleed: f32
-    f: view wlkr_ui.Frame
-    parts: view Vec<wlkr_ui.Part>
+    f: view prism.Frame
+    parts: view Vec<prism.Part>
 }
 
-fn Pen.new(at: str, f: wlkr_ui.Frame, parts: Vec<wlkr_ui.Part>, under: ui.Color, room: ui.Size, outer: f32, gap: f32, bleed: f32) -> wlkr_ui.Pen {
-    wlkr_ui.Pen { at: at.clone(), theme: f.theme.clone(), under, room, outer, gap, bleed, f, parts }
+fn Pen.new(at: str, f: prism.Frame, parts: Vec<prism.Part>, under: ui.Color, room: ui.Size, outer: f32, gap: f32, bleed: f32) -> prism.Pen {
+    prism.Pen { at: at.clone(), theme: f.theme.clone(), under, room, outer, gap, bleed, f, parts }
 }
 
-pub fn Pen.within(p: wlkr_ui.Pen, wide: f32) -> wlkr_ui.Pen {
-    wlkr_ui.Pen { at: p.at.clone(), theme: p.theme.clone(), under: p.under, room: ui.Size.new(wide, p.room.h), outer: p.outer, gap: p.gap, bleed: p.bleed, f: p.f, parts: p.parts }
+pub fn Pen.within(p: prism.Pen, wide: f32) -> prism.Pen {
+    prism.Pen { at: p.at.clone(), theme: p.theme.clone(), under: p.under, room: ui.Size.new(wide, p.room.h), outer: p.outer, gap: p.gap, bleed: p.bleed, f: p.f, parts: p.parts }
 }
 
-pub fn Pen.inset(p: wlkr_ui.Pen, by: f32) -> wlkr_ui.Pen {
+pub fn Pen.inset(p: prism.Pen, by: f32) -> prism.Pen {
     let out = p.within(p.room.w - 2.0 * by)
     out.gap += by
     out
 }
 
-fn Pen.part(p: wlkr_ui.Pen, key: str) -> Option<u64> { p.parts.find_index({ x => x.key == key }) }
+fn Pen.part(p: prism.Pen, key: str) -> Option<u64> { p.parts.find_index({ x => x.key == key }) }
 
-pub fn Pen.round(p: wlkr_ui.Pen, own: f32) -> f32 { nested(p.outer, p.gap, own) }
+pub fn Pen.round(p: prism.Pen, own: f32) -> f32 { nested(p.outer, p.gap, own) }
 
-pub fn Pen.lit(p: wlkr_ui.Pen, key: str, v: ui.View<wlkr_ui.Event>) -> bool { p.lights(key, v.scope_id().child(key)) }
+pub fn Pen.lit(p: prism.Pen, key: str, v: ui.View<prism.Event>) -> bool { p.lights(key, v.scope_id().child(key)) }
 
-fn Pen.lights(p: wlkr_ui.Pen, key: str, id: ui.Id) -> bool { p.f.focus == id && p.f.landed != key }
+fn Pen.lights(p: prism.Pen, key: str, id: ui.Id) -> bool { p.f.focus == id && p.f.landed != key }
 
-pub fn Pen.held(p: wlkr_ui.Pen, key: str, v: ui.View<wlkr_ui.Event>) -> bool { p.f.pressed == v.scope_id().child(key) }
+pub fn Pen.held(p: prism.Pen, key: str, v: ui.View<prism.Event>) -> bool { p.f.pressed == v.scope_id().child(key) }
 
-pub fn say(key: str, move value: wlkr_ui.Value) -> wlkr_ui.Event { .Say(wlkr_ui.Change { key: key.clone(), value: move value }) }
+pub fn say(key: str, move value: prism.Value) -> prism.Event { .Say(prism.Change { key: key.clone(), value: move value }) }
 
-pub fn drags(key: str, mut v: ui.View<wlkr_ui.Event>) {
+pub fn drags(key: str, mut v: ui.View<prism.Event>) {
     v.on_drag() { e =>
-        let phase: wlkr_ui.Phase = match e.kind {
+        let phase: prism.Phase = match e.kind {
             .Start => .Start
             .Move => .Move
             .End => .End
             .Cancel => .Cancel
         }
-        .Some(say(key, .Drag(wlkr_ui.Drag { phase, x: e.x - e.rect.x, y: e.y - e.rect.y, dx: e.dx, dy: e.dy, w: e.rect.w, h: e.rect.h })))
+        .Some(say(key, .Drag(prism.Drag { phase, x: e.x - e.rect.x, y: e.y - e.rect.y, dx: e.dx, dy: e.dy, w: e.rect.w, h: e.rect.h })))
     }
 }
 
-pub fn listens(key: str, mut v: ui.View<wlkr_ui.Event>) {
+pub fn listens(key: str, mut v: ui.View<prism.Event>) {
     v.on_input() { move e =>
-        if leaves(e) { .Pass } else { .Send(.Raw(wlkr_ui.Change { key: key.clone(), value: .Input(input_of(e)) })) }
+        if leaves(e) { .Pass } else { .Send(.Raw(prism.Change { key: key.clone(), value: .Input(input_of(e)) })) }
     }
 }
 
@@ -66,19 +66,19 @@ priv fn leaves(e: ui.InputEvent) -> bool {
     }
 }
 
-priv fn input_of(e: ui.InputEvent) -> wlkr_ui.Input {
+priv fn input_of(e: ui.InputEvent) -> prism.Input {
     let kind = match e.kind {
         .Key { key, .. } => if key is .Char { ch } && !e.mods.cmd && !e.mods.ctrl { ui.InputKind.Text { text: std.text.from_scalar(ch) } } else { e.kind.clone() }
         _ => e.kind.clone()
     }
-    wlkr_ui.Input { kind: move kind, mods: e.mods, x: e.x, y: e.y, w: e.rect.w, h: e.rect.h, at_ns: e.time_ns }
+    prism.Input { kind: move kind, mods: e.mods, x: e.x, y: e.y, w: e.rect.w, h: e.rect.h, at_ns: e.time_ns }
 }
 
-pub fn ring(p: wlkr_ui.Pen, lit: bool, wide: f32, tall: f32, radius: f32, mut v: ui.View<wlkr_ui.Event>) {
+pub fn ring(p: prism.Pen, lit: bool, wide: f32, tall: f32, radius: f32, mut v: ui.View<prism.Event>) {
     if lit { ring_at(p.theme, ui.Rect.new(0.0, 0.0, wide, tall), radius, mut v) }
 }
 
-fn ring_at(t: wlkr_ui.Theme, r: ui.Rect, radius: f32, mut v: ui.View<wlkr_ui.Event>) {
+fn ring_at(t: prism.Theme, r: ui.Rect, radius: f32, mut v: ui.View<prism.Event>) {
     let far = t.halo()
     let at = ui.Rect.new(r.x - far, r.y - far, r.w + 2.0 * far, r.h + 2.0 * far)
     let _ = v.paint_rect(ui.PaintRect { at, fill: ui.Color.clear(), radius: radius + far, border_w: t.prism.focus_width, border_color: t.prism.focus_ring })
@@ -87,7 +87,7 @@ fn ring_at(t: wlkr_ui.Theme, r: ui.Rect, radius: f32, mut v: ui.View<wlkr_ui.Eve
 @derive(Copy, Eq)
 pub enum Rank { Primary, Secondary, Quiet }
 
-pub fn button(p: wlkr_ui.Pen, key: str, label: str, rank: wlkr_ui.Rank, ready: bool, mut v: ui.View<wlkr_ui.Event>) {
+pub fn button(p: prism.Pen, key: str, label: str, rank: prism.Rank, ready: bool, mut v: ui.View<prism.Event>) {
     let t = p.theme
     let s = t.prism
     let id = v.scope_id().child(key)
@@ -125,7 +125,7 @@ pub fn button(p: wlkr_ui.Pen, key: str, label: str, rank: wlkr_ui.Rank, ready: b
     }
 }
 
-priv fn off(p: wlkr_ui.Pen, soft: ui.Color, rank: wlkr_ui.Rank) -> ui.Color {
+priv fn off(p: prism.Pen, soft: ui.Color, rank: prism.Rank) -> ui.Color {
     match rank {
         .Primary => p.theme.faded(p.under)
         .Secondary => ui.Color.mix_srgb(p.under, soft, p.theme.prism.disabled_opacity)
@@ -134,7 +134,7 @@ priv fn off(p: wlkr_ui.Pen, soft: ui.Color, rank: wlkr_ui.Rank) -> ui.Color {
 }
 
 @inline
-pub fn press_row(p: wlkr_ui.Pen, key: str, label: str, tall: f32, ready: bool, mut v: ui.View<wlkr_ui.Event>, body: |mut ui.View<wlkr_ui.Event>| -> ()) {
+pub fn press_row(p: prism.Pen, key: str, label: str, tall: f32, ready: bool, mut v: ui.View<prism.Event>, body: |mut ui.View<prism.Event>| -> ()) {
     let s = p.theme.prism
     let id = v.scope_id().child(key)
     let lit = p.lit(key, v)
@@ -152,7 +152,7 @@ pub fn press_row(p: wlkr_ui.Pen, key: str, label: str, tall: f32, ready: bool, m
     }
 }
 
-pub fn heading(p: wlkr_ui.Pen, key: str, text: str, mut v: ui.View<wlkr_ui.Event>) {
+pub fn heading(p: prism.Pen, key: str, text: str, mut v: ui.View<prism.Event>) {
     let s = p.theme.prism
     v.row(key, ui.Box { h: .Fixed { pt: s.control_h_sm }, align: .Center }) { mut v =>
         let ink = v.style(words(SEMIBOLD, s.text_md, s.content_primary))
@@ -168,7 +168,7 @@ pub struct Entry {
     pub hint: str = ""
 }
 
-pub fn field(p: wlkr_ui.Pen, e: wlkr_ui.Entry, mut v: ui.View<wlkr_ui.Event>) {
+pub fn field(p: prism.Pen, e: prism.Entry, mut v: ui.View<prism.Event>) {
     let s = p.theme.prism
     let key = e.key.clone()
     let id = v.scope_id().child("${key}.wash").child(key)
@@ -189,11 +189,11 @@ pub fn field(p: wlkr_ui.Pen, e: wlkr_ui.Entry, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-fn typed_wash(under: ui.Color, t: wlkr_ui.Theme, typing: f32, awake: f32) -> ui.Color {
+fn typed_wash(under: ui.Color, t: prism.Theme, typing: f32, awake: f32) -> ui.Color {
     if typing > 0.0 { washed(under, t.prism.fill_hover, typing) } else { washed(under, t.prism.fill_subtle, awake) }
 }
 
-fn field_style(t: wlkr_ui.Theme, hint: ui.Color, text: str, size: f32, bg: ui.Color) -> ui.Style {
+fn field_style(t: prism.Theme, hint: ui.Color, text: str, size: f32, bg: ui.Color) -> ui.Style {
     let p = t.prism
     ui.Style {
         bg: .Some(bg)
@@ -208,7 +208,7 @@ fn field_style(t: wlkr_ui.Theme, hint: ui.Color, text: str, size: f32, bg: ui.Co
     }
 }
 
-pub fn dot(t: wlkr_ui.Theme, mood: wlkr_ui.Mood, mut v: ui.View<wlkr_ui.Event>) {
+pub fn dot(t: prism.Theme, mood: prism.Mood, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let ink = match mood {
         .Calm => p.success
@@ -232,7 +232,7 @@ fn notice_id() -> ui.Id { ui.key("window").child("notice").child("sheet") }
 
 fn notice_action(key: str) -> ui.Id { notice_id().child(key) }
 
-fn notice(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn notice(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let .Some(n) = w.notice else { return }
     let t = f.theme
     let p = t.prism
@@ -268,7 +268,7 @@ fn notice(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn action(a: wlkr_ui.Item, wide: f32, gap: f32, t: wlkr_ui.Theme, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn action(a: prism.Item, wide: f32, gap: f32, t: prism.Theme, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let id = v.scope_id().child(a.key)
     let awake = glow(mut v, t, "${a.key}.awake", v.is_hovered(id))

@@ -1,16 +1,16 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
 const STRIPES: u64 = 16
 
-fn row_w(p: wlkr_ui.Prism) -> f32 { p.layout_panel_w - 2.0 * p.space_2 }
+fn row_w(p: prism.Values) -> f32 { p.layout_panel_w - 2.0 * p.space_2 }
 
-priv fn ring(lit: bool, p: wlkr_ui.Prism, mut v: ui.View<wlkr_ui.Event>) {
+priv fn ring(lit: bool, p: prism.Values, mut v: ui.View<prism.Event>) {
     if !lit { return }
     let style = v.style(ui.Style { radius: p.radius_md, border_w: p.focus_width, border: .Some(p.focus_ring) })
     v.rect("ring", ui.Box { w: .Fill, h: .Fill, style })
 }
 
-priv fn keys(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line, focus: bool, mut v: ui.View<wlkr_ui.Event>) {
+priv fn keys(k: prism_knobs.Knobs, line: prism_knobs.Line, focus: bool, mut v: ui.View<prism.Event>) {
     if !focus && k.panel.at != .Some(line) { return }
     let word = line_key(k, line)
     let shift = ui.Mods { shift: true }
@@ -23,14 +23,14 @@ priv fn keys(k: wlkr_knobs.Knobs, line: wlkr_knobs.Line, focus: bool, mut v: ui.
     if k.held.is_some() { v.on_key(.Escape, ui.Mods {}, asks("pull:$word:cancel")) }
 }
 
-fn family_row(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, head: u64, mut v: ui.View<wlkr_ui.Event>) {
+fn family_row(k: prism_knobs.Knobs, l: prism.Live, t: prism.Theme, head: u64, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let key = line_key(k, .Head(head))
     let id = v.scope_id().child(key)
     let open = !k.panel.shut.contains(head)
     let title = k.panel.title(head)
-    let awake = wlkr_ui.glow(mut v, t, "${key}.awake", v.is_hovered(id))
-    let bg = wlkr_ui.washed(t.rail(), p.fill_hover, awake)
+    let awake = prism.glow(mut v, t, "${key}.awake", v.is_hovered(id))
+    let bg = prism.washed(t.rail(), p.fill_hover, awake)
     let under = if awake == 0.0 { t.rail() } else { bg }
     let style = v.style(ui.Style { bg: .Some(bg), radius: p.radius_md })
     v.stack(key, ui.Box { h: .Fixed { pt: p.control_h_md }, style }) { mut v =>
@@ -39,7 +39,7 @@ fn family_row(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, head: u64,
         v.describe(if open { ui.EXPANDED } else { 0 }, if open { "" } else { "folded" })
         keys(k, .Head(head), l.frame.focus == id, mut v)
         v.row("words", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: p.space_2, pad: ui.Insets.xy(p.space_2, 0.0) }) { mut v =>
-            let words = v.style(wlkr_ui.words(wlkr_ui.SEMIBOLD, p.text_sm, p.content_primary))
+            let words = v.style(prism.words(prism.SEMIBOLD, p.text_sm, p.content_primary))
             v.text_box("title", title, .Fill, .Hug, words)
             v.decorative()
             let ink = if open { ui.Color.mix_srgb(t.rail(), t.quiet(under), awake) } else { t.quiet(under) }
@@ -61,7 +61,7 @@ priv fn pulled(word: str, e: ui.DragEvent, inset: f32, slop: f32) -> str {
     }
 }
 
-fn dial_row(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, d: wlkr_knobs.Dial, mut v: ui.View<wlkr_ui.Event>) {
+fn dial_row(k: prism_knobs.Knobs, l: prism.Live, t: prism.Theme, d: prism_knobs.Dial, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let dark = t.dark
     let key = k.word(d)
@@ -73,13 +73,13 @@ fn dial_row(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, d: wlkr_knob
     let held = k.held is .Some(h) && h.dial == d
     let lit = l.frame.focus == id
     let open = whole && k.panel.spread == .Some(d.at)
-    let awake = wlkr_ui.glow(mut v, t, "${key}.awake", held || (k.held.is_none() && v.is_hovered(id)))
+    let awake = prism.glow(mut v, t, "${key}.awake", held || (k.held.is_none() && v.is_hovered(id)))
     let span = k.span(dark, d)
     let share = if k.held is .Some(h) && held { h.seen } else { span.share(k.value(dark, d)) }
     let pace = motion.Spring { duration: if held { 0.0 } else { p.duration_fast }, bounce: 0.0 }
     let slid = v.spring("${key}.at", share, motion.Token { enter: pace, exit: pace })
     let at = if held { share } else { slid }
-    let style = v.style(ui.Style { bg: .Some(wlkr_ui.washed(t.rail(), p.fill_subtle, if shade { 0.0 } else { awake })), radius: p.radius_md })
+    let style = v.style(ui.Style { bg: .Some(prism.washed(t.rail(), p.fill_subtle, if shade { 0.0 } else { awake })), radius: p.radius_md })
     v.stack(key, ui.Box { h: .Fixed { pt: if shade { p.space_10 } else { p.control_h_md } }, style }) { mut v =>
         let inset = if shade { p.space_2 } else { 0.0 }
         let opens = whole && !(now is .Number(_))
@@ -98,17 +98,17 @@ fn dial_row(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, d: wlkr_knob
     }
 }
 
-priv fn number_face(t: wlkr_ui.Theme, d: wlkr_knobs.Dial, now: wlkr_ui.Worth, told: str, at: f32, awake: f32, held: bool, changed: bool, mut v: ui.View<wlkr_ui.Event>) {
+priv fn number_face(t: prism.Theme, d: prism_knobs.Dial, now: prism.Worth, told: str, at: f32, awake: f32, held: bool, changed: bool, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let wide = row_w(p)
     let whole = d.part == 0
     let bare = now is .Number(_) || !whole
     let curve = now is .Curve(_) && whole
-    let rest = if bare { wlkr_ui.wash(t.rail(), if t.dark { p.fill_hover } else { p.fill_subtle }) } else { t.rail() }
-    let full = wlkr_ui.wash(rest, if t.dark { p.fill_active } else { p.fill_hover })
-    let fill = ui.Color.mix_srgb(rest, if held { wlkr_ui.wash(full, p.fill_hover) } else { full }, awake)
+    let rest = if bare { prism.wash(t.rail(), if t.dark { p.fill_hover } else { p.fill_subtle }) } else { t.rail() }
+    let full = prism.wash(rest, if t.dark { p.fill_active } else { p.fill_hover })
+    let fill = ui.Color.mix_srgb(rest, if held { prism.wash(full, p.fill_hover) } else { full }, awake)
     let name = if whole { spelled(d.at) } else { part_word(now, d.part) }
-    let face = wlkr_ui.font(wlkr_ui.REGULAR, p.text_sm)
+    let face = prism.font(prism.REGULAR, p.text_sm)
     if !curve && (bare || awake > 0.0) {
         let body = v.style(ui.Style { bg: .Some(fill), radius: p.radius_md })
         v.rect("fill", ui.Box { w: .Fixed { pt: at * wide }, h: .Fill, style: body })
@@ -134,24 +134,24 @@ priv fn number_face(t: wlkr_ui.Theme, d: wlkr_knobs.Dial, now: wlkr_ui.Worth, to
         }
     }
     v.row("words", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: p.space_2, pad: ui.Insets.xy(p.space_2, 0.0) }) { mut v =>
-        let soft = v.style(wlkr_ui.words(wlkr_ui.REGULAR, p.text_sm, ui.Color.mix_srgb(t.soft(fill), p.content_primary, awake)))
+        let soft = v.style(prism.words(prism.REGULAR, p.text_sm, ui.Color.mix_srgb(t.soft(fill), p.content_primary, awake)))
         v.text_box("name", name, .Fill, .Hug, soft)
         v.decorative()
-        let strong = v.style(wlkr_ui.words(wlkr_ui.REGULAR, p.text_sm, p.content_primary))
+        let strong = v.style(prism.words(prism.REGULAR, p.text_sm, p.content_primary))
         v.text("value", told, strong)
         v.decorative()
         if whole { sample(t, now, mut v) }
     }
 }
 
-priv fn sample(t: wlkr_ui.Theme, now: wlkr_ui.Worth, mut v: ui.View<wlkr_ui.Event>) {
+priv fn sample(t: prism.Theme, now: prism.Worth, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let side = p.control_icon_md
     match now {
         .Number(_) => {}
         .Colour(c) => {
             let gap = std.num.max(p.space_2, (p.control_h_md - side) / 2.0)
-            let chip = v.style(ui.Style { bg: .Some(wlkr_ui.wash(t.rail(), c)), radius: wlkr_ui.nested(p.radius_md, gap, p.radius_sm), border_w: p.control_border, border: .Some(wlkr_ui.wash(wlkr_ui.wash(t.rail(), c), p.border_subtle)) })
+            let chip = v.style(ui.Style { bg: .Some(prism.wash(t.rail(), c)), radius: prism.nested(p.radius_md, gap, p.radius_sm), border_w: p.control_border, border: .Some(prism.wash(prism.wash(t.rail(), c), p.border_subtle)) })
             v.rect("swatch", ui.Box.fixed(side, side).with_style(chip))
             v.decorative()
         }
@@ -169,22 +169,22 @@ priv fn sample(t: wlkr_ui.Theme, now: wlkr_ui.Worth, mut v: ui.View<wlkr_ui.Even
     }
 }
 
-priv fn shade_at(i: wlkr_knobs.Ink, part: u64, span: wlkr_knobs.Span, share: f32, t: wlkr_ui.Theme) -> ui.Color {
+priv fn shade_at(i: prism_knobs.Ink, part: u64, span: prism_knobs.Span, share: f32, t: prism.Theme) -> ui.Color {
     let next = i.with(part, span.from + share * (span.to - span.from))
-    wlkr_ui.wash(t.rail(), next.colour())
+    prism.wash(t.rail(), next.colour())
 }
 
-priv fn shade_face(k: wlkr_knobs.Knobs, t: wlkr_ui.Theme, d: wlkr_knobs.Dial, told: str, at: f32, awake: f32, mut v: ui.View<wlkr_ui.Event>) {
+priv fn shade_face(k: prism_knobs.Knobs, t: prism.Theme, d: prism_knobs.Dial, told: str, at: f32, awake: f32, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let wide = row_w(p) - 2.0 * p.space_2
     let i = k.ink_of(t.dark, d.at)
     let span = k.span(t.dark, d)
     v.col("face", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: p.space_2, top: p.space_0_5, right: p.space_2, bottom: 0.0 } }) { mut v =>
         v.row("words", ui.Box { h: .Fixed { pt: p.space_5 }, align: .Center, gap: p.space_2 }) { mut v =>
-            let soft = v.style(wlkr_ui.words(wlkr_ui.REGULAR, p.text_xs, ui.Color.mix_srgb(t.soft(t.rail()), p.content_primary, awake)))
+            let soft = v.style(prism.words(prism.REGULAR, p.text_xs, ui.Color.mix_srgb(t.soft(t.rail()), p.content_primary, awake)))
             v.text_box("name", part_word(.Colour(i.colour()), d.part), .Fill, .Hug, soft)
             v.decorative()
-            let strong = v.style(wlkr_ui.words(wlkr_ui.REGULAR, p.text_xs, p.content_primary))
+            let strong = v.style(prism.words(prism.REGULAR, p.text_xs, p.content_primary))
             v.text("value", told, strong)
             v.decorative()
         }

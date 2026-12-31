@@ -1,6 +1,6 @@
-namespace wlkr_ui
+namespace prism
 
-fn control_id(row: ui.Id, c: wlkr_ui.Control) -> ui.Id {
+fn control_id(row: ui.Id, c: prism.Control) -> ui.Id {
     let line = row.child("line")
     match c {
         .Switch { .. } => line.child("press")
@@ -9,16 +9,16 @@ fn control_id(row: ui.Id, c: wlkr_ui.Control) -> ui.Id {
     }
 }
 
-fn chosen(at: str, of: Vec<wlkr_ui.Item>) -> Option<u64> {
+fn chosen(at: str, of: Vec<prism.Item>) -> Option<u64> {
     for i in 0..of.len() { if of[i].key == at { return .Some(i) } }
     .None
 }
 
-fn pick(key: str, item: wlkr_ui.Item) -> wlkr_ui.Event {
-    .Set(wlkr_ui.Change { key: key.clone(), value: .Pick(item.key.clone()) })
+fn pick(key: str, item: prism.Item) -> prism.Event {
+    .Set(prism.Change { key: key.clone(), value: .Pick(item.key.clone()) })
 }
 
-fn control(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn control(r: prism.Row, f: prism.Frame, mut v: ui.View<prism.Event>) {
     match r.control {
         .Switch { on } => switch(r, on, f, mut v)
         .Choice { at, of } => choice(r, at, of, f, mut v)
@@ -28,7 +28,7 @@ fn control(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-fn tail(t: wlkr_ui.Theme, c: wlkr_ui.Control) -> f32 {
+fn tail(t: prism.Theme, c: prism.Control) -> f32 {
     match c {
         .Switch { .. } | .Choice { .. } => t.prism.space_2
         .Picker { .. } | .Field { .. } => 0.0
@@ -36,14 +36,14 @@ fn tail(t: wlkr_ui.Theme, c: wlkr_ui.Control) -> f32 {
     }
 }
 
-priv fn switch(r: wlkr_ui.Row, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn switch(r: prism.Row, on: bool, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let id = v.scope_id().child("press")
     let slid = glow(mut v, t, "slid", on)
     let awake = glow(mut v, t, "awake", v.is_hovered(id))
     v.col("press", ui.Box { w: .Hug, h: .Fill, justify: .Center }) { mut v =>
-        v.on_click(.Set(wlkr_ui.Change { key: r.key.clone(), value: .On(!on) }))
+        v.on_click(.Set(prism.Change { key: r.key.clone(), value: .On(!on) }))
         v.describe_switch(on)
         v.describe_label(r.label)
         let ring = v.style(t.ring(f.focus == id && f.landed != r.key, p.control_icon_md / 2.0))
@@ -69,26 +69,26 @@ priv fn switch(r: wlkr_ui.Row, on: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_u
     }
 }
 
-priv fn choice_room(t: wlkr_ui.Theme, window: f32) -> f32 {
+priv fn choice_room(t: prism.Theme, window: f32) -> f32 {
     let p = t.prism
     column_room(t, window, t.native.column_w) - t.native.label_min_w - p.space_4 - t.halo()
 }
 
-fn options_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) -> f32 {
+fn options_width(of: Vec<prism.Item>, t: prism.Theme, mut v: ui.View<prism.Event>) -> f32 {
     let p = t.prism
     let wide = p.space_0_5
     for item in of { wide += std.f32.ceil(v.measure_text(item.label, font(MEDIUM, p.control_text_sm))) + 2.0 * p.control_px_sm + p.space_0_5 }
     wide
 }
 
-priv fn choice_width(of: Vec<wlkr_ui.Item>, t: wlkr_ui.Theme, spare: f32, least: f32, mut v: ui.View<wlkr_ui.Event>) -> ui.Sizing {
+priv fn choice_width(of: Vec<prism.Item>, t: prism.Theme, spare: f32, least: f32, mut v: ui.View<prism.Event>) -> ui.Sizing {
     let wide = options_width(of, t, mut v)
     if wide <= choice_room(t, std.num.min(t.native.window_min_w, least)) { return .Hug }
     let room = choice_room(t, v.vp().w - spare)
     if wide <= room { .Hug } else { .Fixed { pt: room + 2.0 * t.halo() } }
 }
 
-priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn choice(r: prism.Row, at: str, of: Vec<prism.Item>, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let track_id = v.scope_id().child("ring").child("track")
@@ -107,7 +107,7 @@ priv fn choice(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
     }
 }
 
-fn option(key: str, name: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, w: ui.Sizing, outer: f32, under: ui.Color, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+fn option(key: str, name: str, of: Vec<prism.Item>, i: u64, on: bool, w: ui.Sizing, outer: f32, under: ui.Color, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let shown = glow(mut v, t, "${name}.on", on)
     let awake = glow(mut v, t, "${name}.awake", v.is_hovered(v.scope_id().child(name)))
@@ -125,7 +125,7 @@ fn option(key: str, name: str, of: Vec<wlkr_ui.Item>, i: u64, on: bool, w: ui.Si
     }
 }
 
-priv fn picker(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn picker(r: prism.Row, at: str, of: Vec<prism.Item>, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let id = v.scope_id().child("ring").child("press")
@@ -150,7 +150,7 @@ priv fn picker(r: wlkr_ui.Row, at: str, of: Vec<wlkr_ui.Item>, f: wlkr_ui.Frame,
     }
 }
 
-priv fn row_field(r: wlkr_ui.Row, text: str, hint: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn row_field(r: prism.Row, text: str, hint: str, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let id = v.scope_id().child("ring").child("press")
@@ -160,12 +160,12 @@ priv fn row_field(r: wlkr_ui.Row, text: str, hint: str, f: wlkr_ui.Frame, mut v:
     v.row("ring", ui.Box { w: .Hug, style: ring }) { mut v =>
         let style = v.style(field_style(t, t.quiet(wash(t.panel(), p.fill_hover)), text, p.control_text_sm, typed_wash(t.panel(), t, typing, awake)))
         let spec = ui.FieldSpec { w: .Fixed { pt: t.native.field_w }, h: .Fixed { pt: p.control_h_sm }, style }
-        v.field("press", hint, text, spec, |move typed| wlkr_ui.Event.Set(wlkr_ui.Change { key: r.key.clone(), value: .Text(typed) }))
+        v.field("press", hint, text, spec, |move typed| prism.Event.Set(prism.Change { key: r.key.clone(), value: .Text(typed) }))
         v.describe_label(r.label)
     }
 }
 
-priv fn keys(text: str, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn keys(text: str, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let style = v.style(words(MEDIUM, f.theme.prism.control_text_sm, f.theme.soft(f.theme.panel())))
     v.text("keys", text, style)
 }

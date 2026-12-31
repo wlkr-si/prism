@@ -1,12 +1,12 @@
-namespace wlkr_ui
+namespace prism
 
-fn reach(t: wlkr_ui.Theme) -> f32 { t.prism.space_2 + t.halo() }
+fn reach(t: prism.Theme) -> f32 { t.prism.space_2 + t.halo() }
 
-fn row_id(w: wlkr_ui.Window, tab: u64, section: u64, row: u64) -> ui.Id {
+fn row_id(w: prism.Window, tab: u64, section: u64, row: u64) -> ui.Id {
     page_id(w, tab).child("body").child("column").child(w.tabs[tab].sections[section].rows[row].key)
 }
 
-fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
+fn panel(w: prism.Window, f: prism.Frame, draw: |prism.Pen, mut ui.View<prism.Event>| -> (), mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let edge = ui.Insets { left: p.layout_sidebar_w, top: p.space_2, right: p.space_2, bottom: p.space_2 }
@@ -25,25 +25,25 @@ fn panel(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wl
     }
 }
 
-priv fn column(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> f32 {
+priv fn column(w: prism.Window, f: prism.Frame) -> f32 {
     if w.tabs[f.tab].page is .Some(own) && own.wide { f.theme.native.wide_w } else { f.theme.native.column_w }
 }
 
-fn column_box(t: wlkr_ui.Theme, wide: f32) -> ui.Box {
+fn column_box(t: prism.Theme, wide: f32) -> ui.Box {
     ui.Box { w: .Fill, max_w: wide + 2.0 * reach(t) }
 }
 
-fn column_room(t: wlkr_ui.Theme, window: f32, wide: f32) -> f32 {
+fn column_room(t: prism.Theme, window: f32, wide: f32) -> f32 {
     std.num.min(window - t.prism.layout_sidebar_w - t.prism.space_2 - 2.0 * t.prism.space_5, wide)
 }
 
-fn own_id(w: wlkr_ui.Window, tab: u64) -> ui.Id { page_id(w, tab).child("body").child("column") }
+fn own_id(w: prism.Window, tab: u64) -> ui.Id { page_id(w, tab).child("body").child("column") }
 
-priv fn room_under(w: wlkr_ui.Window, f: wlkr_ui.Frame) -> f32 {
+priv fn room_under(w: prism.Window, f: prism.Frame) -> f32 {
     f.theme.prism.space_8 + (if w.notice is .Some(_) { std.num.max(f.notice_h, f.theme.native.notice_h) } else { 0.0 })
 }
 
-priv fn own_page(w: wlkr_ui.Window, own: wlkr_ui.Page, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
+priv fn own_page(w: prism.Window, own: prism.Page, f: prism.Frame, draw: |prism.Pen, mut ui.View<prism.Event>| -> (), mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let side = p.space_5 - reach(t)
@@ -57,13 +57,13 @@ priv fn own_page(w: wlkr_ui.Window, own: wlkr_ui.Page, f: wlkr_ui.Frame, draw: |
             let at = ui.Rect.new(f.landed_at.x - p.space_2, f.landed_at.y - p.space_1, f.landed_at.w + 2.0 * p.space_2, f.landed_at.h + 2.0 * p.space_1)
             let _ = v.paint_rect(ui.PaintRect { at, fill: washed(t.panel(), p.fill_hover, seen), radius: p.radius_md })
             let room = ui.Size.new(column_room(t, f.view.w - f.room, column(w, f)), f.view.h - 2.0 * p.space_2 - t.native.header_h - p.space_2 - foot)
-            let pen = wlkr_ui.Pen.new(w.tabs[f.tab].key, f, own.parts, t.panel(), room, 0.0, 0.0, p.space_2)
+            let pen = prism.Pen.new(w.tabs[f.tab].key, f, own.parts, t.panel(), room, 0.0, 0.0, p.space_2)
             v.col("own", ui.Box { h: tall }) { mut v => draw(pen, mut v) }
         }
     }
 }
 
-priv fn aside(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn aside(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let .Some(a) = (if w.tabs[f.tab].aside is .Some(_) { w.tabs[f.tab].aside } else { w.aside }) else { return }
     let t = f.theme
     let p = t.prism
@@ -78,7 +78,7 @@ priv fn aside(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>
     }
 }
 
-priv fn header(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn header(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let lift = t.native.header_h - 2.0 * (t.native.lights_center - p.space_2)
@@ -101,7 +101,7 @@ priv fn header(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event
     }
 }
 
-priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn page(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let side = p.space_5 - reach(t)
@@ -116,7 +116,7 @@ priv fn page(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>)
     }
 }
 
-priv fn section(s: wlkr_ui.Section, i: u64, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn section(s: prism.Section, i: u64, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     if s.title.len() > 0 {
@@ -129,7 +129,7 @@ priv fn section(s: wlkr_ui.Section, i: u64, f: wlkr_ui.Frame, mut v: ui.View<wlk
     for r in s.rows { row(r, f, mut v) }
 }
 
-priv fn row(r: wlkr_ui.Row, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn row(r: prism.Row, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let tall = if r.detail.len() > 0 { t.native.row_detail_h } else { t.native.row_h }

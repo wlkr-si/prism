@@ -1,10 +1,10 @@
-namespace wlkr_ui
+namespace prism
 
 pub struct Door {
     pub path: str = ""
     env: Vec<str> = []
     app: str = ""
-    build: wlkr_ui.Build = wlkr_ui.Build {}
+    build: prism.Build = prism.Build {}
     lock: i32 = -1
     ear: i32 = -1
     line: i32 = -1
@@ -60,9 +60,9 @@ const PAUSE_NS: i64 = 5_000_000
 
 const STAGED: u64 = 14
 
-fn no_door(why: str) -> wlkr_ui.Fault { wrong(1, "no_door", "The private folder for commands cannot be used: $why.") }
+fn no_door(why: str) -> prism.Fault { wrong(1, "no_door", "The private folder for commands cannot be used: $why.") }
 
-fn Missed.fault(m: wlkr_ui.Missed) -> wlkr_ui.Fault {
+fn Missed.fault(m: prism.Missed) -> prism.Fault {
     match m {
         .Shut => wrong(5, "not_running", "The app is not running. Open it with open, or start a session without a window with open --offscreen.")
         .Crowded => wrong(4, "busy", "The window is taken up by other commands, or is still opening. Try again in a moment.")
@@ -75,61 +75,61 @@ fn shot_file(door: str, slot: u64) -> str { "$door.shot-$slot.png" }
 
 fn pause() needs { std.sys.Clock } { std.sys.Clock.sleep(std.time.Duration { ns: PAUSE_NS }) }
 
-fn build_at(path: str) -> wlkr_ui.Build needs { std.sys.Fs } {
-    let s = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => return wlkr_ui.Build {} }
-    wlkr_ui.Build { inode: s.inode, len: s.len, ns: s.modified.ns }
+fn build_at(path: str) -> prism.Build needs { std.sys.Fs } {
+    let s = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => return prism.Build {} }
+    prism.Build { inode: s.inode, len: s.len, ns: s.modified.ns }
 }
 
-fn Door.none() -> wlkr_ui.Door { wlkr_ui.Door { heard: std.bytes.Bytes.new() } }
+fn Door.none() -> prism.Door { prism.Door { heard: std.bytes.Bytes.new() } }
 
-fn Door.fits(move d: wlkr_ui.Door) -> wlkr_ui.Door fails { wlkr_ui.Fault } {
+fn Door.fits(move d: prism.Door) -> prism.Door fails { prism.Fault } {
     let long = d.path.len()
     let most = std.num.min(std.os.UNIX_PATH_MAX, long - (std.path.parent(d.path) ?? "").len() + std.os.UNIX_PATH_MAX - STAGED)
     if long > most { fail no_door("${d.path} is $long bytes long and a socket there can have $most at most") }
     d
 }
 
-fn Door.leave_word(d: wlkr_ui.Door, e: wlkr_ui.Fault) needs { std.sys.Fs } {
+fn Door.leave_word(d: prism.Door, e: prism.Fault) needs { std.sys.Fs } {
     if d.lock >= 0 { std.sys.write_text("${d.path}.why", e.message) ?? () }
 }
 
-fn Door.word(d: wlkr_ui.Door) -> str needs { std.sys.Fs } { std.sys.Fs.read_text("${d.path}.why") ?? "" }
+fn Door.word(d: prism.Door) -> str needs { std.sys.Fs } { std.sys.Fs.read_text("${d.path}.why") ?? "" }
 
-fn Door.missed(d: wlkr_ui.Door, m: wlkr_ui.Missed) -> wlkr_ui.Fault needs { std.sys.Fs } {
+fn Door.missed(d: prism.Door, m: prism.Missed) -> prism.Fault needs { std.sys.Fs } {
     let why = m.fault()
     let word = if m is .Shut { d.word() } else { "" }
     if !word.is_empty() { why.message = "The app is not running. The last time it started, it stopped: $word" }
     why
 }
 
-fn Door.find(chosen: str, env: Vec<str>) -> wlkr_ui.Door needs { wlkr_ui.Mac, std.sys.Fs } fails { wlkr_ui.Fault } {
+fn Door.find(chosen: str, env: Vec<str>) -> prism.Door needs { prism.Mac, std.sys.Fs } fails { prism.Fault } {
     let room = std.bytes.Bytes.new()
     room.resize(MOST_PATH, 0)
-    let own = wlkr_ui.Mac.own_path(mut room.slice_mut(0, MOST_PATH))
+    let own = prism.Mac.own_path(mut room.slice_mut(0, MOST_PATH))
     let app = if own == 0 { "" } else { room.to_str_range(0, own) ?? "" }
     if app.is_empty() { fail no_door("this app cannot tell where it is") }
-    let door = wlkr_ui.Door { path: chosen.clone(), env: env.clone(), build: build_at(app), app: app.clone(), heard: std.bytes.Bytes.new() }
+    let door = prism.Door { path: chosen.clone(), env: env.clone(), build: build_at(app), app: app.clone(), heard: std.bytes.Bytes.new() }
     if !chosen.is_empty() {
         let folder = std.path.parent(chosen) ?? ""
-        if !chosen.starts_with("/") || wlkr_ui.Mac.only_ours(std.bytes.of_str(folder)) == 0 { fail no_door("$folder is not a folder only you can open") }
+        if !chosen.starts_with("/") || prism.Mac.only_ours(std.bytes.of_str(folder)) == 0 { fail no_door("$folder is not a folder only you can open") }
         return (move door).fits()?
     }
-    let name = "wlkr-ui-${std.hash.fnv1a(std.bytes.of_str(app))}"
-    let len = wlkr_ui.Mac.door_folder(std.bytes.of_str(name), mut room.slice_mut(0, MOST_PATH))
+    let name = "prism-${std.hash.fnv1a(std.bytes.of_str(app))}"
+    let len = prism.Mac.door_folder(std.bytes.of_str(name), mut room.slice_mut(0, MOST_PATH))
     if len == 0 { fail no_door("$name in this user's cache folder is not a folder only they can open") }
     let folder = room.to_str_range(0, len) catch { std.Malformed { .. } => fail no_door("its name cannot be read") }
     door.path = "$folder/door"
     (move door).fits()?
 }
 
-fn Door.kept(d: wlkr_ui.Door) -> bool needs { std.sys.Fs } {
+fn Door.kept(d: prism.Door) -> bool needs { std.sys.Fs } {
     let fd = std.sys.Fs.open("${d.path}.lock", .ReadNonBlockNoFollow) catch { std.sys.IoError { .. } => return false }
     let kept = (try std.sys.Fs.lock(fd, .SharedNonBlocking)).is_err()
     std.sys.Fs.close_quiet(move fd)
     kept
 }
 
-fn Door.take(mut d: wlkr_ui.Door) -> bool needs { std.sys.Fs } fails { wlkr_ui.Fault } {
+fn Door.take(mut d: prism.Door) -> bool needs { std.sys.Fs } fails { prism.Fault } {
     let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str("${d.path}.lock"), .ReadWriteCreateNoFollow, 0o600) catch {
         std.sys.IoError { path, .. } => fail no_door("$path cannot be opened")
     }
@@ -146,7 +146,7 @@ fn Door.take(mut d: wlkr_ui.Door) -> bool needs { std.sys.Fs } fails { wlkr_ui.F
     false
 }
 
-fn Door.listen(mut d: wlkr_ui.Door, sh: ui.Window) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.listen(mut d: prism.Door, sh: ui.Window) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Unix } fails { prism.Fault } {
     if d.lock < 0 { return }
     if (try std.sys.Fs.lstat(d.path)) is .Ok(it) && it.kind is .File | .Dir { fail no_door("something else is at ${d.path}") }
     std.sys.Fs.remove(d.path) ?? ()
@@ -161,7 +161,7 @@ fn Door.listen(mut d: wlkr_ui.Door, sh: ui.Window) needs { ui.WindowHost, std.sy
     d.wake = sh.watch_fd(d.ear)
 }
 
-fn Door.close(mut d: wlkr_ui.Door) needs { ui.WindowHost, std.sys.Fs, std.sys.Net } {
+fn Door.close(mut d: prism.Door) needs { ui.WindowHost, std.sys.Fs, std.sys.Net } {
     d.hang_up()
     if std.mem.take(mut d.wake) is .Some(w) { w.close() }
     if d.ear >= 0 {
@@ -171,30 +171,30 @@ fn Door.close(mut d: wlkr_ui.Door) needs { ui.WindowHost, std.sys.Fs, std.sys.Ne
     d.ear = -1
 }
 
-fn Door.hang_up(mut d: wlkr_ui.Door) needs { std.sys.Net } {
+fn Door.hang_up(mut d: prism.Door) needs { std.sys.Net } {
     if d.line >= 0 { std.sys.Net.close_quiet(std.os.from_raw(d.line)) }
     d.line = -1
     d.heard.clear()
 }
 
-fn Door.pick_up(mut d: wlkr_ui.Door, now: u64) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net, std.sys.Unix } {
+fn Door.pick_up(mut d: prism.Door, now: u64) needs { ui.WindowHost, prism.Mac, std.sys.Net, std.sys.Unix } {
     if d.ear < 0 { return }
     let ear = std.os.from_raw(d.ear)
     while d.line < 0 {
         let .Ok(line) = try std.sys.Net.accept_nonblocking(ear) else { break }
         let known = match try std.sys.Unix.peer(line) {
-            .Ok(who) => who.uid().to_u64() == wlkr_ui.Mac.user()
+            .Ok(who) => who.uid().to_u64() == prism.Mac.user()
             .Err(_) => false
         }
         d.line = std.os.into_raw(move line)
         d.until = now + HEAR_NS
-        if known { wlkr_ui.Mac.door_buffer(d.line, MOST_SAID) } else { d.hang_up() }
+        if known { prism.Mac.door_buffer(d.line, MOST_SAID) } else { d.hang_up() }
     }
     d.ear = std.os.into_raw(move ear)
     if d.wake is .Some(w) { let _ = w.rearm() }
 }
 
-fn Door.read(mut d: wlkr_ui.Door) -> Option<u64> needs { std.sys.Net } {
+fn Door.read(mut d: prism.Door) -> Option<u64> needs { std.sys.Net } {
     let line = std.os.from_raw(d.line)
     let got: Option<u64> = match try std.sys.Net.recv_upto(line, mut d.heard, MOST_HEARD) {
         .Ok(n) => .Some(n)
@@ -204,7 +204,7 @@ fn Door.read(mut d: wlkr_ui.Door) -> Option<u64> needs { std.sys.Net } {
     got
 }
 
-fn Door.line_of(mut d: wlkr_ui.Door, now: u64) -> Option<str> needs { std.sys.Net } fails { wlkr_ui.Fault } {
+fn Door.line_of(mut d: prism.Door, now: u64) -> Option<str> needs { std.sys.Net } fails { prism.Fault } {
     let got = d.read()
     if got is .Some(0) {
         d.hang_up()
@@ -221,14 +221,14 @@ fn Door.line_of(mut d: wlkr_ui.Door, now: u64) -> Option<str> needs { std.sys.Ne
     .None
 }
 
-fn Door.gone(mut d: wlkr_ui.Door) -> bool needs { std.sys.Net } {
+fn Door.gone(mut d: prism.Door) -> bool needs { std.sys.Net } {
     if d.line < 0 { return false }
     let got = d.read()
     d.heard.clear()
     got is .Some(0)
 }
 
-fn Door.say(mut d: wlkr_ui.Door, a: wlkr_ui.Answer, last: bool) needs { std.sys.Net } {
+fn Door.say(mut d: prism.Door, a: prism.Answer, last: bool) needs { std.sys.Net } {
     if d.line < 0 { return }
     let out = std.bytes.Bytes.new()
     out.push_str(std.json.encode(a))
@@ -239,22 +239,22 @@ fn Door.say(mut d: wlkr_ui.Door, a: wlkr_ui.Answer, last: bool) needs { std.sys.
     if last { d.line = -1 } else { d.hang_up() }
 }
 
-fn Door.ring(d: wlkr_ui.Door, until: u64) -> std.os.Fd needs { std.sys.Clock, std.sys.Fs, std.sys.Unix } fails { wlkr_ui.Missed } {
+fn Door.ring(d: prism.Door, until: u64) -> std.os.Fd needs { std.sys.Clock, std.sys.Fs, std.sys.Unix } fails { prism.Missed } {
     loop {
         let kept = d.kept()
         if (try std.sys.Unix.connect(d.path)) is .Ok(line) { return move line }
-        if !kept { fail wlkr_ui.Missed.Shut }
-        if std.sys.Clock.now() > until { fail wlkr_ui.Missed.Crowded }
+        if !kept { fail prism.Missed.Shut }
+        if std.sys.Clock.now() > until { fail prism.Missed.Crowded }
         pause()
     }
 }
 
-fn Door.ask(d: wlkr_ui.Door, args: Vec<str>, within: u64) -> wlkr_ui.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Missed } {
+fn Door.ask(d: prism.Door, args: Vec<str>, within: u64) -> prism.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Missed } {
     let until = std.sys.Clock.now() + within
     let line = d.ring(until)?
     defer std.sys.Net.close_quiet(move line)
     std.sys.Net.set_nonblocking(line, true) ?? ()
-    let call = wlkr_ui.Call {
+    let call = prism.Call {
         args: args.clone(), folder: std.sys.Fs.resolve(".") ?? "/", temp: std.sys.Env.var("TMPDIR") ?? "/tmp", slot: std.sys.Process.pid().to_u64()
     }
     let out = std.bytes.Bytes.new()
@@ -270,13 +270,13 @@ fn Door.ask(d: wlkr_ui.Door, args: Vec<str>, within: u64) -> wlkr_ui.Answer need
             .Err(e) => if !(e.kind is .WouldBlock) { break }
         }
         if !shuts && heard.len() > 0 && heard.view_of()[heard.len() - 1] == '\n' { break }
-        if std.sys.Clock.now() > until { fail wlkr_ui.Missed.Slow }
+        if std.sys.Clock.now() > until { fail prism.Missed.Slow }
         pause()
     }
-    std.json.decode<wlkr_ui.Answer>(heard.to_str() ?? "") catch { std.json.Bad { .. } => fail wlkr_ui.Missed.Left }
+    std.json.decode<prism.Answer>(heard.to_str() ?? "") catch { std.json.Bad { .. } => fail prism.Missed.Left }
 }
 
-fn Door.reach(mut d: wlkr_ui.Door, args: Vec<str>) -> Option<wlkr_ui.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.reach(mut d: prism.Door, args: Vec<str>) -> Option<prism.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Fault } {
     let until = std.sys.Clock.now() + OPEN_NS
     loop {
         if d.take()? { return .None }
@@ -288,14 +288,14 @@ fn Door.reach(mut d: wlkr_ui.Door, args: Vec<str>) -> Option<wlkr_ui.Answer> nee
     }
 }
 
-fn Door.shut(d: wlkr_ui.Door, args: Vec<str>) -> Option<wlkr_ui.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.shut(d: prism.Door, args: Vec<str>) -> Option<prism.Answer> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Fault } {
     match try d.ask(args, STEP_NS + REPLY_NS) {
         .Ok(a) => .Some(move a)
         .Err(m) => if m is .Shut | .Left { .None } else { fail m.fault() }
     }
 }
 
-fn Door.deliver(d: wlkr_ui.Door, a: wlkr_ui.Answer) needs { std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
+fn Door.deliver(d: prism.Door, a: prism.Answer) needs { std.sys.Fs, std.sys.Process } fails { prism.Fault } {
     if a.picture.is_empty() { return }
     try {
         let bytes = std.sys.Fs.read(shot_file(d.path, std.sys.Process.pid().to_u64()))?
@@ -303,7 +303,7 @@ fn Door.deliver(d: wlkr_ui.Door, a: wlkr_ui.Answer) needs { std.sys.Fs, std.sys.
     } catch { std.sys.IoError { .. } => fail not_saved(a.picture) }
 }
 
-fn Door.launch(d: wlkr_ui.Door, o: wlkr_ui.Order) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
+fn Door.launch(d: prism.Door, o: prism.Order) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { prism.Fault } {
     let app = std.path.parent(std.path.parent(std.path.parent(d.app) ?? "") ?? "") ?? ""
     if !app.ends_with(".app") || !(std.sys.Fs.exists("$app/Contents/Info.plist") ?? false) {
         fail wrong(1, "no_resources", "${d.app} is not inside an app, so macOS has no window of its to open. Run it from inside its bundle.")
@@ -320,7 +320,7 @@ fn Door.launch(d: wlkr_ui.Door, o: wlkr_ui.Order) needs { std.sys.Env, std.sys.F
     }
 }
 
-fn Answer.opening(mut a: wlkr_ui.Answer, o: wlkr_ui.Opening, json: bool) {
+fn Answer.opening(mut a: prism.Answer, o: prism.Opening, json: bool) {
     let what = if o.offscreen { "An offscreen session is" } else if o.open { "The window is" } else { "The app is" }
     let how = if !o.open { "${if o.changed { "" } else { "already " }}running with no window" } else if o.changed { "open" } else { "already open" }
     a.say("$what $how, process ${o.process}.")
@@ -328,36 +328,36 @@ fn Answer.opening(mut a: wlkr_ui.Answer, o: wlkr_ui.Opening, json: bool) {
     if json { a.tell(o) }
 }
 
-fn Answer.closing(mut a: wlkr_ui.Answer, c: wlkr_ui.Closing, json: bool) {
+fn Answer.closing(mut a: prism.Answer, c: prism.Closing, json: bool) {
     a.say(if c.running { if c.changed { "Closed. The app goes on without its window." } else { "Nothing was open. The app is running." } } else if c.changed { "Closed." } else { "Nothing was running." })
     if json { a.tell(c) }
 }
 
-fn opening_of(a: wlkr_ui.Answer) -> wlkr_ui.Opening fails { wlkr_ui.Fault } {
-    std.json.decode<wlkr_ui.Opening>(a.out) catch {
+fn opening_of(a: prism.Answer) -> prism.Opening fails { prism.Fault } {
+    std.json.decode<prism.Opening>(a.out) catch {
         std.json.Bad { .. } => {
-            let p = std.json.decode<wlkr_ui.Problem>(a.out) catch { std.json.Bad { .. } => fail wrong(1, "no_answer", "The window gave an answer that cannot be read.") }
+            let p = std.json.decode<prism.Problem>(a.out) catch { std.json.Bad { .. } => fail wrong(1, "no_answer", "The window gave an answer that cannot be read.") }
             fail wrong(a.exit, p.code, p.message)
         }
     }
 }
 
-fn Desk.opening(d: wlkr_ui.Desk, changed: bool) -> wlkr_ui.Opening {
-    wlkr_ui.Opening { changed, open: !d.put_away, offscreen: d.stay is .Offscreen, process: d.process, door: d.door.path.clone(), note: d.note.clone() }
+fn Desk.opening(d: prism.Desk, changed: bool) -> prism.Opening {
+    prism.Opening { changed, open: !d.put_away, offscreen: d.stay is .Offscreen, process: d.process, door: d.door.path.clone(), note: d.note.clone() }
 }
 
-fn Desk.arrive(mut d: wlkr_ui.Desk, args: Vec<str>, win: wlkr_ui.Window) needs { wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Desk.arrive(mut d: prism.Desk, args: Vec<str>, win: prism.Window) needs { prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Fault } {
     let o = d.order.clone()
     if o.quiet && !win.lives_on { fail wrong(2, "bad_command", "This app ends with its window, so it does not take --quiet.") }
     let own = if d.apart { "" } else { win.door.clone() }
     if o.verb is .Open && (o.here || o.offscreen) { return d.move_in(o, own, win.env)? }
     let door = Door.find(own, win.env)?
-    let a = wlkr_ui.Answer {}
+    let a = prism.Answer {}
     match o.verb {
         .Open => a.opening(door.open(o)?, o.json)
         .Close | .Quit => match door.shut(args)? {
             .Some(said) => a = move said
-            .None => a.closing(wlkr_ui.Closing { changed: false, running: false }, o.json)
+            .None => a.closing(prism.Closing { changed: false, running: false }, o.json)
         }
         _ => {
             defer std.sys.Fs.remove(shot_file(door.path, d.process)) ?? ()
@@ -368,7 +368,7 @@ fn Desk.arrive(mut d: wlkr_ui.Desk, args: Vec<str>, win: wlkr_ui.Window) needs {
     d.said = .Some(move a)
 }
 
-fn Order.words(o: wlkr_ui.Order) -> Vec<str> {
+fn Order.words(o: prism.Order) -> Vec<str> {
     let words: Vec<str> = ["open", "--json"]
     if o.front { words.push("--front") }
     if o.quiet { words.push("--quiet") }
@@ -376,7 +376,7 @@ fn Order.words(o: wlkr_ui.Order) -> Vec<str> {
     words
 }
 
-fn Door.open(d: wlkr_ui.Door, o: wlkr_ui.Order) -> wlkr_ui.Opening needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.open(d: prism.Door, o: prism.Order) -> prism.Opening needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Fault } {
     let ask = o.words()
     let until = std.sys.Clock.now() + OPEN_NS
     loop {
@@ -396,7 +396,7 @@ fn Door.open(d: wlkr_ui.Door, o: wlkr_ui.Order) -> wlkr_ui.Opening needs { std.s
     now
 }
 
-fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Door.answer_soon(d: prism.Door) -> prism.Answer needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Fault } {
     let until = std.sys.Clock.now() + OPEN_NS
     loop {
         match try d.ask(["open", "--json", "--quiet"], REPLY_NS) {
@@ -412,12 +412,12 @@ fn Door.answer_soon(d: wlkr_ui.Door) -> wlkr_ui.Answer needs { std.sys.Clock, st
     }
 }
 
-fn Desk.move_in(mut d: wlkr_ui.Desk, o: wlkr_ui.Order, own: str, env: Vec<str>) needs { wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Desk.move_in(mut d: prism.Desk, o: prism.Order, own: str, env: Vec<str>) needs { prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Unix } fails { prism.Fault } {
     d.relies = o.offscreen || !own.is_empty()
     let door = Door.find(own, env) catch { e => if d.relies { fail move e } else { Door.none() } }
     let ask = o.words()
     while !door.path.is_empty() {
-        let there: Option<wlkr_ui.Answer> = match try door.reach(ask) {
+        let there: Option<prism.Answer> = match try door.reach(ask) {
             .Ok(said) => move said
             .Err(e) => {
                 if d.relies || e.code != "no_door" { fail move e }
@@ -427,7 +427,7 @@ fn Desk.move_in(mut d: wlkr_ui.Desk, o: wlkr_ui.Order, own: str, env: Vec<str>) 
         }
         let .Some(said) = move there else { break }
         if said.exit == 0 || o.offscreen {
-            let a = wlkr_ui.Answer {}
+            let a = prism.Answer {}
             a.opening(opening_of(said)?, o.json)
             d.said = .Some(move a)
             return
@@ -439,17 +439,17 @@ fn Desk.move_in(mut d: wlkr_ui.Desk, o: wlkr_ui.Order, own: str, env: Vec<str>) 
     d.running = true
 }
 
-fn Desk.held(d: wlkr_ui.Desk) -> bool { d.stay is .Window && d.gripped() }
+fn Desk.held(d: prism.Desk) -> bool { d.stay is .Window && d.gripped() }
 
-fn Desk.gripped(d: wlkr_ui.Desk) -> bool { !d.w.pressed().is_none() || d.w.is_dragging() || d.w.eph.input_grip is .Some(_) }
+fn Desk.gripped(d: prism.Desk) -> bool { !d.w.pressed().is_none() || d.w.is_dragging() || d.w.eph.input_grip is .Some(_) }
 
-fn Desk.end(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
+fn Desk.end(mut d: prism.Desk, why: Option<prism.Fault>) {
     d.fault = why.clone()
     d.playing = false
     d.awaits = true
 }
 
-fn Desk.stop(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
+fn Desk.stop(mut d: prism.Desk, why: Option<prism.Fault>) {
     if d.fault.is_none() { d.fault = why.clone() }
     d.live.asks.clear()
     while d.choose(.None) {}
@@ -467,7 +467,7 @@ fn Desk.stop(mut d: wlkr_ui.Desk, why: Option<wlkr_ui.Fault>) {
     d.drive.until += STEP_NS
 }
 
-fn Desk.hear(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+fn Desk.hear(mut d: prism.Desk) needs { ui.WindowHost, prism.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if d.playing { return }
     let now = ui.WindowHost.now_ns()
     try {
@@ -487,12 +487,12 @@ fn Desk.hear(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs
     }
 }
 
-fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs } fails { wlkr_ui.Fault } {
-    let call = std.json.decode<wlkr_ui.Call>(text) catch { std.json.Bad { .. } => fail wrong(2, "bad_call", "What came through the door is not a command.") }
-    let o = match wlkr_ui.Order.read(call.args, d.tool) {
+fn Desk.begin(mut d: prism.Desk, text: str, now: u64) needs { ui.WindowHost, prism.Mac, std.sys.Fs } fails { prism.Fault } {
+    let call = std.json.decode<prism.Call>(text) catch { std.json.Bad { .. } => fail wrong(2, "bad_call", "What came through the door is not a command.") }
+    let o = match prism.Order.read(call.args, d.tool) {
         .Ok(o) => move o
         .Err(e) => {
-            d.order = wlkr_ui.Order { json: call.args.contains("--json"), ..wlkr_ui.Order.of(.Help) }
+            d.order = prism.Order { json: call.args.contains("--json"), ..prism.Order.of(.Help) }
             fail move e
         }
     }
@@ -517,19 +517,19 @@ fn Desk.begin(mut d: wlkr_ui.Desk, text: str, now: u64) needs { ui.WindowHost, w
     if o.verb is .Close | .Quit { return d.end(.None) }
     if !d.note.is_empty() && !o.steps.is_empty() { fail wrong(4, "outdated", d.note) }
     o.fit(d.live.win)?
-    d.drive = wlkr_ui.Drive { system: d.drive.system, now, since: now, until: now + o.limit(), rest: spot(d.w) }
+    d.drive = prism.Drive { system: d.drive.system, now, since: now, until: now + o.limit(), rest: spot(d.w) }
     d.playing = true
 }
 
-fn busy() -> wlkr_ui.Fault { wrong(4, "busy", "Someone is in the middle of a press or a drag in the window. Try again when they let go.") }
+fn busy() -> prism.Fault { wrong(4, "busy", "Someone is in the middle of a press or a drag in the window. Try again when they let go.") }
 
-pub fn Desk.awaited(d: wlkr_ui.Desk) -> bool { d.awaits && d.live.changes.is_empty() }
+pub fn Desk.awaited(d: prism.Desk) -> bool { d.awaits && d.live.changes.is_empty() }
 
-fn Desk.ends(d: wlkr_ui.Desk) -> bool { d.order.verb is .Quit || (d.order.verb is .Close && !d.live.win.lives_on) }
+fn Desk.ends(d: prism.Desk) -> bool { d.order.verb is .Quit || (d.order.verb is .Close && !d.live.win.lives_on) }
 
-pub fn Desk.by_hand(d: wlkr_ui.Desk) -> bool { d.stay is .Window && (d.aside || !(d.playing || d.awaits)) }
+pub fn Desk.by_hand(d: prism.Desk) -> bool { d.stay is .Window && (d.aside || !(d.playing || d.awaits)) }
 
-pub fn Desk.reply(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) needs { wlkr_ui.Mac, std.sys.Net } {
+pub fn Desk.reply(mut d: prism.Desk, move a: prism.Answer) needs { prism.Mac, std.sys.Net } {
     if !d.note.is_empty() && !(d.order.verb is .Open) && !a.err.contains(d.note) { a.say(d.note) }
     let last = d.ends() && a.exit == 0
     if last { d.running = false }
@@ -537,23 +537,23 @@ pub fn Desk.reply(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) needs { wlkr_ui.M
     d.rest()
 }
 
-fn Desk.rest(mut d: wlkr_ui.Desk) needs { wlkr_ui.Mac } {
-    if d.stay is .Window { wlkr_ui.Mac.stay_awake(0) }
+fn Desk.rest(mut d: prism.Desk) needs { prism.Mac } {
+    if d.stay is .Window { prism.Mac.stay_awake(0) }
     if !d.bar.clicked { d.bar.asked = .None }
     d.back = .Some(d.drive.rest)
-    d.order = wlkr_ui.Order.of(.Open)
+    d.order = prism.Order.of(.Open)
     d.fault = .None
     d.playing = false
     d.awaits = false
 }
 
-fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+fn Desk.attend<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost, prism.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if d.awaits { return }
     if !d.rising() { d.hear() }
     if d.awaits || d.unfold() { return }
     if d.stay is .Window {
-        d.w.prefer(if wlkr_ui.Mac.still() == 1 { .Reduced } else { .Full })
-        if d.astray { wlkr_ui.Mac.stay_on_screen(d.sh.host_handle()) }
+        d.w.prefer(if prism.Mac.still() == 1 { .Reduced } else { .Full })
+        if d.astray { prism.Mac.stay_on_screen(d.sh.host_handle()) }
         d.astray = false
     }
     if d.typing() { return d.feed_next(side, page) }
@@ -566,9 +566,9 @@ fn Desk.attend<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen
     if !drew { d.listen(side, page, d.patience()) }
 }
 
-fn Desk.unshown(d: wlkr_ui.Desk) -> bool { d.stay is .Window && !d.put_away && d.sh.has_pending_submit() }
+fn Desk.unshown(d: prism.Desk) -> bool { d.stay is .Window && !d.put_away && d.sh.has_pending_submit() }
 
-fn Desk.patience(d: wlkr_ui.Desk) -> u64 needs { ui.WindowHost } {
+fn Desk.patience(d: prism.Desk) -> u64 needs { ui.WindowHost } {
     if !d.live.changes.is_empty() { return 0 }
     if d.door.line >= 0 { return 4 }
     if !d.put_away && (d.w.wants_frame() || d.unshown() || d.hidden) { return 16 }
@@ -577,38 +577,38 @@ fn Desk.patience(d: wlkr_ui.Desk) -> u64 needs { ui.WindowHost } {
     if d.live.win.appearance is .System && d.stay is .Window && !d.put_away { std.num.min(quiet, 1000) } else { quiet }
 }
 
-fn Desk.typing(d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+fn Desk.typing(d: prism.Desk) -> bool needs { ui.WindowHost } {
     d.playing && !d.drive.down && !d.drive.inputs.is_empty() && d.drive.inputs[d.drive.fed] is .Key { .. } && ui.WindowHost.now_ns() < d.drive.heeded + FRAME_NS
 }
 
-fn Desk.feed_next<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+fn Desk.feed_next<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
     let .Some(input) = d.drive.take_input() else { return }
     d.drive.down = input is .Down { .. } || (d.drive.down && !(input is .Up { .. }))
     d.feed(input, side, page)
 }
 
-fn Desk.heed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Desk.heed<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost, prism.Mac } {
     for _i in 0..MOST_TRIES {
         d.listen(side, page, 0)
         if !d.running || !d.live.asks.is_empty() || !d.live.changes.is_empty() { return }
     }
 }
 
-fn Desk.keep_hold<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), wait: u64) needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Desk.keep_hold<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> (), wait: u64) needs { ui.WindowHost, prism.Mac } {
     let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
     if d.sh.poll(wait, mut one) == 0 { return }
     let kind = one[0].kind
     if kind == ui.engine.EV_DOWN { return d.stop(.Some(busy())) }
     if kind == ui.engine.EV_MOVE {
-        if one[0].input(0.0, 0.0) is .Some(.Move { x, y }) { d.drive.rest = wlkr_ui.Spot { x, y } }
+        if one[0].input(0.0, 0.0) is .Some(.Move { x, y }) { d.drive.rest = prism.Spot { x, y } }
         return
     }
     if kind == ui.engine.EV_UP || kind == ui.engine.EV_SCROLL || kind == ui.engine.EV_BLUR { return }
     d.route(one[0], side, page)
 }
 
-fn Desk.play_on<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, drew: bool, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
-    if d.stay is .Window { wlkr_ui.Mac.stay_awake(1) }
+fn Desk.play_on<S: prism.Side>(mut d: prism.Desk, drew: bool, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost, prism.Mac, std.sys.Net } {
+    if d.stay is .Window { prism.Mac.stay_awake(1) }
     d.drive.again = drew || d.unshown() || d.rising()
     let now = ui.WindowHost.now_ns()
     if !d.drive.down || d.drive.inputs.is_empty() {

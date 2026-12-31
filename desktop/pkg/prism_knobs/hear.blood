@@ -1,13 +1,13 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
-fn note(name: str, about: str) -> wlkr_ui.Note { wlkr_ui.Note { name: name.clone(), about: about.clone() } }
+fn note(name: str, about: str) -> prism.Note { prism.Note { name: name.clone(), about: about.clone() } }
 
-fn refusal(exit: u8, code: str, about: str) -> wlkr_ui.Refusal { wlkr_ui.Refusal { exit, code: code.clone(), about: about.clone() } }
+fn refusal(exit: u8, code: str, about: str) -> prism.Refusal { prism.Refusal { exit, code: code.clone(), about: about.clone() } }
 
-fn wrong(exit: u8, code: str, message: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit, code: code.clone(), message: message.clone() } }
+fn wrong(exit: u8, code: str, message: str) -> prism.Fault { prism.Fault { exit, code: code.clone(), message: message.clone() } }
 
-pub fn tool() -> wlkr_ui.Tool {
-    wlkr_ui.Tool {
+pub fn tool() -> prism.Tool {
+    prism.Tool {
         word: "tokens"
         kinds: ["knobs", "knob", "drag", "hold", "aim", "pick", "filter"]
         commands: [note("tokens [--live] [--size WxH] [--json] STEPS...", "Take the steps and tell every token, what changed and the text Copy gives. Offscreen, or in the open window with --live.")]
@@ -30,7 +30,7 @@ pub fn tool() -> wlkr_ui.Tool {
     }
 }
 
-pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+pub fn Knobs.hear(mut k: prism_knobs.Knobs, text: str, mut desk: prism.Desk, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost } fails { prism.Fault } {
     let colon = text.find(":") ?? text.len()
     let kind = text[0..colon].clone()
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
@@ -60,7 +60,7 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk, pa
     }
     desk.dress(k.now.light.clone(), k.now.dark.clone()) catch {
         e => {
-            k.now = wlkr_knobs.Look { light: desk.live.light.clone(), dark: desk.live.dark.clone() }
+            k.now = prism_knobs.Look { light: desk.live.light.clone(), dark: desk.live.dark.clone() }
             while k.past.len() > steps && same(k.past[k.past.len() - 1], k.now) { if (try k.past.pop()).is_err() { break } }
             if k.past.len() == steps { k.future = move later }
             fail move e
@@ -68,7 +68,7 @@ pub fn Knobs.hear(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk, pa
     }
 }
 
-fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+fn Knobs.work(mut k: prism_knobs.Knobs, what: str, mut desk: prism.Desk, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost } fails { prism.Fault } {
     match what {
         "open" | "close" => {
             k.open = what == "open"
@@ -90,7 +90,7 @@ fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk, page: 
             if same(k.now, k.base) { return }
             if !(desk.stay is .Once) && !(desk.by_hand() && desk.sh.clipboard_write(k.paste())) { return }
             k.copied = true
-            let later = ui.Cmds.new<wlkr_ui.Event>()
+            let later = ui.Cmds.new<prism.Event>()
             later.after(std.time.millis((k.base.light.native.landing_s * MILLIS.to_f32()).to_i64()), .Ask("hush:copy"))
             ui.dispatch_enqueue(mut desk.w, move later)
         }
@@ -98,20 +98,20 @@ fn Knobs.work(mut k: wlkr_knobs.Knobs, what: str, mut desk: wlkr_ui.Desk, page: 
     }
 }
 
-fn Knobs.show(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } {
+fn Knobs.show(mut k: prism_knobs.Knobs, mut desk: prism.Desk, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost } {
     if k.open { return }
     k.open = true
     k.panel.stale = true
     desk.widen(k.base.light.prism.layout_panel_w, k, page)
 }
 
-fn Knobs.rest(mut k: wlkr_knobs.Knobs) {
+fn Knobs.rest(mut k: prism_knobs.Knobs) {
     k.panel.picking = false
     k.panel.aim = .None
     k.panel.stale = true
 }
 
-fn Knobs.leave(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
+fn Knobs.leave(mut k: prism_knobs.Knobs, mut desk: prism.Desk) {
     k.drop()
     desk.live.frame.extra = []
     desk.live.frame.extra_list = ui.NO_KEY
@@ -119,7 +119,7 @@ fn Knobs.leave(mut k: wlkr_knobs.Knobs, mut desk: wlkr_ui.Desk) {
     k.panel.survey = .None
 }
 
-fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) fails { wlkr_ui.Fault } {
+fn Knobs.pick(mut k: prism_knobs.Knobs, word: str, mut desk: prism.Desk, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) fails { prism.Fault } {
     if word == "none" {
         k.target = ""
         k.uses = []
@@ -133,16 +133,16 @@ fn Knobs.pick(mut k: wlkr_knobs.Knobs, word: str, mut desk: wlkr_ui.Desk, page: 
     k.choose(word, desk.live, page)?
 }
 
-fn no_part(l: wlkr_ui.Live, word: str) -> wlkr_ui.Fault {
-    wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is called \"$word\".", names: [p.name.clone() for p in parts(l)] }
+fn no_part(l: prism.Live, word: str) -> prism.Fault {
+    prism.Fault { exit: 3, code: "no_such_name", message: "Nothing here is called \"$word\".", names: [p.name.clone() for p in parts(l)] }
 }
 
-fn Knobs.choose(mut k: wlkr_knobs.Knobs, word: str, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) fails { wlkr_ui.Fault } {
+fn Knobs.choose(mut k: prism_knobs.Knobs, word: str, l: prism.Live, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) fails { prism.Fault } {
     for p in parts(l) { if p.name == word { return k.take(p, l, page) } }
     fail no_part(l, word)
 }
 
-fn Knobs.take(mut k: wlkr_knobs.Knobs, p: wlkr_knobs.Part, l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+fn Knobs.take(mut k: prism_knobs.Knobs, p: prism_knobs.Part, l: prism.Live, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
     k.target = p.name.clone()
     k.uses = uses(l, p, page)
     k.panel.part = p.id
@@ -153,7 +153,7 @@ fn Knobs.take(mut k: wlkr_knobs.Knobs, p: wlkr_knobs.Part, l: wlkr_ui.Live, page
     k.panel.stale = true
 }
 
-fn Knobs.point_at(mut k: wlkr_knobs.Knobs, word: str, press: bool, mut desk: wlkr_ui.Desk) fails { wlkr_ui.Fault } {
+fn Knobs.point_at(mut k: prism_knobs.Knobs, word: str, press: bool, mut desk: prism.Desk) fails { prism.Fault } {
     if !k.panel.picking { fail wrong(4, "not_picking", "Start with knobs:pick, then aim at \"$word\".") }
     let .Some((x, y)) = spot_of(desk.live, desk.w, word) else {
         if parts(desk.live).any({ p => p.name == word }) { fail wrong(4, "not_pressable", "\"$word\" has no spot in sight that is its own. Scroll to it first, or name it with pick:$word before knobs:pick.") }
@@ -163,19 +163,19 @@ fn Knobs.point_at(mut k: wlkr_knobs.Knobs, word: str, press: bool, mut desk: wlk
     if press { desk.play([.Down { x, y }, .Up { x, y }, .Move { x: -1.0, y: -1.0 }]) }
 }
 
-fn Knobs.look(mut k: wlkr_knobs.Knobs, text: str, take: bool, desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+fn Knobs.look(mut k: prism_knobs.Knobs, text: str, take: bool, desk: prism.Desk, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
     if !k.panel.picking { return }
     let sides = text.split(",")
     k.panel.aim = if sides.len() == 2 { aimed(desk.live, desk.w, share_of(sides[0]), share_of(sides[1])) } else { .None }
     if !take { return }
     if k.panel.aim is .Some(a) {
-        let part = wlkr_knobs.Part { name: a.name.clone(), id: a.id }
+        let part = prism_knobs.Part { name: a.name.clone(), id: a.id }
         k.rest()
         k.take(part, desk.live, page)
     }
 }
 
-fn Knobs.sift(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
+fn Knobs.sift(mut k: prism_knobs.Knobs, text: str, mut desk: prism.Desk) {
     if k.panel.filter == text { return }
     k.panel.filter = text.clone()
     k.panel.at = .None
@@ -185,7 +185,7 @@ fn Knobs.sift(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
 
 priv fn share_of(text: str) -> f32 { (std.num.parse_f64(text) catch { std.Malformed { .. } => 0.0 }).to_f32() }
 
-fn Knobs.pulled(mut k: wlkr_knobs.Knobs, text: str, dark: bool) {
+fn Knobs.pulled(mut k: prism_knobs.Knobs, text: str, dark: bool) {
     let words = text.split(":")
     let .Some(d) = k.dial(words[0]) else { return }
     if words[1] == "start" {
@@ -206,7 +206,7 @@ fn Knobs.pulled(mut k: wlkr_knobs.Knobs, text: str, dark: bool) {
     }
 }
 
-fn Knobs.step(mut k: wlkr_knobs.Knobs, text: str, dark: bool, now_ns: u64) {
+fn Knobs.step(mut k: prism_knobs.Knobs, text: str, dark: bool, now_ns: u64) {
     let words = text.split(":")
     let by = share_of(words[1])
     if k.dial(words[0]) is .Some(d) {
@@ -218,7 +218,7 @@ fn Knobs.step(mut k: wlkr_knobs.Knobs, text: str, dark: bool, now_ns: u64) {
 
 priv fn head_of(word: str) -> Option<u64> { if word.starts_with("head.") { (try std.num.parse_u64(word["head.".len()..])).ok() } else { .None } }
 
-fn Knobs.open_line(mut k: wlkr_knobs.Knobs, word: str) {
+fn Knobs.open_line(mut k: prism_knobs.Knobs, word: str) {
     if k.dial(word) is .Some(d) {
         k.panel.at = .Some(.Dial(d))
         if d.part == 0 { k.spread(d.at) }
@@ -230,7 +230,7 @@ fn Knobs.open_line(mut k: wlkr_knobs.Knobs, word: str) {
     }
 }
 
-fn Knobs.go(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
+fn Knobs.go(mut k: prism_knobs.Knobs, text: str, mut desk: prism.Desk) {
     if k.panel.lines.is_empty() { return }
     let now = k.panel.at ?? k.panel.lines[0]
     let to = if text == "first" { k.panel.lines[0] } else { k.beside(now, share_of(text).to_i64()) }
@@ -239,7 +239,7 @@ fn Knobs.go(mut k: wlkr_knobs.Knobs, text: str, mut desk: wlkr_ui.Desk) {
     desk.live.frame.goal = line_id(k, to)
 }
 
-fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.Desk, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+fn Knobs.play(mut k: prism_knobs.Knobs, kind: str, text: str, mut desk: prism.Desk, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost } fails { prism.Fault } {
     let cut = text.find("=") ?? text.len()
     let word = text[0..cut].clone()
     let .Some(d) = k.dial(word.replace("-", "_")) else { fail no_token(word) }
@@ -250,7 +250,7 @@ fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.D
     k.learn(desk.live, page)
     k.reveal(d)
     let id = line_id(k, .Dial(d))
-    let ready = !k.panel.stale && wlkr_ui.bring(desk.live.win, desk.live.frame, mut desk.w, id) is .Here
+    let ready = !k.panel.stale && prism.bring(desk.live.win, desk.live.frame, mut desk.w, id) is .Here
     if !ready {
         k.panel.tries += 1
         if k.panel.tries > MOST_TRIES { fail wrong(4, "not_pressable", "\"$word\" does not come into view.") }
@@ -269,9 +269,9 @@ fn Knobs.play(mut k: wlkr_knobs.Knobs, kind: str, text: str, mut desk: wlkr_ui.D
 const MOVES: u64 = 8
 const MOST_TRIES: u64 = 240
 
-fn no_token(word: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit: 3, code: "no_such_token", message: "No token is called \"$word\". Run tokens to list them." } }
+fn no_token(word: str) -> prism.Fault { prism.Fault { exit: 3, code: "no_such_token", message: "No token is called \"$word\". Run tokens to list them." } }
 
-fn Knobs.turn(mut k: wlkr_knobs.Knobs, text: str, dark: bool) fails { wlkr_ui.Fault } {
+fn Knobs.turn(mut k: prism_knobs.Knobs, text: str, dark: bool) fails { prism.Fault } {
     let cut = text.find("=") ?? text.len()
     let word = text[0..cut].clone()
     let .Some(at) = find(word) else { fail no_token(word) }
@@ -317,19 +317,19 @@ pub struct KnobsSeen {
     pub uses: Vec<str>
     pub undo: u64
     pub redo: u64
-    pub changes: Vec<wlkr_knobs.ChangeSeen>
+    pub changes: Vec<prism_knobs.ChangeSeen>
     pub copy: str
-    pub tokens: Vec<wlkr_knobs.TokenSeen>
+    pub tokens: Vec<prism_knobs.TokenSeen>
 }
 
 priv fn home_word(at: u64) -> str { if home(at) is .Prism { "prism" } else { "native" } }
 
-pub fn Knobs.seen(k: wlkr_knobs.Knobs, dark: bool) -> wlkr_knobs.KnobsSeen {
-    let tokens: Vec<wlkr_knobs.TokenSeen> = []
+pub fn Knobs.seen(k: prism_knobs.Knobs, dark: bool) -> prism_knobs.KnobsSeen {
+    let tokens: Vec<prism_knobs.TokenSeen> = []
     for at in 0..count() {
         let now = k.read(dark, at)
         let was = k.was(dark, at)
-        tokens.push(wlkr_knobs.TokenSeen {
+        tokens.push(prism_knobs.TokenSeen {
             name: name(at)
             home: home_word(at)
             kind: match was { .Colour(_) => "colour", .Number(_) => if is_time(at) { "time" } else { "number" }, .Curve(_) => "curve" }
@@ -339,14 +339,14 @@ pub fn Knobs.seen(k: wlkr_knobs.Knobs, dark: bool) -> wlkr_knobs.KnobsSeen {
             themed: !k.shared(at)
         })
     }
-    wlkr_knobs.KnobsSeen {
+    prism_knobs.KnobsSeen {
         open: k.open
         dark
         target: k.target.clone()
         uses: [name(at) for at in k.uses]
         undo: k.past.len()
         redo: k.future.len()
-        changes: [wlkr_knobs.ChangeSeen {
+        changes: [prism_knobs.ChangeSeen {
             name: name(c.at), home: home_word(c.at), mode: if c.shared { "" } else if c.dark { "dark" } else { "light" }
             was: said(c.at, c.was), now: said(c.at, c.now)
         } for c in k.changes()]
@@ -355,8 +355,8 @@ pub fn Knobs.seen(k: wlkr_knobs.Knobs, dark: bool) -> wlkr_knobs.KnobsSeen {
     }
 }
 
-pub fn Knobs.answer(k: wlkr_knobs.Knobs, desk: wlkr_ui.Desk) -> wlkr_ui.Answer {
-    let a = wlkr_ui.Answer {}
+pub fn Knobs.answer(k: prism_knobs.Knobs, desk: prism.Desk) -> prism.Answer {
+    let a = prism.Answer {}
     let s = k.seen(desk.live.frame.theme.dark)
     if desk.order.json {
         a.tell(s)

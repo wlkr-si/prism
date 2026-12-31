@@ -1,11 +1,11 @@
-namespace wlkr_ui
+namespace prism
 
 pub struct Texts {
-    pub clip: wlkr_ui.Clip = wlkr_ui.Clip {}
+    pub clip: prism.Clip = prism.Clip {}
     pub leaving: Vec<str> = []
-    sheets: Vec<wlkr_ui.Texts.Written> = []
-    readings: Vec<wlkr_ui.Texts.Read> = []
-    folds: Vec<wlkr_ui.Texts.Fold> = []
+    sheets: Vec<prism.Texts.Written> = []
+    readings: Vec<prism.Texts.Read> = []
+    folds: Vec<prism.Texts.Fold> = []
     follow: str = ""
     names_text: bool = false
 }
@@ -16,30 +16,30 @@ struct Texts.Written {
     document: str = ""
     given: bool = true
     kept: bool = true
-    sheet: wlkr_ui.Sheet
+    sheet: prism.Sheet
 }
 
 struct Texts.Read {
     key: str
     source: str
     kept: bool = true
-    page: wlkr_ui.Reading
+    page: prism.Reading
 }
 
 priv fn same_lines(text: str, sent: str) -> bool { if sent.contains("\r") { text == unix_lines(sent) } else { text == sent } }
 
-fn Texts.none(t: wlkr_ui.Texts) -> bool { t.sheets.is_empty() && t.readings.is_empty() }
+fn Texts.none(t: prism.Texts) -> bool { t.sheets.is_empty() && t.readings.is_empty() }
 
-fn Texts.sheet(t: wlkr_ui.Texts, key: str) -> Option<u64> { t.sheets.find_index({ x => x.key == key }) }
+fn Texts.sheet(t: prism.Texts, key: str) -> Option<u64> { t.sheets.find_index({ x => x.key == key }) }
 
-fn Texts.reading(t: wlkr_ui.Texts, key: str) -> Option<u64> { t.readings.find_index({ x => x.key == key }) }
+fn Texts.reading(t: prism.Texts, key: str) -> Option<u64> { t.readings.find_index({ x => x.key == key }) }
 
-fn Texts.role(t: wlkr_ui.Texts, key: str) -> Option<str> {
+fn Texts.role(t: prism.Texts, key: str) -> Option<str> {
     if t.sheet(key) is .Some(_) { .Some("field") } else if t.reading(key) is .Some(_) { .Some("text") } else { .None }
 }
 
-priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, document: str, text: str, locked: bool, grows: bool) needs { ui.WindowHost } {
-    if t.sheet(key) is .None { t.sheets.push(wlkr_ui.Texts.Written { key: key.clone(), sent: "", sheet: wlkr_ui.Sheet {} }) }
+priv fn Texts.write(mut t: prism.Texts, key: str, document: str, text: str, locked: bool, grows: bool) needs { ui.WindowHost } {
+    if t.sheet(key) is .None { t.sheets.push(prism.Texts.Written { key: key.clone(), sent: "", sheet: prism.Sheet {} }) }
     let i = t.sheet(key) ?? 0
     let fresh = t.sheets[i].sheet.rev == 0 || t.sheets[i].document != document
     t.sheets[i].kept = true
@@ -55,22 +55,22 @@ priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, document: str, text: str, lo
     if fresh { t.sheets[i].sheet.fill(text) } else if first { t.sheets[i].sheet.start(text) } else { t.sheets[i].sheet.swap(text) }
 }
 
-priv fn Texts.read(mut t: wlkr_ui.Texts, key: str, source: str) -> u64 {
+priv fn Texts.read(mut t: prism.Texts, key: str, source: str) -> u64 {
     if t.reading(key) is .Some(i) && t.readings[i].source == source {
         t.readings[i].kept = true
         return i
     }
     t.readings.retain { x => x.key != key }
-    t.readings.push(wlkr_ui.Texts.Read { key: key.clone(), source: source.clone(), page: Reading.parse(key, source) })
+    t.readings.push(prism.Texts.Read { key: key.clone(), source: source.clone(), page: Reading.parse(key, source) })
     t.readings.len() - 1
 }
 
-priv fn piece_of(key: str, name: str, chosen: bool) -> wlkr_ui.Part { Part.new("$key.$name", "").in_group(key.clone(), chosen) }
+priv fn piece_of(key: str, name: str, chosen: bool) -> prism.Part { Part.new("$key.$name", "").in_group(key.clone(), chosen) }
 
-priv fn Texts.meet(mut t: wlkr_ui.Texts, move parts: Vec<wlkr_ui.Part>) -> Vec<wlkr_ui.Part> needs { ui.WindowHost } {
-    let out: Vec<wlkr_ui.Part> = []
+priv fn Texts.meet(mut t: prism.Texts, move parts: Vec<prism.Part>) -> Vec<prism.Part> needs { ui.WindowHost } {
+    let out: Vec<prism.Part> = []
     for p in move parts {
-        let more: Vec<wlkr_ui.Part> = []
+        let more: Vec<prism.Part> = []
         let group = p.group.clone()
         match p.holds {
             .Nothing => {}
@@ -87,26 +87,26 @@ priv fn Texts.meet(mut t: wlkr_ui.Texts, move parts: Vec<wlkr_ui.Part>) -> Vec<w
             .Choice { at, of } => for item in of { more.push(piece_of(p.key, item.key, item.key == at)) }
         }
         let chosen = p.chosen || p.holds is .Number { .. }
-        out.push(wlkr_ui.Part { group: move group, chosen, ..p })
+        out.push(prism.Part { group: move group, chosen, ..p })
         for x in move more { out.push(move x) }
     }
     out
 }
 
-fn Desk.meet_texts(mut d: wlkr_ui.Desk, mut win: wlkr_ui.Window) needs { ui.WindowHost } {
+fn Desk.meet_texts(mut d: prism.Desk, mut win: prism.Window) needs { ui.WindowHost } {
     for i in 0..d.live.frame.texts.sheets.len() { d.live.frame.texts.sheets[i].kept = false }
     for i in 0..d.live.frame.texts.readings.len() { d.live.frame.texts.readings[i].kept = false }
     for i in 0..win.tabs.len() {
         let .Some(page) = std.mem.take(mut win.tabs[i].page) else { continue }
         let (wide, fills) = (page.wide, page.fills)
-        win.tabs[i].page = .Some(wlkr_ui.Page { parts: d.live.frame.texts.meet(page.parts), wide, fills })
+        win.tabs[i].page = .Some(prism.Page { parts: d.live.frame.texts.meet(page.parts), wide, fills })
     }
-    if std.mem.take(mut win.over) is .Some(o) { win.over = .Some(wlkr_ui.Over { parts: d.live.frame.texts.meet(o.parts), ..o }) }
+    if std.mem.take(mut win.over) is .Some(o) { win.over = .Some(prism.Over { parts: d.live.frame.texts.meet(o.parts), ..o }) }
     d.live.frame.texts.sheets.retain { x => x.kept }
     d.live.frame.texts.readings.retain { x => x.kept }
 }
 
-priv fn Desk.shown_texts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Named> {
+priv fn Desk.shown_texts(d: prism.Desk) -> Vec<prism.Named> {
     let f = d.live.frame
     let keys: Vec<str> = []
     for x in f.texts.sheets { keys.push(x.key.clone()) }
@@ -119,19 +119,19 @@ priv fn Desk.shown_texts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Named> {
     out
 }
 
-priv fn Desk.holds_text(d: wlkr_ui.Desk, held: ui.Id, key: str) -> bool {
+priv fn Desk.holds_text(d: prism.Desk, held: ui.Id, key: str) -> bool {
     if held.is_none() { return false }
     d.shown_texts().any({ x => x.id == held && x.key == key })
 }
 
-priv fn Desk.inset(d: wlkr_ui.Desk, key: str) -> f32 {
+priv fn Desk.inset(d: prism.Desk, key: str) -> f32 {
     let f = d.live.frame
     if d.live.win.over is .Some(o) && !o.under.is_empty() && f.anchor.h > 0.0 && o.parts.any({ p => p.key == key }) { f.theme.prism.space_2 } else { 0.0 }
 }
 
-fn note_edge(t: wlkr_ui.Theme) -> f32 { (t.prism.control_h_sm - std.f32.round(t.prism.text_md * t.native.leading)) / 2.0 }
+fn note_edge(t: prism.Theme) -> f32 { (t.prism.control_h_sm - std.f32.round(t.prism.text_md * t.native.leading)) / 2.0 }
 
-fn Desk.fit_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+fn Desk.fit_texts(mut d: prism.Desk) -> bool needs { ui.WindowHost } {
     let t = d.live.frame.theme.clone()
     let again = false
     for x in d.shown_texts() {
@@ -145,7 +145,7 @@ fn Desk.fit_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
         let grows = d.live.frame.texts.sheets[i].sheet.grows
         let size = if grows { t.prism.text_md } else { t.native.editor_text }
         let top = if grows { note_edge(t) } else { t.prism.space_3 }
-        let look = wlkr_ui.Sheet.Face { size, tab: t.prism.space_8, line: std.f32.round(size * t.native.leading), caret_w: t.prism.focus_width, left, top }
+        let look = prism.Sheet.Face { size, tab: t.prism.space_8, line: std.f32.round(size * t.native.leading), caret_w: t.prism.focus_width, left, top }
         let tall = if grows { 0.0 } else { ui.nonneg_f32(r.h - 2.0 * top) }
         if d.live.frame.texts.sheets[i].sheet.fit(d.sh.host_handle(), look, wide, tall) { again = true }
     }
@@ -153,14 +153,14 @@ fn Desk.fit_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
     again
 }
 
-fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { ui.WindowHost } {
+fn Desk.write(mut d: prism.Desk, key: str, e: prism.Input) -> bool needs { ui.WindowHost } {
     let real = d.by_hand()
     d.live.frame.texts.clip.real = real
     d.live.frame.texts.clip.host = d.sh.host_handle()
-    let clip = std.mem.replace(mut d.live.frame.texts.clip, wlkr_ui.Clip {})
+    let clip = std.mem.replace(mut d.live.frame.texts.clip, prism.Clip {})
     let known = true
     if d.live.frame.texts.reading(key) is .Some(i) {
-        if d.live.frame.texts.readings[i].page.take(e, mut clip) is .Some(to) { d.live.changes.push(wlkr_ui.Change { key: key.clone(), value: .Pick(to) }) }
+        if d.live.frame.texts.readings[i].page.take(e, mut clip) is .Some(to) { d.live.changes.push(prism.Change { key: key.clone(), value: .Pick(to) }) }
     } else if d.live.frame.texts.sheet(key) is .Some(i) {
         if d.live.frame.texts.sheets[i].sheet.take(e, mut clip) { d.live.frame.texts.follow = key.clone() }
         let s = d.live.frame.texts.sheets[i]
@@ -168,7 +168,7 @@ fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { u
             let text = s.sheet.text.clone()
             d.live.frame.texts.sheets[i].sent = text.clone()
             d.live.frame.texts.sheets[i].given = false
-            d.live.changes.push(wlkr_ui.Change { key: key.clone(), value: .Text(move text) })
+            d.live.changes.push(prism.Change { key: key.clone(), value: .Text(move text) })
         }
     } else { known = false }
     for x in std.mem.take(mut clip.would) { d.would.push(x.clone()) }
@@ -179,7 +179,7 @@ fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { u
     true
 }
 
-fn Desk.mind_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+fn Desk.mind_texts(mut d: prism.Desk) -> bool needs { ui.WindowHost } {
     let held = d.w.focused()
     let now: Option<(u64, ui.Rect)> = .None
     for i in 0..d.live.frame.texts.sheets.len() {
@@ -210,7 +210,7 @@ fn Desk.mind_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
     true
 }
 
-priv fn Desk.keep_seen(mut d: wlkr_ui.Desk, id: ui.Id, at: ui.Rect) -> bool {
+priv fn Desk.keep_seen(mut d: prism.Desk, id: ui.Id, at: ui.Rect) -> bool {
     let page = holder(d.w, id)
     if page.is_none() { return false }
     let .Some(range) = d.w.scroll_range_of(page) else { return false }
@@ -222,7 +222,7 @@ priv fn Desk.keep_seen(mut d: wlkr_ui.Desk, id: ui.Id, at: ui.Rect) -> bool {
     true
 }
 
-pub fn editor(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
+pub fn editor(p: prism.Pen, key: str, mut v: ui.View<prism.Event>) {
     let .Some(at) = p.part(key) else { return }
     let .Some(i) = p.f.texts.sheet(key) else { return }
     let .Editor { hint, locked, grows, .. } = p.parts[at].holds else { return }
@@ -247,14 +247,14 @@ pub fn editor(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
         v.col(key, ui.Box { w: .Fill, h, style: clip }) { mut v =>
             p.f.texts.sheets[i].sheet.paint(held, hint, s.content_primary, t.quiet(seen), t.picked(seen), s.focus_ring, mut v)
         }
-        v.on_input { move e => if p.f.texts.sheets[i].sheet.wants(e) { .Send(.Raw(wlkr_ui.Change { key: key.clone(), value: .Input(input_of(e)) })) } else { .Pass } }
-        if grows { v.on_key(.Enter, ui.Mods {}, .Done(wlkr_ui.Change { key: key.clone(), value: .Pressed })) }
+        v.on_input { move e => if p.f.texts.sheets[i].sheet.wants(e) { .Send(.Raw(prism.Change { key: key.clone(), value: .Input(input_of(e)) })) } else { .Pass } }
+        if grows { v.on_key(.Enter, ui.Mods {}, .Done(prism.Change { key: key.clone(), value: .Pressed })) }
         v.describe_label(p.parts[at].label)
         v.describe(if locked { ui.READ_ONLY } else { 0 }, p.f.texts.sheets[i].sheet.text)
     }
 }
 
-pub fn reader(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
+pub fn reader(p: prism.Pen, key: str, mut v: ui.View<prism.Event>) {
     let .Some(at) = p.part(key) else { return }
     let .Some(i) = p.f.texts.reading(key) else { return }
     let t = p.theme
@@ -285,7 +285,7 @@ pub fn reader(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
             }
         }
     }
-    v.on_input { move e => if p.f.texts.readings[i].page.wants(e) { .Send(.Raw(wlkr_ui.Change { key: key.clone(), value: .Input(input_of(e)) })) } else { .Pass } }
+    v.on_input { move e => if p.f.texts.readings[i].page.wants(e) { .Send(.Raw(prism.Change { key: key.clone(), value: .Input(input_of(e)) })) } else { .Pass } }
     v.describe_label(p.parts[at].label)
     v.describe(ui.READ_ONLY, p.f.texts.readings[i].page.text)
 }

@@ -1,4 +1,4 @@
-# wlkr-blood-ui
+# Prism macOS
 
 The window every WLKR.SI Mac app starts from, in [Blood](https://github.com/anomalyco/blood) and its native UI. A side rail with search and tabs, pages of settings or pages an app draws itself, light and dark, all of it reachable by keyboard and by command.
 
@@ -22,8 +22,8 @@ Package {
     toolchain: "0.0.28"
     deps: [
         Dep {
-            name: "wlkr_ui"
-            source: .Git { url: "https://github.com/wlkr-si/wlkr-blood-ui.git", branch: "main", path: "pkg/wlkr_ui" }
+            name: "prism"
+            source: .Git { url: "https://github.com/wlkr-si/prism.git", branch: "main", path: "desktop/pkg/prism" }
             allow_ffi: true
             caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio]
         }
@@ -39,28 +39,28 @@ namespace tiny
 
 pub struct State { login: bool = true }
 
-fn describe(s: State) -> wlkr_ui.Window {
-    wlkr_ui.Window { name: "Tiny", version: "0.0.0-alpha", icon: "icon.png", tabs: [
-        wlkr_ui.Tab { key: "general", label: "General", icon: "gearshape", sections: [
-            wlkr_ui.Section { rows: [wlkr_ui.Row.switch("login", "Open at login", s.login)] }
+fn describe(s: State) -> prism.Window {
+    prism.Window { name: "Tiny", version: "0.0.0-alpha", icon: "icon.png", tabs: [
+        prism.Tab { key: "general", label: "General", icon: "gearshape", sections: [
+            prism.Section { rows: [prism.Row.switch("login", "Open at login", s.login)] }
         ] }
     ] }
 }
 
-fn change(mut s: State, move c: wlkr_ui.Change) {
+fn change(mut s: State, move c: prism.Change) {
     if c.key == "login" && c.value is .On(on) { s.login = on }
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
-        wlkr_ui.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
+    provide { ui.WindowHost, prism.Mac, std.sys.Host } {
+        prism.main(State {}, |s| describe(s), |mut s, move c| change(mut s, move c))
     }
 }
 ```
 
-`change` can read and write files or call anything else its `main` provides. End a `match` on what a change holds with `_ => {}`, because later versions add values. An app with commands of its own handles those first and leaves the rest to `wlkr_ui.main`.
+`change` can read and write files or call anything else its `main` provides. End a `match` on what a change holds with `_ => {}`, because later versions add values. An app with commands of its own handles those first and leaves the rest to `prism.main`.
 
-The app runs from inside a bundle. Its `Resources` folder holds the three Geist files and `GeistMono-Regular.ttf`, copied from `pkg/wlkr_ui/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
+The app runs from inside a bundle. Its `Resources` folder holds the three Geist files and `GeistMono-Regular.ttf`, copied from `pkg/prism/fonts` here into the app, and the icon as a PNG. [tools/demo](tools/demo) makes one.
 
 The foot of the rail shows the app's icon, name and version over the WLKR.SI name, which the package draws itself.
 
@@ -68,23 +68,23 @@ A row's key is its name for people and agents, so keep it short, plain and uniqu
 
 ## Draw a page of your own
 
-A tab can hold a page the app draws with `ui.View`. `wlkr_ui.run` takes the place of `wlkr_ui.main` and adds two things: a `draw`, and a list of wishes that `change` may fill.
+A tab can hold a page the app draws with `ui.View`. `prism.run` takes the place of `prism.main` and adds two things: a `draw`, and a list of wishes that `change` may fill.
 
 ```blood
 namespace tally
 
 pub struct State { count: u64 = 0, system: str = "" }
 
-fn describe(s: State) -> wlkr_ui.Window {
-    wlkr_ui.Window { name: "Tally", version: "0.0.0-alpha", icon: "icon.png", waiting: s.system.is_empty(), tabs: [
-        wlkr_ui.Tab.own("tally", "Tally", "number", wlkr_ui.Page { parts: [
-            wlkr_ui.Part.new("system", "Your macOS").with_also("version")
-            wlkr_ui.Part.new("add", "Add one").with_also("count")
+fn describe(s: State) -> prism.Window {
+    prism.Window { name: "Tally", version: "0.0.0-alpha", icon: "icon.png", waiting: s.system.is_empty(), tabs: [
+        prism.Tab.own("tally", "Tally", "number", prism.Page { parts: [
+            prism.Part.new("system", "Your macOS").with_also("version")
+            prism.Part.new("add", "Add one").with_also("count")
         ] })
     ] }
 }
 
-fn change(mut s: State, move c: wlkr_ui.Change, mut wishes: Vec<wlkr_ui.Wish>) {
+fn change(mut s: State, move c: prism.Change, mut wishes: Vec<prism.Wish>) {
     match c.value {
         .Tab(_) => wishes.push(.Run { tag: "system", program: "/usr/bin/sw_vers", args: ["-productVersion"], within_ms: 5_000 })
         .News(news) => s.system = if news is .Ended { out, .. } { "macOS ${out.trim()}" } else { "Not known" }
@@ -93,19 +93,19 @@ fn change(mut s: State, move c: wlkr_ui.Change, mut wishes: Vec<wlkr_ui.Wish>) {
     }
 }
 
-fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+fn draw(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
     let q = p.theme.prism
     v.col("page", ui.Box { gap: q.space_4 }) { mut v =>
-        wlkr_ui.heading(p, "system", s.system, mut v)
-        let ink = v.style(wlkr_ui.words(wlkr_ui.REGULAR, q.text_md, p.theme.soft(p.under)))
+        prism.heading(p, "system", s.system, mut v)
+        let ink = v.style(prism.words(prism.REGULAR, q.text_md, p.theme.soft(p.under)))
         v.text("count", "${s.count} so far", ink)
-        wlkr_ui.button(p, "add", "Add one", .Primary, true, mut v)
+        prism.button(p, "add", "Add one", .Primary, true, mut v)
     }
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
-        wlkr_ui.run(State {}, |s| describe(s), |mut s, move c, mut wishes| change(mut s, move c, mut wishes), |s, p, mut v| draw(s, p, mut v))
+    provide { ui.WindowHost, prism.Mac, std.sys.Host } {
+        prism.run(State {}, |s| describe(s), |mut s, move c, mut wishes| change(mut s, move c, mut wishes), |s, p, mut v| draw(s, p, mut v))
     }
 }
 ```
@@ -114,7 +114,7 @@ The package keeps everything around the page: the rail, the header, scrolling, f
 
 - **Parts.** List everything a person can press, type in or land on, in Tab order, and draw it as a node with the same key. Give each key once: of two alike, only the first is reached. From that list come the names for commands, Tab, search by label and other words, and what `status --json` shows. A part with no label stays out of search. `in_group` makes arrows move inside a group that Tab enters once.
 - **The pen.** `p.at` is the tab's key, or the key of what is over the page. `p.theme` has the colours and sizes, `p.under` the colour behind, and `p.room` the space there is.
-- **Pieces.** `button`, `icon_button`, `field`, `press_row`, `heading`, `paragraph`, `wraps`, `line`, `dot`, `figure`, `trend`, `meter`, `head`, `cell` and `copies` come drawn. [DESIGN.md](DESIGN.md) says when to use which. For a part of your own, send its change with `v.on_click(wlkr_ui.say(key, .Pressed))`, ask `p.lit` whether to draw the ring and `ring` to draw it. `drags` sends where it was dragged. `listens` sends every key, press and wheel turn as it comes, with typed letters always as text.
+- **Pieces.** `button`, `icon_button`, `field`, `press_row`, `heading`, `paragraph`, `wraps`, `line`, `dot`, `figure`, `trend`, `meter`, `head`, `cell` and `copies` come drawn. [DESIGN.md](DESIGN.md) says when to use which. For a part of your own, send its change with `v.on_click(prism.say(key, .Pressed))`, ask `p.lit` whether to draw the ring and `ring` to draw it. `drags` sends where it was dragged. `listens` sends every key, press and wheel turn as it comes, with typed letters always as text.
 - **Changes.** They arrive in `change` as they do from settings: `.Pressed`, `.Text`, `.Drag`, `.Input`, `.Closed` when what is over the page should go, and `.Tab` when a tab opens, the first one at the start included.
 - **The rest of the window.** `Page { wide: true }` gives a wider column, and `fills: true` the full height with no scrolling. `Window` takes a `size`, an `aside` for the right end of the header (a tab can have its own), a `notice` with up to two actions, one thing `over` the page, under a part or in the middle, and `shortcuts`. ⌘W always closes the window.
 
@@ -123,21 +123,21 @@ The package keeps everything around the page: the rail, the header, scrolling, f
 Some parts hold something. Say what in the description, then draw them by key.
 
 ```blood
-wlkr_ui.Page { parts: [
-    wlkr_ui.Part.editor("rule", "The rule", s.rule).with_hint("What to do, and when").locked(s.saving)
-    wlkr_ui.Part.note("note", "Note", s.note).with_hint("Good for anything")
-    wlkr_ui.Part.reader("guide", "The guide", s.markdown)
-    wlkr_ui.Part.number("cups", "Cups at once", s.cups, 1, 12)
-    wlkr_ui.Part.choice("span", "How far back", s.span, [wlkr_ui.Item.new("hour", "1 hour"), wlkr_ui.Item.new("day", "24 hours")])
+prism.Page { parts: [
+    prism.Part.editor("rule", "The rule", s.rule).with_hint("What to do, and when").locked(s.saving)
+    prism.Part.note("note", "Note", s.note).with_hint("Good for anything")
+    prism.Part.reader("guide", "The guide", s.markdown)
+    prism.Part.number("cups", "Cups at once", s.cups, 1, 12)
+    prism.Part.choice("span", "How far back", s.span, [prism.Item.new("hour", "1 hour"), prism.Item.new("day", "24 hours")])
 ] }
 ```
 
 ```blood
-wlkr_ui.one_of(p, "span", mut v)
-wlkr_ui.number(p, "cups", mut v)
-wlkr_ui.editor(p, "note", mut v)
-v.col("tall", ui.Box { h: .Fixed { pt: tall } }) { mut v => wlkr_ui.editor(p, "rule", mut v) }
-wlkr_ui.reader(p, "guide", mut v)
+prism.one_of(p, "span", mut v)
+prism.number(p, "cups", mut v)
+prism.editor(p, "note", mut v)
+v.col("tall", ui.Box { h: .Fixed { pt: tall } }) { mut v => prism.editor(p, "rule", mut v) }
+prism.reader(p, "guide", mut v)
 ```
 
 | Part | Draw it with | What `change` hears |
@@ -180,17 +180,17 @@ When a command takes the step, nothing is copied, opened, chosen, closed or quit
 
 ## Live in the menu bar
 
-An app can go on after its window closes, with a figure in the menu bar and a menu under it. It uses `wlkr_ui.run` and says so in its description:
+An app can go on after its window closes, with a figure in the menu bar and a menu under it. It uses `prism.run` and says so in its description:
 
 ```blood
-wlkr_ui.Window {
+prism.Window {
     lives_on: s.keep
-    figure: .Some(wlkr_ui.MenuFigure { picture: FIGURE, tip: "3 chores left", menu: [
-        wlkr_ui.MenuLine.words("left", "3 chores left")
-        wlkr_ui.MenuLine.new("next", "Water the plant")
-        wlkr_ui.MenuLine.gap("end")
-        wlkr_ui.MenuLine.new("open", "Open Tally")
-        wlkr_ui.MenuLine.new("quit", "Quit")
+    figure: .Some(prism.MenuFigure { picture: FIGURE, tip: "3 chores left", menu: [
+        prism.MenuLine.words("left", "3 chores left")
+        prism.MenuLine.new("next", "Water the plant")
+        prism.MenuLine.gap("end")
+        prism.MenuLine.new("open", "Open Tally")
+        prism.MenuLine.new("quit", "Quit")
     ] })
     ..
 }
@@ -298,7 +298,7 @@ tools/knobs tokens --json pick:login knob:duration_fast=300ms
 - Copy gives the changed tokens as text for `tokens.ts` or `native.blood`. A Prism token belongs to [wlkr/ui](https://github.com/wlkr-si/ui), so its change is a proposal.
 - Control Option Command K hides and shows the panel.
 
-An app gets the panel from a second `main` that calls `wlkr_knobs.main` where the first calls `wlkr_ui.main`, or `wlkr_knobs.run` for `wlkr_ui.run`. See [demo/knobs.blood](demo/knobs.blood).
+An app gets the panel from a second `main` that calls `prism_knobs.main` where the first calls `prism.main`, or `prism_knobs.run` for `prism.run`. See [demo/knobs.blood](demo/knobs.blood).
 
 ## Check the window
 
@@ -317,14 +317,14 @@ It draws each tab, row, menu and search, hovered, focused and typed into, small 
 - any part in the description with nothing drawn behind it
 - any name that two things have, at once or on two tabs
 
-It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`, or `wlkr_check.run` with `draw` as well. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away. `--split` runs four of it at once, so use it when they would not write to the same place.
+It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `prism_check.main` with a fresh state, `describe` and `change`, or `prism_check.run` with `draw` as well. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away. `--split` runs four of it at once, so use it when they would not write to the same place.
 
 ## Look after it
 
 How it should look, and why, is in [DESIGN.md](DESIGN.md).
 
 ```sh
-node tools/tokens.mjs    # regenerate pkg/wlkr_ui/tokens.blood from Prism, with wlkr/ui checked out in ../ui
+node tools/tokens.mjs    # regenerate pkg/prism/tokens.blood from ../values/tokens.ts, run inside desktop/
 node tools/check.mjs     # no raw colours, sizes or timings in the code
 node tools/check.mjs ../my-app/window                    # the same for an app's own files or folders
 blood check && blood lint
@@ -347,7 +347,7 @@ The Blood version is pinned in `workspace.blood`.
 - The figure's menu opens on a click, not when the pointer slides over from the menu beside it, and it has no ticks, pictures or menus within it.
 - VoiceOver has labels to read, but nobody has tried the window with it.
 
-Found something wrong? [Open an issue](https://github.com/wlkr-si/wlkr-blood-ui/issues).
+Found something wrong? [Open an issue](https://github.com/wlkr-si/prism/issues).
 
 ## Borrowed
 

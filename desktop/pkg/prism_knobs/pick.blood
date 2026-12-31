@@ -1,6 +1,6 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
-fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+fn picking(k: prism_knobs.Knobs, l: prism.Live, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let wide = v.vp().w - l.frame.room
     let cover = v.style(ui.Style { overlay: true })
@@ -28,7 +28,7 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
                 let line = v.style(ui.Style { overlay: true, blocks_input: false, radius: round, border_w: p.focus_width, border: .Some(p.focus_ring) })
                 v.rect("line", ui.Box { w: .Fixed { pt: across }, h: .Fixed { pt: down }, style: line })
             }
-            let face = wlkr_ui.font(wlkr_ui.MEDIUM, p.text_xs)
+            let face = prism.font(prism.MEDIUM, p.text_xs)
             let tag_w = std.f32.ceil(v.measure_text(a.name, face)) + 2.0 * p.space_2
             let tag_h = p.space_5
             let above = top - p.space_1 - tag_h
@@ -40,7 +40,7 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
                 v.decorative()
                 let tag = v.style(ui.Style { overlay: true, blocks_input: false, bg: .Some(p.action_primary), radius: p.radius_sm, pad: ui.Insets.xy(p.space_2, 0.0) })
                 v.row("tag", ui.Box { w: .Fixed { pt: tag_w }, h: .Fixed { pt: tag_h }, align: .Center, style: tag }) { mut v =>
-                    let words = v.style(wlkr_ui.words(wlkr_ui.MEDIUM, p.text_xs, p.action_primary_ink))
+                    let words = v.style(prism.words(prism.MEDIUM, p.text_xs, p.action_primary_ink))
                     v.text("name", a.name, words)
                 }
             }
@@ -48,40 +48,40 @@ fn picking(k: wlkr_knobs.Knobs, l: wlkr_ui.Live, t: wlkr_ui.Theme, mut v: ui.Vie
     }
 }
 
-fn aimed(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, x: f32, y: f32) -> Option<wlkr_knobs.Aim> {
+fn aimed(l: prism.Live, scene: ui.Scene<prism.Event>, x: f32, y: f32) -> Option<prism_knobs.Aim> {
     if x >= l.frame.view.w - l.frame.room { return .None }
-    let best: Option<wlkr_knobs.Aim> = .None
+    let best: Option<prism_knobs.Aim> = .None
     let least = std.f32.INFINITY
     for part in parts(l) {
         let .Some(r) = scene.rect_of(part.id) else { continue }
         if x < r.x || x >= r.right() || y < r.y || y >= r.bottom() || r.w * r.h >= least { continue }
         if !shows(l, scene, part.id, y) { continue }
         least = r.w * r.h
-        best = .Some(wlkr_knobs.Aim { id: part.id, name: part.name.clone(), rect: r, radius: corner_of(scene, part.id, r) })
+        best = .Some(prism_knobs.Aim { id: part.id, name: part.name.clone(), rect: r, radius: corner_of(scene, part.id, r) })
     }
     best
 }
 
-priv fn corner_of(scene: ui.Scene<wlkr_ui.Event>, id: ui.Id, r: ui.Rect) -> f32 {
+priv fn corner_of(scene: ui.Scene<prism.Event>, id: ui.Id, r: ui.Rect) -> f32 {
     let decl = scene.slab.v.decl
     let .Some(at) = decl.find(id) else { return 0.0 }
     let radii = ui.engine.resolve_corner_radii(decl.style_of(at.to_u64()), r)
     std.num.min(radii[0], std.num.min(r.w, r.h) / 2.0)
 }
 
-priv fn shows(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, id: ui.Id, y: f32) -> bool {
-    for list in [wlkr_ui.page_id(l.win, l.frame.tab), wlkr_ui.result_list(), wlkr_ui.menu_list(), wlkr_ui.over_list()] {
-        if wlkr_ui.within(scene, id, list) && scene.rect_of(list) is .Some(r) && (y < r.y || y >= r.bottom()) { return false }
+priv fn shows(l: prism.Live, scene: ui.Scene<prism.Event>, id: ui.Id, y: f32) -> bool {
+    for list in [prism.page_id(l.win, l.frame.tab), prism.result_list(), prism.menu_list(), prism.over_list()] {
+        if prism.within(scene, id, list) && scene.rect_of(list) is .Some(r) && (y < r.y || y >= r.bottom()) { return false }
     }
     true
 }
 
-fn spot_of(l: wlkr_ui.Live, scene: ui.Scene<wlkr_ui.Event>, name: str) -> Option<(f32, f32)> {
+fn spot_of(l: prism.Live, scene: ui.Scene<prism.Event>, name: str) -> Option<(f32, f32)> {
     for part in parts(l) {
         if part.name != name { continue }
         let whole = scene.rect_of(part.id)?
         let r = ui.Rect.new(whole.x, whole.y, std.num.min(whole.w, l.frame.view.w - l.frame.room - whole.x), whole.h)
-        let in_a_bit = wlkr_ui.Prism.light().space_1
+        let in_a_bit = prism.Values.light().space_1
         for spot in [(r.x + r.w / 2.0, r.bottom() - in_a_bit), (r.right() - in_a_bit, r.y + r.h / 2.0)] {
             if aimed(l, scene, spot.0, spot.1) is .Some(a) && a.id == part.id { return .Some(spot) }
         }

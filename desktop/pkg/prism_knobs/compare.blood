@@ -1,4 +1,4 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
 @derive(Copy, Eq)
 pub enum Pass { Every, Rest, Posed, Moving }
@@ -10,7 +10,7 @@ pub struct Told {
     pub saw: Vec<u64>
 }
 
-fn Stage.wanted(s: wlkr_knobs.Stage, at: u64, left: Vec<u64>, pass: wlkr_knobs.Pass) -> bool {
+fn Stage.wanted(s: prism_knobs.Stage, at: u64, left: Vec<u64>, pass: prism_knobs.Pass) -> bool {
     let fits = match pass {
         .Every => s.poses[at].lands.is_none()
         .Rest => at == 0
@@ -22,7 +22,7 @@ fn Stage.wanted(s: wlkr_knobs.Stage, at: u64, left: Vec<u64>, pass: wlkr_knobs.P
     false
 }
 
-fn Stage.look(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bool, users: Vec<u64>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<Vec<u64>> {
+fn Stage.look(mut s: prism_knobs.Stage, at: u64, theme: prism.Theme, moving: bool, users: Vec<u64>, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> Vec<Vec<u64>> {
     if s.poses[at].lands.is_some() {
         s.drawn += PROBE
         let due = s.timer(at, theme, page)
@@ -32,7 +32,7 @@ fn Stage.look(mut s: wlkr_knobs.Stage, at: u64, theme: wlkr_ui.Theme, moving: bo
     [s.seen(i, at) for i in users]
 }
 
-fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, mut told: Vec<wlkr_knobs.Told>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+fn Stage.known(mut s: prism_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, mut told: Vec<prism_knobs.Told>, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
     let missing: Vec<u64> = []
     for i in users {
         let have = false
@@ -41,16 +41,16 @@ fn Stage.known(mut s: wlkr_knobs.Stage, at: u64, moving: bool, users: Vec<u64>, 
     }
     if missing.is_empty() { return }
     let prints = s.look(at, s.theme.clone(), moving, missing, page)
-    for i in 0..missing.len() { told.push(wlkr_knobs.Told { at, moving, seeker: missing[i], saw: prints[i].clone() }) }
+    for i in 0..missing.len() { told.push(prism_knobs.Told { at, moving, seeker: missing[i], saw: prints[i].clone() }) }
 }
 
-fn Stage.most(s: wlkr_knobs.Stage, group: Vec<u64>) -> u64 {
+fn Stage.most(s: prism_knobs.Stage, group: Vec<u64>) -> u64 {
     let out: u64 = 0
     for at in group { out = std.num.max(out, turns(at, worth(s.theme, at))) }
     out
 }
 
-fn Stage.changed(mut s: wlkr_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: wlkr_knobs.Pass, from: u64, upto: u64, mut told: Vec<wlkr_knobs.Told>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<u64> {
+fn Stage.changed(mut s: prism_knobs.Stage, group: Vec<u64>, turn: u64, asked: Vec<u64>, pass: prism_knobs.Pass, from: u64, upto: u64, mut told: Vec<prism_knobs.Told>, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> Vec<u64> {
     let theme = s.theme.clone()
     for token in group { put(mut theme, token, nudged(token, worth(s.theme, token), turn)) }
     let moving = pass == .Moving

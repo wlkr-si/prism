@@ -78,53 +78,53 @@ fn State.none(s: State) -> bool { s.fill == "none" }
 
 fn State.words(s: State, usual: str) -> str { if s.none() { "" } else if s.long() { LONG } else { usual.clone() } }
 
-fn item(key: str, label: str) -> wlkr_ui.Item { wlkr_ui.Item.new(key.clone(), label.clone()) }
+fn item(key: str, label: str) -> prism.Item { prism.Item.new(key.clone(), label.clone()) }
 
-fn State.parts(s: State) -> wlkr_ui.Tab {
-    wlkr_ui.Tab.own("parts", "Parts", "square.stack.3d.up", wlkr_ui.Page { wide: true, parts: [
-        wlkr_ui.Part.choice("fill", "What is in them", s.fill, [item("usual", "Usual"), item("long", "Long"), item("none", "Nothing")])
-        wlkr_ui.Part.choice("span", "How far back", s.span, [item("hour", "1 hour"), item("day", "6 hours"), item("week", "24 hours")])
-        wlkr_ui.Part.new("kettle", "Kettle")
-        wlkr_ui.Part.new("naps", "Naps")
-        wlkr_ui.Part.new("crumbs", "Crumbs")
-        wlkr_ui.Part.new("quiet", "Quiet left")
-        wlkr_ui.Part.number("cups", "Cups at once", s.cups, 1, 12)
-        wlkr_ui.Part.choice("load", "When to mention it", s.load, [item("always", "Always"), item("asked", "When asked"), item("never", "Never")])
-        wlkr_ui.Part.new("more", "More")
-        wlkr_ui.Part.new("less", "Less")
-        wlkr_ui.Part.new("copy-gate", "Where the gate is")
-        wlkr_ui.Part.new("ask", "Ask the house")
-        wlkr_ui.Part.note("blank", "First note", s.first).with_hint("Good for anything")
-        wlkr_ui.Part.note("second", "Second note", s.words(s.second)).with_hint("Good for anything").locked(s.locked)
-        wlkr_ui.Part.editor("rule", "The rule", s.words(s.rule)).with_hint("What to do, and when").locked(s.locked)
-        wlkr_ui.Part.new("theirs", "Use theirs")
-        wlkr_ui.Part.new("lock", "Lock")
-        wlkr_ui.Part.reader("page", "The long way round", if s.none() { "" } else { PAGE })
+fn State.parts(s: State) -> prism.Tab {
+    prism.Tab.own("parts", "Parts", "square.stack.3d.up", prism.Page { wide: true, parts: [
+        prism.Part.choice("fill", "What is in them", s.fill, [item("usual", "Usual"), item("long", "Long"), item("none", "Nothing")])
+        prism.Part.choice("span", "How far back", s.span, [item("hour", "1 hour"), item("day", "6 hours"), item("week", "24 hours")])
+        prism.Part.new("kettle", "Kettle")
+        prism.Part.new("naps", "Naps")
+        prism.Part.new("crumbs", "Crumbs")
+        prism.Part.new("quiet", "Quiet left")
+        prism.Part.number("cups", "Cups at once", s.cups, 1, 12)
+        prism.Part.choice("load", "When to mention it", s.load, [item("always", "Always"), item("asked", "When asked"), item("never", "Never")])
+        prism.Part.new("more", "More")
+        prism.Part.new("less", "Less")
+        prism.Part.new("copy-gate", "Where the gate is")
+        prism.Part.new("ask", "Ask the house")
+        prism.Part.note("blank", "First note", s.first).with_hint("Good for anything")
+        prism.Part.note("second", "Second note", s.words(s.second)).with_hint("Good for anything").locked(s.locked)
+        prism.Part.editor("rule", "The rule", s.words(s.rule)).with_hint("What to do, and when").locked(s.locked)
+        prism.Part.new("theirs", "Use theirs")
+        prism.Part.new("lock", "Lock")
+        prism.Part.reader("page", "The long way round", if s.none() { "" } else { PAGE })
     ] })
 }
 
-fn State.write(s: State) -> wlkr_ui.Tab {
-    wlkr_ui.Tab.own("write", "Write", "square.and.pencil", wlkr_ui.Page { fills: true, parts: [
-        wlkr_ui.Part.new("title", "Title")
-        wlkr_ui.Part.editor("words", "Text", s.words(s.rule)).with_hint("What to do, and when")
-        wlkr_ui.Part.new("save", "Save")
+fn State.write(s: State) -> prism.Tab {
+    prism.Tab.own("write", "Write", "square.and.pencil", prism.Page { fills: true, parts: [
+        prism.Part.new("title", "Title")
+        prism.Part.editor("words", "Text", s.words(s.rule)).with_hint("What to do, and when")
+        prism.Part.new("save", "Save")
     ] })
 }
 
-pub fn describe(s: State) -> wlkr_ui.Window {
+pub fn describe(s: State) -> prism.Window {
     let w = demo.describe(s.app)
     w.tabs.push(s.parts())
     w.tabs.push(s.write())
-    if s.open { w.over = .Some(wlkr_ui.Over { key: "menu", label: "More", under: "more", parts: [
-        wlkr_ui.Part.choice("tier", "Tier", s.tier, [item("top", "Top"), item("middle", "Middle"), item("low", "Low")])
-        wlkr_ui.Part.note("remark", "Remark", s.remark).with_hint("Say something kind")
-        wlkr_ui.Part.new("up", "Move up")
-        wlkr_ui.Part.new("down", "Move down")
+    if s.open { w.over = .Some(prism.Over { key: "menu", label: "More", under: "more", parts: [
+        prism.Part.choice("tier", "Tier", s.tier, [item("top", "Top"), item("middle", "Middle"), item("low", "Low")])
+        prism.Part.note("remark", "Remark", s.remark).with_hint("Say something kind")
+        prism.Part.new("up", "Move up")
+        prism.Part.new("down", "Move down")
     ] }) }
     w
 }
 
-pub fn change(mut s: State, move c: wlkr_ui.Change, mut out: Vec<wlkr_ui.Wish>) {
+pub fn change(mut s: State, move c: prism.Change, mut out: Vec<prism.Wish>) {
     match c.key {
         "fill" => if c.value is .Pick(at) { s.fill = at.clone() }
         "span" => if c.value is .Pick(at) { s.span = at.clone() }
@@ -159,7 +159,7 @@ fn State.wave(s: State, which: u64) -> Vec<Option<f32>> {
     out
 }
 
-fn State.figures(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+fn State.figures(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
     let q = p.theme.prism
     let gap = q.space_6
     let cols: u64 = if p.room.w >= q.layout_sidebar_w * 2.0 * 2.0 { 4 } else { 2 }
@@ -173,8 +173,8 @@ fn State.figures(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
         while at < 4 {
             v.row_at("row", at, ui.Box { gap }) { mut v =>
                 for i in at..at + cols {
-                    let line = wlkr_ui.Trend { label: "${labels[i]} so far", says: values[i].clone(), points: s.wave(i) }
-                    wlkr_ui.figure(pen, wlkr_ui.Figure { key: keys[i].clone(), label: labels[i].clone(), value: if s.none() { "" } else { values[i].clone() }, note: s.words(notes[i]), trend: .Some(line) }, mut v)
+                    let line = prism.Trend { label: "${labels[i]} so far", says: values[i].clone(), points: s.wave(i) }
+                    prism.figure(pen, prism.Figure { key: keys[i].clone(), label: labels[i].clone(), value: if s.none() { "" } else { values[i].clone() }, note: s.words(notes[i]), trend: .Some(line) }, mut v)
                 }
             }
             at += cols
@@ -182,7 +182,7 @@ fn State.figures(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-fn State.table(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+fn State.table(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
     let q = p.theme.prism
     let n = p.theme.native
     let narrow: ui.Sizing = .Fixed { pt: q.space_16 }
@@ -190,89 +190,89 @@ fn State.table(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
     let counts: [str; 3] = ["11.1", "8.8", ""]
     let sizes: [str; 3] = ["1.1 kg", "888 g", "17 kg"]
     let shares: [u64; 3] = [54, 2, 0]
-    let moods: [wlkr_ui.Mood; 3] = [.Calm, .Busy, .Off]
+    let moods: [prism.Mood; 3] = [.Calm, .Busy, .Off]
     v.col("table", ui.Box {}) { mut v =>
         v.row("head", ui.Box { h: .Fixed { pt: q.control_h_md }, align: .Center, gap: q.space_4 }) { mut v =>
-            wlkr_ui.head(p, "name", "Using the most", .Fill, false, mut v)
-            wlkr_ui.head(p, "count", "Slices", narrow, true, mut v)
-            wlkr_ui.head(p, "size", "Weight", narrow, true, mut v)
+            prism.head(p, "name", "Using the most", .Fill, false, mut v)
+            prism.head(p, "count", "Slices", narrow, true, mut v)
+            prism.head(p, "size", "Weight", narrow, true, mut v)
         }
         for i in 0..3 {
             v.row_ix(i, ui.Box { h: .Fixed { pt: q.control_h_md }, align: .Center, gap: q.space_4 }) { mut v =>
                 v.row("who", ui.Box { align: .Center, gap: q.space_2 }) { mut v =>
-                    wlkr_ui.dot(p.theme, moods[i], mut v)
-                    wlkr_ui.cell(p, "name", s.words(names[i]), .Fill, false, mut v)
+                    prism.dot(p.theme, moods[i], mut v)
+                    prism.cell(p, "name", s.words(names[i]), .Fill, false, mut v)
                 }
-                wlkr_ui.meter(p.within(n.menu_min_w / 2.0), "share", "${names[i]}, share of the counter", if s.none() { 0.0 } else { shares[i].to_f32() / (2.0 * HALF.to_f32()) }, mut v)
-                wlkr_ui.cell(p, "count", if s.none() { "" } else { counts[i] }, narrow, true, mut v)
-                wlkr_ui.cell(p, "size", if s.none() { "" } else { sizes[i] }, narrow, true, mut v)
+                prism.meter(p.within(n.menu_min_w / 2.0), "share", "${names[i]}, share of the counter", if s.none() { 0.0 } else { shares[i].to_f32() / (2.0 * HALF.to_f32()) }, mut v)
+                prism.cell(p, "count", if s.none() { "" } else { counts[i] }, narrow, true, mut v)
+                prism.cell(p, "size", if s.none() { "" } else { sizes[i] }, narrow, true, mut v)
             }
         }
     }
 }
 
-fn State.controls(p: wlkr_ui.Pen, s: State, mut v: ui.View<wlkr_ui.Event>) {
+fn State.controls(p: prism.Pen, s: State, mut v: ui.View<prism.Event>) {
     let q = p.theme.prism
     v.row("controls", ui.Box { gap: q.space_4, align: .Center }) { mut v =>
-        wlkr_ui.number(p, "cups", mut v)
-        wlkr_ui.segmented(p, "load", mut v)
+        prism.number(p, "cups", mut v)
+        prism.segmented(p, "load", mut v)
     }
     v.row("small", ui.Box { gap: q.space_4, align: .Center }) { mut v =>
-        wlkr_ui.icon_button(p, "more", "More", "ellipsis", true, mut v)
-        wlkr_ui.icon_button(p, "less", "Less", "minus.circle", false, mut v)
-        for mood in [wlkr_ui.Mood.Calm, wlkr_ui.Mood.Busy, wlkr_ui.Mood.Overloaded, wlkr_ui.Mood.On, wlkr_ui.Mood.Off] { v.row("$mood", ui.Box { w: .Hug }) { mut v => wlkr_ui.dot(p.theme, mood, mut v) } }
-        wlkr_ui.copies(p.within(q.space_20 * 2.0), "copy-gate", if s.long() { LONG } else { "ssh gypsy" }, mut v)
+        prism.icon_button(p, "more", "More", "ellipsis", true, mut v)
+        prism.icon_button(p, "less", "Less", "minus.circle", false, mut v)
+        for mood in [prism.Mood.Calm, prism.Mood.Busy, prism.Mood.Overloaded, prism.Mood.On, prism.Mood.Off] { v.row("$mood", ui.Box { w: .Hug }) { mut v => prism.dot(p.theme, mood, mut v) } }
+        prism.copies(p.within(q.space_20 * 2.0), "copy-gate", if s.long() { LONG } else { "ssh gypsy" }, mut v)
     }
 }
 
-pub fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+pub fn draw(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
     if p.at == "write" { return s.sheet(p, mut v) }
     if p.at == "menu" { return State.menu(p, mut v) }
     if p.at != "parts" { return demo.draw(s.app, p, mut v) }
     let q = p.theme.prism
     v.col("parts", ui.Box { gap: q.space_6 }) { mut v =>
         v.row("top", ui.Box { align: .Center }) { mut v =>
-            wlkr_ui.one_of(p, "fill", mut v)
+            prism.one_of(p, "fill", mut v)
             v.spacer("push", .Fill, .Hug)
-            wlkr_ui.one_of(p, "span", mut v)
+            prism.one_of(p, "span", mut v)
         }
-        wlkr_ui.paragraph(p, "said", s.words("The kettle is busy and the jam is happy to wait. Put anything heavy on another counter, or come back when it has settled, because everything started here now makes the toast late as well."), mut v)
+        prism.paragraph(p, "said", s.words("The kettle is busy and the jam is happy to wait. Put anything heavy on another counter, or come back when it has settled, because everything started here now makes the toast late as well."), mut v)
         s.figures(p, mut v)
         s.table(p, mut v)
         State.controls(p, s, mut v)
-        wlkr_ui.field(p, wlkr_ui.Entry { key: "ask", label: "Ask the house", text: "", hint: "What does the day need?" }, mut v)
+        prism.field(p, prism.Entry { key: "ask", label: "Ask the house", text: "", hint: "What does the day need?" }, mut v)
         v.col("notes", ui.Box { gap: q.space_2 }) { mut v =>
-            wlkr_ui.editor(p, "blank", mut v)
-            wlkr_ui.editor(p, "second", mut v)
+            prism.editor(p, "blank", mut v)
+            prism.editor(p, "second", mut v)
         }
-        v.col("long", ui.Box { h: .Fixed { pt: q.layout_sidebar_w } }) { mut v => wlkr_ui.editor(p, "rule", mut v) }
+        v.col("long", ui.Box { h: .Fixed { pt: q.layout_sidebar_w } }) { mut v => prism.editor(p, "rule", mut v) }
         v.row("buttons", ui.Box { gap: q.space_2 }) { mut v =>
-            wlkr_ui.button(p, "theirs", "Use theirs", .Secondary, true, mut v)
-            wlkr_ui.button(p, "lock", if s.locked { "Unlock" } else { "Lock" }, .Quiet, true, mut v)
+            prism.button(p, "theirs", "Use theirs", .Secondary, true, mut v)
+            prism.button(p, "lock", if s.locked { "Unlock" } else { "Lock" }, .Quiet, true, mut v)
         }
-        wlkr_ui.reader(p, "page", mut v)
+        prism.reader(p, "page", mut v)
     }
 }
 
-fn State.menu(p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+fn State.menu(p: prism.Pen, mut v: ui.View<prism.Event>) {
     let q = p.theme.prism
     v.col("menu", ui.Box {}) { mut v =>
-        v.col("tiers", ui.Box { pad: ui.Insets.xy(q.space_2, q.space_3) }) { mut v => wlkr_ui.segmented(p.inset(q.space_2), "tier", mut v) }
-        wlkr_ui.editor(p, "remark", mut v)
+        v.col("tiers", ui.Box { pad: ui.Insets.xy(q.space_2, q.space_3) }) { mut v => prism.segmented(p.inset(q.space_2), "tier", mut v) }
+        prism.editor(p, "remark", mut v)
         for (key, label, ready) in [("up", "Move up", false), ("down", "Move down", true)] {
-            wlkr_ui.press_row(p, key, label, q.control_h_sm, ready, mut v) { mut v =>
-                wlkr_ui.line(p, "words", label, wlkr_ui.words(wlkr_ui.REGULAR, q.text_sm, q.content_primary), mut v)
+            prism.press_row(p, key, label, q.control_h_sm, ready, mut v) { mut v =>
+                prism.line(p, "words", label, prism.words(prism.REGULAR, q.text_sm, q.content_primary), mut v)
                 v.decorative()
             }
         }
     }
 }
 
-fn State.sheet(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+fn State.sheet(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
     let q = p.theme.prism
     v.col("write", ui.Box { h: .Fill, gap: q.space_3 }) { mut v =>
-        wlkr_ui.field(p, wlkr_ui.Entry { key: "title", label: "Title", text: s.title.clone(), hint: "Title" }, mut v)
-        wlkr_ui.editor(p, "words", mut v)
-        v.row("buttons", ui.Box { gap: q.space_2 }) { mut v => wlkr_ui.button(p, "save", "Save", .Primary, true, mut v) }
+        prism.field(p, prism.Entry { key: "title", label: "Title", text: s.title.clone(), hint: "Title" }, mut v)
+        prism.editor(p, "words", mut v)
+        v.row("buttons", ui.Box { gap: q.space_2 }) { mut v => prism.button(p, "save", "Save", .Primary, true, mut v) }
     }
 }

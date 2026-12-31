@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 priv fn card_id() -> ui.Id { ui.key("window").child("palette").child("place").child("card") }
 
@@ -8,7 +8,7 @@ fn result_list() -> ui.Id { card_id().child("results") }
 
 fn result_id(i: u64) -> ui.Id { result_list().child("items").index(i) }
 
-fn palette(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn palette(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let .Some(query) = f.query else { return }
     let t = f.theme
     let p = t.prism
@@ -31,7 +31,7 @@ fn palette(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn ask(query: str, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn ask(query: str, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let quiet = t.quiet(p.surface_overlay)
     v.row("ask", ui.Box { h: .Fixed { pt: p.space_12 }, align: .Center, gap: p.control_gap_lg, pad: ui.Insets.xy(p.space_4, 0.0) }) { mut v =>
@@ -47,13 +47,13 @@ priv fn ask(query: str, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
             color: .Some(if query.len() == 0 { quiet } else { p.content_primary })
             caret_ink: .Some(p.focus_ring)
         })
-        v.field("query", "Search", query, ui.FieldSpec { h: .Fixed { pt: p.control_h_md }, style }, |move typed| wlkr_ui.Event.Query(typed))
+        v.field("query", "Search", query, ui.FieldSpec { h: .Fixed { pt: p.control_h_md }, style }, |move typed| prism.Event.Query(typed))
         v.on_key(.Up, ui.Mods {}, .Aim(-1))
         v.on_key(.Down, ui.Mods {}, .Aim(1))
     }
 }
 
-priv fn nothing(query: str, w: wlkr_ui.Window, t: wlkr_ui.Theme, mut v: ui.View<wlkr_ui.Event>) {
+priv fn nothing(query: str, w: prism.Window, t: prism.Theme, mut v: ui.View<prism.Event>) {
     let p = t.prism
     v.row("nothing", ui.Box { h: .Fixed { pt: p.control_h_lg + 2.0 * p.space_1 }, align: .Center, pad: ui.Insets.xy(p.space_4, 0.0) }) { mut v =>
         let style = v.style(words(REGULAR, p.text_md, t.soft(p.surface_overlay)))
@@ -63,7 +63,7 @@ priv fn nothing(query: str, w: wlkr_ui.Window, t: wlkr_ui.Theme, mut v: ui.View<
     }
 }
 
-priv fn list(w: wlkr_ui.Window, hits: Vec<wlkr_ui.Hit>, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn list(w: prism.Window, hits: Vec<prism.Hit>, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let p = f.theme.prism
     let shown = std.num.min(hits.len().to_f32(), f.theme.native.palette_rows)
     v.scroll("results", ui.Box { h: .Fixed { pt: shown * p.control_h_lg + 2.0 * p.space_1 } }) { mut v =>
@@ -73,7 +73,7 @@ priv fn list(w: wlkr_ui.Window, hits: Vec<wlkr_ui.Hit>, f: wlkr_ui.Frame, mut v:
     }
 }
 
-priv fn result(tab: wlkr_ui.Tab, hit: wlkr_ui.Hit, i: u64, count: u64, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn result(tab: prism.Tab, hit: prism.Hit, i: u64, count: u64, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let aimed = i == f.aim

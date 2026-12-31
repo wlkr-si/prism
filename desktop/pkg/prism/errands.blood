@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 @derive(Copy)
 enum Errand.Kind { Reply, Program { process: i64, stays: bool }, Folder }
@@ -15,7 +15,7 @@ struct Line {
 struct Errand {
     tag: str
     kind: Errand.Kind
-    lines: Vec<wlkr_ui.Line>
+    lines: Vec<prism.Line>
     from: u64
     until: u64
 }
@@ -26,9 +26,9 @@ struct Alarm {
 }
 
 pub struct Errands {
-    out: Vec<wlkr_ui.Errand> = []
-    alarms: Vec<wlkr_ui.Alarm> = []
-    news: Vec<wlkr_ui.Change> = []
+    out: Vec<prism.Errand> = []
+    alarms: Vec<prism.Alarm> = []
+    news: Vec<prism.Change> = []
     staying: Vec<i64> = []
 }
 
@@ -37,13 +37,13 @@ const SENDING: u64 = 4
 const RUNNING: u64 = 50
 const MOST_READ: u64 = 1_048_576
 
-fn Line.new(sh: ui.Window, fd: i32, text: str) -> wlkr_ui.Line needs { ui.WindowHost } {
+fn Line.new(sh: ui.Window, fd: i32, text: str) -> prism.Line needs { ui.WindowHost } {
     let out = std.bytes.Bytes.new()
     out.push_str(text)
-    wlkr_ui.Line { fd, out: move out, heard: std.bytes.Bytes.new(), wake: sh.watch_fd(fd) }
+    prism.Line { fd, out: move out, heard: std.bytes.Bytes.new(), wake: sh.watch_fd(fd) }
 }
 
-fn Line.send(mut l: wlkr_ui.Line) needs { std.sys.Net } {
+fn Line.send(mut l: prism.Line) needs { std.sys.Net } {
     if l.over || l.sent >= l.out.len() { return }
     let fd = std.os.from_raw(l.fd)
     match try std.sys.Net.send_from(fd, l.out, l.sent) {
@@ -53,7 +53,7 @@ fn Line.send(mut l: wlkr_ui.Line) needs { std.sys.Net } {
     l.fd = std.os.into_raw(move fd)
 }
 
-fn Line.read(mut l: wlkr_ui.Line) needs { ui.WindowHost, std.sys.Net } {
+fn Line.read(mut l: prism.Line) needs { ui.WindowHost, std.sys.Net } {
     l.send()
     while !l.over {
         let fd = std.os.from_raw(l.fd)
@@ -70,24 +70,24 @@ fn Line.read(mut l: wlkr_ui.Line) needs { ui.WindowHost, std.sys.Net } {
     if !l.over && l.wake is .Some(w) { let _ = w.rearm() }
 }
 
-fn Line.close(mut l: wlkr_ui.Line) needs { ui.WindowHost, std.sys.Net } {
+fn Line.close(mut l: prism.Line) needs { ui.WindowHost, std.sys.Net } {
     if std.mem.take(mut l.wake) is .Some(w) { w.close() }
     std.sys.Net.close_quiet(std.os.from_raw(l.fd))
 }
 
-fn Errands.tell(mut e: wlkr_ui.Errands, tag: str, move news: wlkr_ui.News) {
-    e.news.push(wlkr_ui.Change { key: tag.clone(), value: .News(move news) })
+fn Errands.tell(mut e: prism.Errands, tag: str, move news: prism.News) {
+    e.news.push(prism.Change { key: tag.clone(), value: .News(move news) })
 }
 
-fn Errands.send(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, path: str, line: str, from: u64, within: u64) needs { ui.WindowHost, std.sys.Net, std.sys.Unix } {
+fn Errands.send(mut e: prism.Errands, sh: ui.Window, tag: str, path: str, line: str, from: u64, within: u64) needs { ui.WindowHost, std.sys.Net, std.sys.Unix } {
     let .Ok(fd) = try std.sys.Unix.connect(path) else { return e.tell(tag, .Away) }
     std.sys.Net.set_nonblocking(fd, true) ?? ()
     let l = Line.new(sh, std.os.into_raw(move fd), "$line\n")
     l.send()
-    e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Reply, lines: [move l], from, until: from + within * NANOS })
+    e.out.push(prism.Errand { tag: tag.clone(), kind: .Reply, lines: [move l], from, until: from + within * NANOS })
 }
 
-fn Errands.run(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, program: str, args: Vec<str>, stays: bool, from: u64, within: u64) needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Errands.run(mut e: prism.Errands, sh: ui.Window, tag: str, program: str, args: Vec<str>, stays: bool, from: u64, within: u64) needs { ui.WindowHost, prism.Mac } {
     let words = std.bytes.Bytes.new()
     words.push_str(program)
     words.push_byte(0)
@@ -96,27 +96,27 @@ fn Errands.run(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str, program: str, ar
         words.push_byte(0)
     }
     let ends: [i32; 2] = [-1, -1]
-    let process = wlkr_ui.Mac.start(words.view_of(), if stays { 1 } else { 0 }, mut ends)
+    let process = prism.Mac.start(words.view_of(), if stays { 1 } else { 0 }, mut ends)
     if process <= 0 { return e.tell(tag, .Away) }
-    e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Program { process, stays }, lines: [Line.new(sh, ends[0], ""), Line.new(sh, ends[1], "")], from, until: from + within * NANOS })
+    e.out.push(prism.Errand { tag: tag.clone(), kind: .Program { process, stays }, lines: [Line.new(sh, ends[0], ""), Line.new(sh, ends[1], "")], from, until: from + within * NANOS })
 }
 
-fn Errands.wake(mut e: wlkr_ui.Errands, tag: str, ns: u64) {
+fn Errands.wake(mut e: prism.Errands, tag: str, ns: u64) {
     e.alarms.retain { a => a.tag != tag }
-    e.alarms.push(wlkr_ui.Alarm { tag: tag.clone(), at_ns: ns })
+    e.alarms.push(prism.Alarm { tag: tag.clone(), at_ns: ns })
 }
 
-fn Errands.folder(mut e: wlkr_ui.Errands, sh: ui.Window, tag: str) needs { ui.WindowHost, wlkr_ui.Mac } {
-    let fd = wlkr_ui.Mac.choose(sh.host_handle())
+fn Errands.folder(mut e: prism.Errands, sh: ui.Window, tag: str) needs { ui.WindowHost, prism.Mac } {
+    let fd = prism.Mac.choose(sh.host_handle())
     if fd < 0 { return e.tell(tag, .Chosen(.None)) }
-    e.out.push(wlkr_ui.Errand { tag: tag.clone(), kind: .Folder, lines: [Line.new(sh, fd, "")], from: 0, until: std.u64.MAX })
+    e.out.push(prism.Errand { tag: tag.clone(), kind: .Folder, lines: [Line.new(sh, fd, "")], from: 0, until: std.u64.MAX })
 }
 
-fn Errand.text(e: wlkr_ui.Errand, i: u64) -> str { std.text.from_utf8_lossy(e.lines[i].heard.view_of()) }
+fn Errand.text(e: prism.Errand, i: u64) -> str { std.text.from_utf8_lossy(e.lines[i].heard.view_of()) }
 
-fn Errand.step(mut e: wlkr_ui.Errand, now: u64) -> Option<wlkr_ui.News> needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+fn Errand.step(mut e: prism.Errand, now: u64) -> Option<prism.News> needs { ui.WindowHost, prism.Mac, std.sys.Net } {
     let process: i64 = if e.kind is .Program { process, .. } { process } else { 0 }
-    let end: i64 = if process > 0 { wlkr_ui.Mac.ended(process) } else { RUNS }
+    let end: i64 = if process > 0 { prism.Mac.ended(process) } else { RUNS }
     for i in 0..e.lines.len() { e.lines[i].read() }
     if process > 0 && end != RUNS { return .Some(.Ended { code: end, out: e.text(0), err: e.text(1) }) }
     if process == 0 && e.lines[0].over {
@@ -129,14 +129,14 @@ fn Errand.step(mut e: wlkr_ui.Errand, now: u64) -> Option<wlkr_ui.News> needs { 
     .Some(.Late)
 }
 
-fn Errand.stop(e: wlkr_ui.Errand) needs { wlkr_ui.Mac } {
-    if e.kind is .Program { process, stays } && !stays && wlkr_ui.Mac.ended(process) == RUNS { wlkr_ui.Mac.stop(process) }
+fn Errand.stop(e: prism.Errand) needs { prism.Mac } {
+    if e.kind is .Program { process, stays } && !stays && prism.Mac.ended(process) == RUNS { prism.Mac.stop(process) }
 }
 
 const RUNS: i64 = 1_000_000
 
-fn Errands.hear(mut e: wlkr_ui.Errands, now: u64, clock: u64) -> Vec<wlkr_ui.Change> needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
-    e.staying.retain { process => wlkr_ui.Mac.ended(process) == RUNS }
+fn Errands.hear(mut e: prism.Errands, now: u64, clock: u64) -> Vec<prism.Change> needs { ui.WindowHost, prism.Mac, std.sys.Net } {
+    e.staying.retain { process => prism.Mac.ended(process) == RUNS }
     let i: u64 = 0
     while i < e.out.len() {
         let .Some(news) = e.out[i].step(now) else {
@@ -154,7 +154,7 @@ fn Errands.hear(mut e: wlkr_ui.Errands, now: u64, clock: u64) -> Vec<wlkr_ui.Cha
     std.mem.take(mut e.news)
 }
 
-fn Errands.patience(e: wlkr_ui.Errands, now: u64, clock: u64) -> u64 {
+fn Errands.patience(e: prism.Errands, now: u64, clock: u64) -> u64 {
     if !e.news.is_empty() { return 0 }
     let wait: u64 = 3_600_000
     for x in e.out {
@@ -166,9 +166,9 @@ fn Errands.patience(e: wlkr_ui.Errands, now: u64, clock: u64) -> u64 {
     wait
 }
 
-fn Errands.owes(e: wlkr_ui.Errands, since: u64) -> bool { !e.news.is_empty() || e.out.any({ x => x.from >= since }) }
+fn Errands.owes(e: prism.Errands, since: u64) -> bool { !e.news.is_empty() || e.out.any({ x => x.from >= since }) }
 
-fn Errands.close(mut e: wlkr_ui.Errands) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net } {
+fn Errands.close(mut e: prism.Errands) needs { ui.WindowHost, prism.Mac, std.sys.Net } {
     for i in 0..e.out.len() {
         e.out[i].stop()
         for l in 0..e.out[i].lines.len() { e.out[i].lines[l].close() }
@@ -177,7 +177,7 @@ fn Errands.close(mut e: wlkr_ui.Errands) needs { ui.WindowHost, wlkr_ui.Mac, std
     e.alarms = []
 }
 
-pub fn Desk.grant(mut d: wlkr_ui.Desk, move wishes: Vec<wlkr_ui.Wish>) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net, std.sys.Unix } {
+pub fn Desk.grant(mut d: prism.Desk, move wishes: Vec<prism.Wish>) needs { ui.WindowHost, prism.Mac, std.sys.Net, std.sys.Unix } {
     let now = ui.WindowHost.now_ns()
     let real = d.by_hand()
     let own = real || (d.stay is .Offscreen && !d.playing && !d.awaits)
@@ -193,13 +193,13 @@ pub fn Desk.grant(mut d: wlkr_ui.Desk, move wishes: Vec<wlkr_ui.Wish>) needs { u
             }
             .Top => {
                 let page = d.page_key()
-                let at = d.w.scroll_of(wlkr_ui.page_id(d.live.win, d.live.frame.tab))
+                let at = d.w.scroll_of(prism.page_id(d.live.win, d.live.frame.tab))
                 d.left.insert(page, at)
                 d.live.frame.leap = .Some(0.0)
             }
             .Back => d.live.frame.leap = d.left.lookup(d.page_key())
             .Copy(text) => if real { let _ = d.sh.clipboard_write(text) } else { d.would.push("copy $text") }
-            .Open(what) => if !real { d.would.push("open $what") } else if wlkr_ui.Mac.open(std.bytes.of_str(what)) == 0 { d.errands.tell(what, .Away) }
+            .Open(what) => if !real { d.would.push("open $what") } else if prism.Mac.open(std.bytes.of_str(what)) == 0 { d.errands.tell(what, .Away) }
             .Folder { tag } => if real { d.errands.folder(d.sh, tag) } else {
                 d.would.push("ask for a folder")
                 d.choosing.push(tag.clone())
@@ -212,9 +212,9 @@ pub fn Desk.grant(mut d: wlkr_ui.Desk, move wishes: Vec<wlkr_ui.Wish>) needs { u
     d.stale = true
 }
 
-priv fn Desk.page_key(d: wlkr_ui.Desk) -> str { d.live.win.tabs[d.live.frame.tab].key.clone() }
+priv fn Desk.page_key(d: prism.Desk) -> str { d.live.win.tabs[d.live.frame.tab].key.clone() }
 
-fn Desk.choose(mut d: wlkr_ui.Desk, folder: Option<str>) -> bool {
+fn Desk.choose(mut d: prism.Desk, folder: Option<str>) -> bool {
     let .Ok(tag) = try d.choosing.remove(0) else { return false }
     d.errands.tell(tag, .Chosen(folder.clone()))
     true

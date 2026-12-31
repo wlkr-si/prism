@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 @derive(Copy, Eq)
 enum Reading.Size { Text, Small, First, Second }
@@ -11,7 +11,7 @@ struct Reading.Run {
     from: u64
     to: u64
     face: u8
-    size: wlkr_ui.Reading.Size
+    size: prism.Reading.Size
     soft: bool
     struck: bool
     link: u64
@@ -21,9 +21,9 @@ struct Reading.Block {
     first: u64
     past: u64
     from: u64
-    shape: wlkr_ui.Reading.Shape = wlkr_ui.Reading.Shape.Words
+    shape: prism.Reading.Shape = prism.Reading.Shape.Words
     depth: u64 = 0
-    gap: wlkr_ui.Reading.Gap = wlkr_ui.Reading.Gap.Para
+    gap: prism.Reading.Gap = prism.Reading.Gap.Para
     marker: str = ""
     quotes: u64 = 0
     table: u64 = 0
@@ -63,7 +63,7 @@ enum Reading.Tone { Fill, Line }
 @derive(Copy)
 struct Reading.Mark {
     at: ui.Rect
-    tone: wlkr_ui.Reading.Tone
+    tone: prism.Reading.Tone
     radius: f32 = 0.0
 }
 
@@ -96,30 +96,30 @@ pub struct Reading {
     pub text: str = ""
     pub width: f32 = 0.0
     pub height: f32 = 0.0
-    pub pick: wlkr_ui.Stretch = wlkr_ui.Stretch {}
-    pub links: Vec<wlkr_ui.Reading.Link> = []
+    pub pick: prism.Stretch = prism.Stretch {}
+    pub links: Vec<prism.Reading.Link> = []
     host: u64 = 0
-    gauge: Option<wlkr_ui.Reading.Gauge> = .None
-    runs: Vec<wlkr_ui.Reading.Run> = []
-    blocks: Vec<wlkr_ui.Reading.Block> = []
-    pieces: Vec<wlkr_ui.Reading.Piece> = []
-    lines: Vec<wlkr_ui.Reading.Line> = []
-    signs: Vec<wlkr_ui.Reading.Sign> = []
-    marks: Vec<wlkr_ui.Reading.Mark> = []
+    gauge: Option<prism.Reading.Gauge> = .None
+    runs: Vec<prism.Reading.Run> = []
+    blocks: Vec<prism.Reading.Block> = []
+    pieces: Vec<prism.Reading.Piece> = []
+    lines: Vec<prism.Reading.Line> = []
+    signs: Vec<prism.Reading.Sign> = []
+    marks: Vec<prism.Reading.Mark> = []
     bars: Vec<ui.Rect> = []
-    held: wlkr_ui.Stretch = wlkr_ui.Stretch {}
+    held: prism.Stretch = prism.Stretch {}
     clicks: u32 = 0
     moved: bool = false
     ats: Vec<u64> = []
     wide: Vec<f32> = []
     whose: Vec<u64> = []
-    ruler: wlkr_ui.Ruler = wlkr_ui.Ruler {}
+    ruler: prism.Ruler = prism.Ruler {}
 }
 
 @derive(Copy)
 struct Reading.Nib {
     face: u8
-    size: wlkr_ui.Reading.Size
+    size: prism.Reading.Size
     soft: bool = false
     strong: u64 = 0
     leaning: u64 = 0
@@ -139,7 +139,7 @@ struct Reading.Place {
 const FAR_LINE: u64 = 10_000
 const LONGEST_NAME: u64 = 40
 
-pub fn Reading.Gauge.of(t: wlkr_ui.Theme, left: f32) -> wlkr_ui.Reading.Gauge {
+pub fn Reading.Gauge.of(t: prism.Theme, left: f32) -> prism.Reading.Gauge {
     let p = t.prism
     Reading.Gauge {
         text: p.text_md
@@ -160,13 +160,13 @@ pub fn Reading.Gauge.of(t: wlkr_ui.Theme, left: f32) -> wlkr_ui.Reading.Gauge {
     }
 }
 
-fn Reading.Gauge.size(g: wlkr_ui.Reading.Gauge, s: wlkr_ui.Reading.Size) -> f32 {
+fn Reading.Gauge.size(g: prism.Reading.Gauge, s: prism.Reading.Size) -> f32 {
     match s { .Text => g.text, .Small => g.small, .First => g.first, .Second => g.second }
 }
 
-fn Reading.Gauge.pitch(g: wlkr_ui.Reading.Gauge, s: wlkr_ui.Reading.Size) -> f32 { std.f32.round(g.size(s) * g.line) }
+fn Reading.Gauge.pitch(g: prism.Reading.Gauge, s: prism.Reading.Size) -> f32 { std.f32.round(g.size(s) * g.line) }
 
-fn Reading.Gauge.gap(g: wlkr_ui.Reading.Gauge, x: wlkr_ui.Reading.Gap) -> f32 {
+fn Reading.Gauge.gap(g: prism.Reading.Gauge, x: prism.Reading.Gap) -> f32 {
     match x { .None => 0.0, .Tight => g.tight, .Para => g.para, .Heading => g.heading, .Section => g.section }
 }
 
@@ -181,7 +181,7 @@ fn slug(words: str) -> str {
     if out.is_empty() { "link" } else { out }
 }
 
-fn Reading.name_links(mut r: wlkr_ui.Reading, key: str) {
+fn Reading.name_links(mut r: prism.Reading, key: str) {
     let seen: Vec<str> = []
     for i in 0..r.links.len() {
         for run in r.runs { if run.link == i + 1 { r.links[i].words.push(r.text[run.from..run.to]) } }
@@ -197,12 +197,12 @@ fn Reading.name_links(mut r: wlkr_ui.Reading, key: str) {
     }
 }
 
-fn Reading.put(mut r: wlkr_ui.Reading, bytes: [u8], nib: wlkr_ui.Reading.Nib, face: u8, size: wlkr_ui.Reading.Size) {
+fn Reading.put(mut r: prism.Reading, bytes: [u8], nib: prism.Reading.Nib, face: u8, size: prism.Reading.Size) {
     let text = std.text.from_utf8_lossy(bytes)
     if text.is_empty() { return }
     let from = r.text.len()
     r.text.push(text)
-    r.runs.push(wlkr_ui.Reading.Run { from, to: r.text.len(), face, size, soft: nib.soft, struck: nib.struck > 0, link: nib.link })
+    r.runs.push(prism.Reading.Run { from, to: r.text.len(), face, size, soft: nib.soft, struck: nib.struck > 0, link: nib.link })
 }
 
 fn opens(to: str) -> bool {
@@ -210,13 +210,13 @@ fn opens(to: str) -> bool {
     low.starts_with("http://") || low.starts_with("https://") || low.starts_with("mailto:")
 }
 
-fn Reading.link(mut r: wlkr_ui.Reading, move to: str) -> u64 {
+fn Reading.link(mut r: prism.Reading, move to: str) -> u64 {
     if !opens(to) { return 0 }
-    r.links.push(wlkr_ui.Reading.Link { name: "", words: "", to: move to })
+    r.links.push(prism.Reading.Link { name: "", words: "", to: move to })
     r.links.len()
 }
 
-fn Reading.inline(mut r: wlkr_ui.Reading, mut nib: wlkr_ui.Reading.Nib, e: md.Inline) {
+fn Reading.inline(mut r: prism.Reading, mut nib: prism.Reading.Nib, e: md.Inline) {
     let face = if nib.strong > 0 { SEMIBOLD } else if nib.leaning > 0 { std.num.max(nib.face, MEDIUM) } else { nib.face }
     match e {
         .Text { text } => r.put(text, nib, face, nib.size)
@@ -242,19 +242,19 @@ fn Reading.inline(mut r: wlkr_ui.Reading, mut nib: wlkr_ui.Reading.Nib, e: md.In
     }
 }
 
-fn Reading.open(mut r: wlkr_ui.Reading, between: str) -> u64 {
+fn Reading.open(mut r: prism.Reading, between: str) -> u64 {
     if !r.text.is_empty() { r.text.push(between) }
     r.runs.len()
 }
 
-pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
-    let r = wlkr_ui.Reading {}
-    let at = wlkr_ui.Reading.Place {}
+pub fn Reading.parse(key: str, source: str) -> prism.Reading {
+    let r = prism.Reading {}
+    let at = prism.Reading.Place {}
     md.parse_events(source, .Gfm) { batch, mut inlines =>
         for i in 0..batch.events.len {
             let tight = at.tight && at.depth > 0
             let depth = at.depth + at.quotes
-            let gap: wlkr_ui.Reading.Gap = if r.blocks.is_empty() { .None } else if tight { .Tight } else { .Para }
+            let gap: prism.Reading.Gap = if r.blocks.is_empty() { .None } else if tight { .Tight } else { .Para }
             match batch.events[i] {
                 .Quote { count } => at.quotes += count
                 .EndQuote { count } => at.quotes -= count
@@ -273,24 +273,24 @@ pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
                 .Heading { level, text } => {
                     let first = r.open("\n\n")
                     let from = r.text.len()
-                    let nib = wlkr_ui.Reading.Nib { face: SEMIBOLD, size: if level == 1 { .First } else if level == 2 { .Second } else { .Text } }
+                    let nib = prism.Reading.Nib { face: SEMIBOLD, size: if level == 1 { .First } else if level == 2 { .Second } else { .Text } }
                     inlines.parse(text.slice(batch.text)) { e => r.inline(mut nib, e) }
-                    let space: wlkr_ui.Reading.Gap = if gap is .None { .None } else if level <= 2 { .Section } else { .Heading }
-                    r.blocks.push(wlkr_ui.Reading.Block { first, past: r.runs.len(), from, depth, gap: space, quotes: at.quotes })
+                    let space: prism.Reading.Gap = if gap is .None { .None } else if level <= 2 { .Section } else { .Heading }
+                    r.blocks.push(prism.Reading.Block { first, past: r.runs.len(), from, depth, gap: space, quotes: at.quotes })
                 }
                 .Para { text, .. } => {
                     let first = r.open(if tight { "\n" } else { "\n\n" })
                     let marker = if at.fresh { std.mem.take(mut at.marker) } else { "" }
                     if !marker.is_empty() { r.text.push("$marker ") }
                     let from = r.text.len()
-                    let nib = wlkr_ui.Reading.Nib { face: REGULAR, size: .Text, soft: at.quotes > 0 }
+                    let nib = prism.Reading.Nib { face: REGULAR, size: .Text, soft: at.quotes > 0 }
                     inlines.parse(text.slice(batch.text)) { e => r.inline(mut nib, e) }
-                    r.blocks.push(wlkr_ui.Reading.Block { first, past: r.runs.len(), from, depth, gap, marker, quotes: at.quotes })
+                    r.blocks.push(prism.Reading.Block { first, past: r.runs.len(), from, depth, gap, marker, quotes: at.quotes })
                     at.fresh = false
                 }
                 .Rule => {
                     let first = r.open("\n\n")
-                    r.blocks.push(wlkr_ui.Reading.Block { first, past: first, from: r.text.len(), shape: .Rule, gap: .Section })
+                    r.blocks.push(prism.Reading.Block { first, past: first, from: r.text.len(), shape: .Rule, gap: .Section })
                 }
                 .Code { text, .. } | .Raw { text } => {
                     let first = r.open("\n\n")
@@ -299,7 +299,7 @@ pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
                     let end = bytes.len
                     while end > 0 && bytes[end - 1] == '\n' { end -= 1 }
                     r.put(bytes[0..end], Reading.Nib { face: MONO, size: .Small }, MONO, .Small)
-                    r.blocks.push(wlkr_ui.Reading.Block { first, past: r.runs.len(), from, shape: .Code, depth, gap: if gap is .None { .None } else { .Para } })
+                    r.blocks.push(prism.Reading.Block { first, past: r.runs.len(), from, shape: .Code, depth, gap: if gap is .None { .None } else { .Para } })
                 }
                 .Table { text, layout } => {
                     at.tables += 1
@@ -307,9 +307,9 @@ pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
                     for c in layout.start..layout.end {
                         let first = r.open(if c == layout.start { "\n\n" } else { "\t" })
                         let from = r.text.len()
-                        let nib = wlkr_ui.Reading.Nib { face: MEDIUM, size: .Text, soft: true }
+                        let nib = prism.Reading.Nib { face: MEDIUM, size: .Text, soft: true }
                         inlines.parse_cell(batch.columns[c].cell.slice(all)) { e => r.inline(mut nib, e) }
-                        r.blocks.push(wlkr_ui.Reading.Block { first, past: r.runs.len(), from, shape: .Cell, depth, gap, table: at.tables, col: c - layout.start })
+                        r.blocks.push(prism.Reading.Block { first, past: r.runs.len(), from, shape: .Cell, depth, gap, table: at.tables, col: c - layout.start })
                     }
                     let spans: Vec<md.Span> = []
                     let row: u64 = 1
@@ -321,9 +321,9 @@ pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
                         for c in 0..std.num.min(spans.len(), layout.end - layout.start) {
                             let first = r.open(if c == 0 { "\n" } else { "\t" })
                             let from = r.text.len()
-                            let nib = wlkr_ui.Reading.Nib { face: REGULAR, size: .Text }
+                            let nib = prism.Reading.Nib { face: REGULAR, size: .Text }
                             inlines.parse_cell(spans[c].slice(line)) { e => r.inline(mut nib, e) }
-                            r.blocks.push(wlkr_ui.Reading.Block { first, past: r.runs.len(), from, shape: .Cell, depth, table: at.tables, row, col: c })
+                            r.blocks.push(prism.Reading.Block { first, past: r.runs.len(), from, shape: .Cell, depth, table: at.tables, row, col: c })
                         }
                         row += 1
                         start = nl + 1
@@ -336,11 +336,11 @@ pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
     r
 }
 
-fn Reading.Gauge.face(g: wlkr_ui.Reading.Gauge, run: wlkr_ui.Reading.Run) -> wlkr_ui.Sheet.Face {
+fn Reading.Gauge.face(g: prism.Reading.Gauge, run: prism.Reading.Run) -> prism.Sheet.Face {
     Sheet.Face { face: run.face, size: g.size(run.size), tab: g.tab }
 }
 
-fn Reading.measure(mut r: wlkr_ui.Reading, first: u64, past: u64, g: wlkr_ui.Reading.Gauge) needs { ui.WindowHost } {
+fn Reading.measure(mut r: prism.Reading, first: u64, past: u64, g: prism.Reading.Gauge) needs { ui.WindowHost } {
     r.ats.clear()
     r.wide.clear()
     r.whose.clear()
@@ -355,9 +355,9 @@ fn Reading.measure(mut r: wlkr_ui.Reading, first: u64, past: u64, g: wlkr_ui.Rea
     }
 }
 
-fn Reading.step(r: wlkr_ui.Reading, i: u64, sum: f32, g: wlkr_ui.Reading.Gauge) -> f32 { if is_tab(r.text.byte(r.ats[i])) { past_tab(sum, g.tab) - sum } else { r.wide[i] } }
+fn Reading.step(r: prism.Reading, i: u64, sum: f32, g: prism.Reading.Gauge) -> f32 { if is_tab(r.text.byte(r.ats[i])) { past_tab(sum, g.tab) - sum } else { r.wide[i] } }
 
-fn Reading.flow(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge, b: u64, x: f32, y: f32, width: f32, pitch: f32) -> f32 needs { ui.WindowHost } {
+fn Reading.flow(mut r: prism.Reading, sh: ui.Window, g: prism.Reading.Gauge, b: u64, x: f32, y: f32, width: f32, pitch: f32) -> f32 needs { ui.WindowHost } {
     r.measure(r.blocks[b].first, r.blocks[b].past, g)
     let n = r.ats.len()
     let top = y
@@ -400,11 +400,11 @@ fn Reading.flow(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge,
     top + pitch - y
 }
 
-fn Reading.seal(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge, start: u64, past: u64, x: f32, top: f32, pitch: f32) needs { ui.WindowHost } {
+fn Reading.seal(mut r: prism.Reading, sh: ui.Window, g: prism.Reading.Gauge, start: u64, past: u64, x: f32, top: f32, pitch: f32) needs { ui.WindowHost } {
     let first = r.pieces.len()
     if past <= start {
         let at = if start < r.ats.len() { r.ats[start] } else { r.text.len() }
-        r.lines.push(wlkr_ui.Reading.Line { from: at, to: at, at: ui.Rect.new(x, top, 0.0, pitch), first, past: first })
+        r.lines.push(prism.Reading.Line { from: at, to: at, at: ui.Rect.new(x, top, 0.0, pitch), first, past: first })
         return
     }
     let main = r.runs[r.whose[start]]
@@ -424,13 +424,13 @@ fn Reading.seal(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge,
         }
         let to = if i < r.ats.len() && r.whose[i] == at { r.ats[i] } else { run.to }
         let m = sh.font_metrics(g.size(run.size), run.face) ?? body
-        r.pieces.push(wlkr_ui.Reading.Piece { from, to, run: at, at: ui.Rect.new(left, base - m.ascent, w, m.ascent + m.descent + m.leading), base })
+        r.pieces.push(prism.Reading.Piece { from, to, run: at, at: ui.Rect.new(left, base - m.ascent, w, m.ascent + m.descent + m.leading), base })
         left += w
     }
-    r.lines.push(wlkr_ui.Reading.Line { from: r.ats[start], to: r.pieces[r.pieces.len() - 1].to, at: ui.Rect.new(x, top, left - x, pitch), first, past: r.pieces.len() })
+    r.lines.push(prism.Reading.Line { from: r.ats[start], to: r.pieces[r.pieces.len() - 1].to, at: ui.Rect.new(x, top, left - x, pitch), first, past: r.pieces.len() })
 }
 
-pub fn Reading.fit(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge, width: f32) -> bool needs { ui.WindowHost } {
+pub fn Reading.fit(mut r: prism.Reading, sh: ui.Window, g: prism.Reading.Gauge, width: f32) -> bool needs { ui.WindowHost } {
     if r.host == sh.host_handle() && r.width == width && r.gauge == .Some(g) { return false }
     r.host = sh.host_handle()
     r.width = width
@@ -446,10 +446,10 @@ pub fn Reading.fit(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gau
         let x = std.num.min(r.blocks[b].depth.to_f32() * g.step, width / 2.0)
         y += gap
         match r.blocks[b].shape {
-            .Rule => r.marks.push(wlkr_ui.Reading.Mark { at: ui.Rect.new(0.0, y, width, g.hair), tone: .Line })
+            .Rule => r.marks.push(prism.Reading.Mark { at: ui.Rect.new(0.0, y, width, g.hair), tone: .Line })
             .Code => {
                 let h = r.flow(sh, g, b, x + g.pad, y + g.pad, width - x - 2.0 * g.pad, g.pitch(.Small))
-                r.marks.push(wlkr_ui.Reading.Mark { at: ui.Rect.new(x, y, width - x, h + 2.0 * g.pad), tone: .Fill, radius: g.round })
+                r.marks.push(prism.Reading.Mark { at: ui.Rect.new(x, y, width - x, h + 2.0 * g.pad), tone: .Fill, radius: g.round })
                 y += h + 2.0 * g.pad
             }
             .Words => y += r.passage(sh, g, b, x, y, gap)
@@ -466,23 +466,23 @@ pub fn Reading.fit(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gau
     true
 }
 
-fn Reading.passage(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge, b: u64, x: f32, y: f32, gap: f32) -> f32 needs { ui.WindowHost } {
-    let size: wlkr_ui.Reading.Size = if r.blocks[b].first < r.blocks[b].past { r.runs[r.blocks[b].first].size } else { .Text }
+fn Reading.passage(mut r: prism.Reading, sh: ui.Window, g: prism.Reading.Gauge, b: u64, x: f32, y: f32, gap: f32) -> f32 needs { ui.WindowHost } {
+    let size: prism.Reading.Size = if r.blocks[b].first < r.blocks[b].past { r.runs[r.blocks[b].first].size } else { .Text }
     let pitch = g.pitch(if size is .Small { .Text } else { size })
     if !r.blocks[b].marker.is_empty() {
         let m = sh.font_metrics(g.text, REGULAR) ?? ui.FontMetrics.fallback(1.0)
         let at = ui.Rect.new(x - g.step, y + (pitch - m.ascent - m.descent) / 2.0, g.step, m.ascent + m.descent + m.leading)
-        r.signs.push(wlkr_ui.Reading.Sign { text: r.blocks[b].marker.clone(), at })
+        r.signs.push(prism.Reading.Sign { text: r.blocks[b].marker.clone(), at })
     }
     let h = r.flow(sh, g, b, x, y, r.width - x, pitch)
     for q in 0..r.blocks[b].quotes {
         let joined = if b > 0 && r.blocks[b - 1].quotes > q { gap } else { 0.0 }
-        r.marks.push(wlkr_ui.Reading.Mark { at: ui.Rect.new(q.to_f32() * g.step, y - joined, 2.0 * g.hair, h + joined), tone: .Line })
+        r.marks.push(prism.Reading.Mark { at: ui.Rect.new(q.to_f32() * g.step, y - joined, 2.0 * g.hair, h + joined), tone: .Line })
     }
     h
 }
 
-fn Reading.table(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge, b: u64, x: f32, y: f32) -> f32 needs { ui.WindowHost } {
+fn Reading.table(mut r: prism.Reading, sh: ui.Window, g: prism.Reading.Gauge, b: u64, x: f32, y: f32) -> f32 needs { ui.WindowHost } {
     let same = r.blocks[b].table
     let past = b
     let wants: Vec<f32> = []
@@ -502,7 +502,7 @@ fn Reading.table(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge
     for i in b..past {
         if r.blocks[i].row != row {
             top += tall + g.pad
-            if row == 0 { r.marks.push(wlkr_ui.Reading.Mark { at: ui.Rect.new(x, top - g.pad / 2.0, r.width - x, g.hair), tone: .Line }) }
+            if row == 0 { r.marks.push(prism.Reading.Mark { at: ui.Rect.new(x, top - g.pad / 2.0, r.width - x, g.hair), tone: .Line }) }
             tall = 0.0
             row = r.blocks[i].row
         }
@@ -532,7 +532,7 @@ fn share_out(mut wants: Vec<f32>, room: f32, least: f32) {
     for c in 0..wants.len() { if !fixed[c] { wants[c] = std.num.max(spare / left.to_f32(), least) } }
 }
 
-fn Reading.piece_reach(mut r: wlkr_ui.Reading, i: u64, lo: u64, hi: u64) -> (f32, f32) needs { ui.WindowHost } {
+fn Reading.piece_reach(mut r: prism.Reading, i: u64, lo: u64, hi: u64) -> (f32, f32) needs { ui.WindowHost } {
     let k = r.pieces[i]
     if (lo <= k.from && hi >= k.to) || is_tab(r.text.byte(k.from)) { return (k.at.x, k.at.right()) }
     r.cells(k)
@@ -546,19 +546,19 @@ fn Reading.piece_reach(mut r: wlkr_ui.Reading, i: u64, lo: u64, hi: u64) -> (f32
     (x0, x1)
 }
 
-fn Reading.cells(mut r: wlkr_ui.Reading, k: wlkr_ui.Reading.Piece) needs { ui.WindowHost } {
+fn Reading.cells(mut r: prism.Reading, k: prism.Reading.Piece) needs { ui.WindowHost } {
     let .Some(g) = r.gauge else { return }
     r.ruler.place(r.host, g.face(r.runs[k.run]), r.text[k.from..k.to], 0.0)
 }
 
-pub fn Reading.link_at(r: wlkr_ui.Reading, x: f32, y: f32) -> Option<str> {
+pub fn Reading.link_at(r: prism.Reading, x: f32, y: f32) -> Option<str> {
     for k in r.pieces {
         if r.runs[k.run].link > 0 && k.at.contains(x, y) { return .Some(r.links[r.runs[k.run].link - 1].to.clone()) }
     }
     .None
 }
 
-fn Reading.hit(mut r: wlkr_ui.Reading, x: f32, y: f32) -> u64 needs { ui.WindowHost } {
+fn Reading.hit(mut r: prism.Reading, x: f32, y: f32) -> u64 needs { ui.WindowHost } {
     if r.lines.is_empty() { return 0 }
     let best: u64 = 0
     let far = std.f32.INFINITY
@@ -584,7 +584,7 @@ fn Reading.hit(mut r: wlkr_ui.Reading, x: f32, y: f32) -> u64 needs { ui.WindowH
     k.from + r.ruler.stops[near]
 }
 
-fn Reading.light(mut r: wlkr_ui.Reading) needs { ui.WindowHost } {
+fn Reading.light(mut r: prism.Reading) needs { ui.WindowHost } {
     r.bars = []
     let lo = r.pick.lo()
     let hi = r.pick.hi()
@@ -603,19 +603,19 @@ fn Reading.light(mut r: wlkr_ui.Reading) needs { ui.WindowHost } {
     }
 }
 
-fn Reading.unit(r: wlkr_ui.Reading, at: u64, clicks: u32) -> wlkr_ui.Stretch {
+fn Reading.unit(r: prism.Reading, at: u64, clicks: u32) -> prism.Stretch {
     if clicks > 1 {
         for l in r.lines {
             if at < l.from || at > l.to { continue }
-            if clicks > 2 { return wlkr_ui.Stretch { anchor: l.from, caret: l.to } }
+            if clicks > 2 { return prism.Stretch { anchor: l.from, caret: l.to } }
             let (lo, hi) = ui.edit_run(r.text, l.from, l.to - l.from, at - l.from)
-            return wlkr_ui.Stretch { anchor: l.from + lo, caret: l.from + hi }
+            return prism.Stretch { anchor: l.from + lo, caret: l.from + hi }
         }
     }
     Stretch.at(at)
 }
 
-pub fn Reading.wants(r: wlkr_ui.Reading, e: ui.InputEvent) -> bool {
+pub fn Reading.wants(r: prism.Reading, e: ui.InputEvent) -> bool {
     match e.kind {
         .Down { button, .. } => button is .Left
         .Move => r.clicks > 0
@@ -625,7 +625,7 @@ pub fn Reading.wants(r: wlkr_ui.Reading, e: ui.InputEvent) -> bool {
     }
 }
 
-pub fn Reading.take(mut r: wlkr_ui.Reading, e: wlkr_ui.Input, mut clip: wlkr_ui.Clip) -> Option<str> needs { ui.WindowHost } {
+pub fn Reading.take(mut r: prism.Reading, e: prism.Input, mut clip: prism.Clip) -> Option<str> needs { ui.WindowHost } {
     let out: Option<str> = .None
     let x = e.x - (if r.gauge is .Some(g) { g.left } else { 0.0 })
     match e.kind {
@@ -634,12 +634,12 @@ pub fn Reading.take(mut r: wlkr_ui.Reading, e: wlkr_ui.Input, mut clip: wlkr_ui.
             r.moved = false
             let at = r.hit(x, e.y)
             r.held = if e.mods.shift { Stretch.at(r.pick.anchor) } else { r.unit(at, r.clicks) }
-            r.pick = if e.mods.shift { wlkr_ui.Stretch { anchor: r.pick.anchor, caret: at } } else { r.held }
+            r.pick = if e.mods.shift { prism.Stretch { anchor: r.pick.anchor, caret: at } } else { r.held }
         }
         .Move => {
             let at = r.hit(x, e.y)
             let near = r.unit(at, r.clicks)
-            let to = if near.anchor < r.held.anchor { wlkr_ui.Stretch { anchor: r.held.caret, caret: near.anchor } } else { wlkr_ui.Stretch { anchor: r.held.anchor, caret: std.num.max(near.caret, r.held.caret) } }
+            let to = if near.anchor < r.held.anchor { prism.Stretch { anchor: r.held.caret, caret: near.anchor } } else { prism.Stretch { anchor: r.held.anchor, caret: std.num.max(near.caret, r.held.caret) } }
             r.moved = r.moved || to != r.pick
             r.pick = to
         }
@@ -650,20 +650,20 @@ pub fn Reading.take(mut r: wlkr_ui.Reading, e: wlkr_ui.Input, mut clip: wlkr_ui.
         .Cancel => r.clicks = 0
         .Key { key, .. } => if ui.edit_key(key, e.mods) is .Copy {
             if !r.pick.none() { clip.put(r.text[r.pick.lo()..r.pick.hi()].clone()) }
-        } else { r.pick = wlkr_ui.Stretch { anchor: 0, caret: r.text.len() } }
+        } else { r.pick = prism.Stretch { anchor: 0, caret: r.text.len() } }
         _ => {}
     }
     r.light()
     out
 }
 
-fn Reading.first_piece(r: wlkr_ui.Reading, link: u64) -> Option<ui.Rect> {
+fn Reading.first_piece(r: prism.Reading, link: u64) -> Option<ui.Rect> {
     let .Some(g) = r.gauge else { return .None }
     for k in r.pieces { if r.runs[k.run].link == link + 1 { return .Some(k.at.offset(g.left, 0.0)) } }
     .None
 }
 
-fn Reading.paint(r: wlkr_ui.Reading, t: wlkr_ui.Theme, under: ui.Color, awake: u64, lit: u64, mut v: ui.View<wlkr_ui.Event>) {
+fn Reading.paint(r: prism.Reading, t: prism.Theme, under: ui.Color, awake: u64, lit: u64, mut v: ui.View<prism.Event>) {
     let .Some(g) = r.gauge else { return }
     let p = t.prism
     for m in r.marks {

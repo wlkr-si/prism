@@ -1,32 +1,32 @@
-namespace wlkr_ui
+namespace prism
 
 struct Texts.Fold {
     id: ui.Id
     source: str
-    look: wlkr_ui.Sheet.Face
+    look: prism.Sheet.Face
     wide: f32
     lines: str
 }
 
 priv struct Laid {
-    fold: wlkr_ui.Texts.Fold
+    fold: prism.Texts.Fold
     shown: str
 }
 
-fn Texts.folded(t: wlkr_ui.Texts, id: ui.Id, text: str) -> str {
+fn Texts.folded(t: prism.Texts, id: ui.Id, text: str) -> str {
     for x in t.folds { if x.id == id && x.source == text { return x.lines.clone() } }
     text.clone()
 }
 
-fn wraps_in(f: wlkr_ui.Frame, name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) {
+fn wraps_in(f: prism.Frame, name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<prism.Event>) {
     let look = v.style(style)
     let lines = f.texts.folded(v.scope_id().child(name), text)
     v.text_box(name, lines, w, .Hug, look)
     v.describe_label(text)
 }
 
-priv fn Desk.wrapped(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Laid> {
-    let out: Vec<wlkr_ui.Laid> = []
+priv fn Desk.wrapped(d: prism.Desk) -> Vec<prism.Laid> {
+    let out: Vec<prism.Laid> = []
     let decl = d.w.slab.v.decl
     let tab = d.live.frame.theme.prism.space_8
     for m in decl.marks {
@@ -34,15 +34,15 @@ priv fn Desk.wrapped(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Laid> {
         if m.extra != ui.engine.MARK_LABEL || !(decl.kind[i] is .Text) || !(decl.h[i] is .Hug) { continue }
         let .Some(r) = d.w.rect_of(decl.id[i]) else { continue }
         let font = decl.style_of(i).font
-        let look = wlkr_ui.Sheet.Face { size: font.size_pt, face: font.face, tab }
+        let look = prism.Sheet.Face { size: font.size_pt, face: font.face, tab }
         let source = label_of(decl.bytes, m.value_at, m.value_len)
         out.push(Laid { fold: Texts.Fold { id: decl.id[i], source: move source, look, wide: r.w, lines: "" }, shown: label_of(decl.bytes, decl.text_at[i], decl.text_len[i]) })
     }
     out
 }
 
-priv fn fold(text: str, host: u64, look: wlkr_ui.Sheet.Face, wide: f32) -> str needs { ui.WindowHost } {
-    let ruler = wlkr_ui.Ruler {}
+priv fn fold(text: str, host: u64, look: prism.Sheet.Face, wide: f32) -> str needs { ui.WindowHost } {
+    let ruler = prism.Ruler {}
     let out = ""
     let whole = unix_lines(text)
     for line in whole.split("\n") {
@@ -58,15 +58,15 @@ priv fn fold(text: str, host: u64, look: wlkr_ui.Sheet.Face, wide: f32) -> str n
     out[0..out.len() - 1].clone()
 }
 
-fn Desk.fit_wraps(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
+fn Desk.fit_wraps(mut d: prism.Desk) -> bool needs { ui.WindowHost } {
     let again = false
-    let now: Vec<wlkr_ui.Texts.Fold> = []
+    let now: Vec<prism.Texts.Fold> = []
     let spare = d.live.frame.theme.prism.control_border
     for x in d.wrapped() {
         let known = d.live.frame.texts.folds.find_index({ y => y.id == x.fold.id && y.source == x.fold.source && y.wide == x.fold.wide && y.look == x.fold.look })
         let lines = if known is .Some(i) { d.live.frame.texts.folds[i].lines.clone() } else { fold(x.fold.source, d.sh.host_handle(), x.fold.look, x.fold.wide - spare) }
         if lines != x.shown { again = true }
-        now.push(wlkr_ui.Texts.Fold { id: x.fold.id, source: x.fold.source.clone(), look: x.fold.look, wide: x.fold.wide, lines: move lines })
+        now.push(prism.Texts.Fold { id: x.fold.id, source: x.fold.source.clone(), look: x.fold.look, wide: x.fold.wide, lines: move lines })
     }
     d.live.frame.texts.folds = move now
     if again { d.w.invalidate() }

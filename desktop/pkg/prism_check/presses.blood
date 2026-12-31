@@ -1,4 +1,4 @@
-namespace wlkr_check
+namespace prism_check
 
 @derive(std.Json)
 pub struct Unnamed {
@@ -6,12 +6,12 @@ pub struct Unnamed {
     pub steps: str
 }
 
-priv fn node_of(w: ui.Scene<wlkr_ui.Event>, key: u64) -> Option<u64> {
+priv fn node_of(w: ui.Scene<prism.Event>, key: u64) -> Option<u64> {
     for i in 0..w.slab.v.decl.len() { if w.slab.v.decl.id[i].bits == key { return .Some(i) } }
     .None
 }
 
-priv fn reached(w: ui.Scene<wlkr_ui.Event>, at: ui.Rect, key: u64) -> bool {
+priv fn reached(w: ui.Scene<prism.Event>, at: ui.Rect, key: u64) -> bool {
     let (wide, tall) = (std.num.max(at.w - 1.0, 0.0), std.num.max(at.h - 1.0, 0.0))
     for i in 0..=QUARTERS {
         for j in 0..=QUARTERS {
@@ -26,8 +26,8 @@ priv fn reached(w: ui.Scene<wlkr_ui.Event>, at: ui.Rect, key: u64) -> bool {
 @derive(Copy)
 priv struct Press { node: u64, key: u64, field: bool }
 
-pub fn presses(w: ui.Scene<wlkr_ui.Event>, l: wlkr_ui.Live, names: wlkr_check.Names, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
-    let named: Vec<u64> = [s.id.bits for s in wlkr_ui.stops(l.win, l.frame)]
+pub fn presses(w: ui.Scene<prism.Event>, l: prism.Live, names: prism_check.Names, steps: str, mut out: Map<str, prism_check.Unnamed>) {
+    let named: Vec<u64> = [s.id.bits for s in prism.stops(l.win, l.frame)]
     let found: Vec<Press> = []
     for row in w.latch.routes().rows {
         let .Some(t) = row.target else { continue }
@@ -52,25 +52,25 @@ pub fn presses(w: ui.Scene<wlkr_ui.Event>, l: wlkr_ui.Live, names: wlkr_check.Na
         }
         if held == 1 && boxes { continue }
         let at = w.slab.shown.presented[p.node]
-        let shape = wlkr_check.Shape {
+        let shape = prism_check.Shape {
             node: p.node.to_u32(), at, clip: ui.Rect.zero()
             radii: [0.0, 0.0, 0.0, 0.0], layer: 0, ring: false, clips: false
         }
         let what = names.say(w, shape)
-        if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
+        if out.get_view(what) is .None { out.insert(what.clone(), prism_check.Unnamed { what, steps: steps.clone() }) }
     }
 }
 
-pub fn clashes(l: wlkr_ui.Live, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
+pub fn clashes(l: prism.Live, steps: str, mut out: Map<str, prism_check.Unnamed>) {
     let seen: Set<str> = Set.new()
-    for s in wlkr_ui.stops(l.win, l.frame) {
+    for s in prism.stops(l.win, l.frame) {
         if seen.insert(s.name.clone()) { continue }
         let what = "\"${s.name}\""
-        if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
+        if out.get_view(what) is .None { out.insert(what.clone(), prism_check.Unnamed { what, steps: steps.clone() }) }
     }
 }
 
-pub fn shared(win: wlkr_ui.Window, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
+pub fn shared(win: prism.Window, steps: str, mut out: Map<str, prism_check.Unnamed>) {
     let homes: Map<str, str> = Map.new()
     let named: Vec<(str, str)> = []
     for tab in win.tabs {
@@ -82,17 +82,17 @@ pub fn shared(win: wlkr_ui.Window, steps: str, mut out: Map<str, wlkr_check.Unna
         let first = homes.get_cloned(key) ?? home.clone()
         if first != home {
             let what = "\"$key\" on $first and on $home"
-            if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
+            if out.get_view(what) is .None { out.insert(what.clone(), prism_check.Unnamed { what, steps: steps.clone() }) }
         } else { homes.insert(key.clone(), home.clone()) }
     }
 }
 
-pub fn undrawn(l: wlkr_ui.Live, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
+pub fn undrawn(l: prism.Live, steps: str, mut out: Map<str, prism_check.Unnamed>) {
     for spots in [l.frame.parts.clone(), l.frame.over.clone()] {
         for s in spots {
             if !s.id.is_none() { continue }
             let what = "\"${s.key}\""
-            if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
+            if out.get_view(what) is .None { out.insert(what.clone(), prism_check.Unnamed { what, steps: steps.clone() }) }
         }
     }
 }

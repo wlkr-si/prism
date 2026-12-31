@@ -1,4 +1,4 @@
-namespace wlkr_check
+namespace prism_check
 
 const TENTHS: u64 = 10
 const CORNERS: [str; 4] = ["top left", "top right", "bottom right", "bottom left"]
@@ -18,15 +18,15 @@ pub struct Broken {
     pub steps: str
 }
 
-priv fn holds(o: wlkr_check.Shape, c: wlkr_check.Shape) -> bool {
+priv fn holds(o: prism_check.Shape, c: prism_check.Shape) -> bool {
     c.at.x >= o.at.x - hair() && c.at.y >= o.at.y - hair() && c.at.right() <= o.at.right() + hair() && c.at.bottom() <= o.at.bottom() + hair()
 }
 
-priv fn beneath(all: Vec<wlkr_check.Shape>, o: wlkr_check.Shape, c: wlkr_check.Shape) -> bool {
+priv fn beneath(all: Vec<prism_check.Shape>, o: prism_check.Shape, c: prism_check.Shape) -> bool {
     all.any({ s => !s.ring && s.node > c.node && s.layer != c.layer && holds(o, s) && goes_round(o, s, o.radii[0]) })
 }
 
-priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64, w: ui.Scene<wlkr_ui.Event>) -> Option<u64> {
+priv fn outer_of(all: Vec<prism_check.Shape>, i: u64, w: ui.Scene<prism.Event>) -> Option<u64> {
     let c = all[i]
     let best: Option<u64> = .None
     let least = std.f32.INFINITY
@@ -43,14 +43,14 @@ priv fn outer_of(all: Vec<wlkr_check.Shape>, i: u64, w: ui.Scene<wlkr_ui.Event>)
     best
 }
 
-priv fn in_sight(c: wlkr_check.Shape, k: u64) -> bool {
+priv fn in_sight(c: prism_check.Shape, k: u64) -> bool {
     if c.clip == ui.Rect.zero() { return true }
     let x = if k == 0 || k == 3 { c.at.x } else { c.at.right() }
     let y = if k < 2 { c.at.y } else { c.at.bottom() }
     x >= c.clip.x - hair() && x <= c.clip.right() + hair() && y >= c.clip.y - hair() && y <= c.clip.bottom() + hair()
 }
 
-priv fn resting(w: ui.Scene<wlkr_ui.Event>, outer: u32, inner: u32, top: bool) -> bool {
+priv fn resting(w: ui.Scene<prism.Event>, outer: u32, inner: u32, top: bool) -> bool {
     let decl = w.slab.v.decl
     if inner == outer { return true }
     loop (i: u32 = decl.parent[inner.to_u64()]) {
@@ -66,7 +66,7 @@ priv fn resting(w: ui.Scene<wlkr_ui.Event>, outer: u32, inner: u32, top: bool) -
     }
 }
 
-priv fn goes_round(o: wlkr_check.Shape, c: wlkr_check.Shape, outer: f32) -> bool {
+priv fn goes_round(o: prism_check.Shape, c: prism_check.Shape, outer: f32) -> bool {
     let most = outer + hair()
     c.at.x - o.at.x <= most && c.at.y - o.at.y <= most && o.at.right() - c.at.right() <= most && o.at.bottom() - c.at.bottom() <= most
 }
@@ -78,7 +78,7 @@ priv fn clears(outer: f32, own: f32, across: f32, down: f32) -> bool {
 
 priv fn tenth(x: f32) -> f32 { (x * TENTHS.to_f32()).round() / TENTHS.to_f32() }
 
-pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<wlkr_ui.Event>, steps: str, mut judged_pairs: Set<str>, mut out: Map<str, wlkr_check.Broken>) {
+pub fn corners(all: Vec<prism_check.Shape>, names: prism_check.Names, w: ui.Scene<prism.Event>, steps: str, mut judged_pairs: Set<str>, mut out: Map<str, prism_check.Broken>) {
     for i in 0..all.len() {
         let .Some(j) = outer_of(all, i, w) else { continue }
         let (c, o) = (all[i], all[j])
@@ -101,7 +101,7 @@ pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<
             let inside = names.say(w, o)
             let key = "${names.of(w, c)}|${names.of(w, o)}|${tenth(own)}|${tenth(outer)}|${tenth(across)}|${tenth(down)}"
             if out.get_view(key) is .None {
-                out.insert(key.clone(), wlkr_check.Broken {
+                out.insert(key.clone(), prism_check.Broken {
                     shape, inside, corners: [], corner: tenth(own), outer_corner: tenth(outer)
                     gap_across: tenth(across), gap_down: tenth(down), least: tenth(least), most: tenth(most), ring: o.ring, steps: steps.clone()
                 })
@@ -115,7 +115,7 @@ pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<
     }
 }
 
-pub fn Broken.said(b: wlkr_check.Broken) -> str {
+pub fn Broken.said(b: prism_check.Broken) -> str {
     let gap = if b.gap_across == b.gap_down { "gap ${b.gap_across}" } else { "gap ${b.gap_across} across and ${b.gap_down} down" }
     let want = if b.most - b.least < hair() { "${b.least}" } else { "${b.least} to ${b.most}" }
     let wrong = if b.ring { "the ring" } else { "it" }

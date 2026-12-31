@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 @derive(Copy)
 pub struct Hit {
@@ -8,28 +8,28 @@ pub struct Hit {
 }
 
 @derive(Copy)
-priv struct Ranked { hit: wlkr_ui.Hit, score: u64 }
+priv struct Ranked { hit: prism.Hit, score: u64 }
 
-pub fn results(w: wlkr_ui.Window, query: str) -> Vec<wlkr_ui.Hit> {
+pub fn results(w: prism.Window, query: str) -> Vec<prism.Hit> {
     let terms = split_words(folded(query))
     let found: Vec<Ranked> = []
     for i in 0..w.tabs.len() {
         if terms.len() > 0 {
             let score = rank(terms, folded(w.tabs[i].label), [])
-            if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .None }, score }) }
+            if score > 0 { found.push(Ranked { hit: prism.Hit { tab: i, at: .None }, score }) }
         }
         if w.tabs[i].page is .Some(page) {
             for p in 0..page.parts.len() {
                 if page.parts[p].label.is_empty() { continue }
                 let score = if terms.is_empty() { 1 } else { rank(terms, folded(page.parts[p].label), [folded(w.tabs[i].label), folded(page.parts[p].also)]) }
-                if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .None, part: .Some(p) }, score }) }
+                if score > 0 { found.push(Ranked { hit: prism.Hit { tab: i, at: .None, part: .Some(p) }, score }) }
             }
             continue
         }
         for s in 0..w.tabs[i].sections.len() {
             for r in 0..w.tabs[i].sections[s].rows.len() {
                 let score = row_rank(terms, w.tabs[i].label, w.tabs[i].sections[s].title, w.tabs[i].sections[s].rows[r])
-                if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .Some((s, r)) }, score }) }
+                if score > 0 { found.push(Ranked { hit: prism.Hit { tab: i, at: .Some((s, r)) }, score }) }
             }
         }
     }
@@ -37,7 +37,7 @@ pub fn results(w: wlkr_ui.Window, query: str) -> Vec<wlkr_ui.Hit> {
     [x.hit for x in found]
 }
 
-priv fn row_rank(terms: Vec<str>, tab: str, section: str, r: wlkr_ui.Row) -> u64 {
+priv fn row_rank(terms: Vec<str>, tab: str, section: str, r: prism.Row) -> u64 {
     if terms.len() == 0 { return 1 }
     rank(terms, folded(r.label), [folded(r.detail), folded(tab), folded(section), folded(r.also)])
 }
@@ -91,7 +91,7 @@ priv fn push_bare(mut out: str, c: std.text.Char) {
 }
 
 
-fn Hit.label(h: wlkr_ui.Hit, tab: wlkr_ui.Tab) -> Option<str> {
+fn Hit.label(h: prism.Hit, tab: prism.Tab) -> Option<str> {
     if h.part is .Some(i) && tab.page is .Some(page) { return .Some(page.parts[i].label.clone()) }
     let .Some((s, r)) = h.at else { return .None }
     .Some(tab.sections[s].rows[r].label.clone())

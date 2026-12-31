@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 pub struct Ruler {
     pub stops: Vec<u64> = []
@@ -13,7 +13,7 @@ fn is_tab(b: u8) -> bool { b == '\t' }
 
 fn past_tab(x: f32, tab: f32) -> f32 { (std.f32.floor((x + tab / TAB_SHARE.to_f32()) / tab) + 1.0) * tab }
 
-priv fn Ruler.cut_up(mut r: wlkr_ui.Ruler, piece: str) {
+priv fn Ruler.cut_up(mut r: prism.Ruler, piece: str) {
     r.stops.clear()
     r.stops.push(0)
     let at: u64 = 0
@@ -23,7 +23,7 @@ priv fn Ruler.cut_up(mut r: wlkr_ui.Ruler, piece: str) {
     }
 }
 
-priv fn Ruler.lay_part(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, from: u64, to: u64) needs { ui.WindowHost } {
+priv fn Ruler.lay_part(mut r: prism.Ruler, host: u64, face: prism.Sheet.Face, piece: str, from: u64, to: u64) needs { ui.WindowHost } {
     r.own.clear()
     for k in from..=to { r.own.push(r.stops[k] - r.stops[from]) }
     let words = piece[r.stops[from]..r.stops[to]]
@@ -32,7 +32,7 @@ priv fn Ruler.lay_part(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face
     for k in 0..r.own.len() { r.part.push(k.to_f32() * face.size / 2.0) }
 }
 
-fn Ruler.place(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, start: f32) needs { ui.WindowHost } {
+fn Ruler.place(mut r: prism.Ruler, host: u64, face: prism.Sheet.Face, piece: str, start: f32) needs { ui.WindowHost } {
     r.cut_up(piece)
     r.xs.clear()
     r.xs.push(start)
@@ -57,7 +57,7 @@ fn Ruler.place(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece:
     }
 }
 
-fn Ruler.widths(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str) needs { ui.WindowHost } {
+fn Ruler.widths(mut r: prism.Ruler, host: u64, face: prism.Sheet.Face, piece: str) needs { ui.WindowHost } {
     r.cut_up(piece)
     r.xs.clear()
     let k: u64 = 0
@@ -77,7 +77,7 @@ fn Ruler.widths(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece
     }
 }
 
-priv fn Ruler.word_widths(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, from: u64, to: u64) needs { ui.WindowHost } {
+priv fn Ruler.word_widths(mut r: prism.Ruler, host: u64, face: prism.Sheet.Face, piece: str, from: u64, to: u64) needs { ui.WindowHost } {
     let k = from
     while k < to {
         let blank = is_blank(piece.byte(r.stops[k]))
@@ -98,7 +98,7 @@ fn splits(text: str, at: u64, past: u64) -> bool {
     c == '-' && at > 0 && !is_blank(text.byte(at - 1)) && text.byte(at - 1) != '\n'
 }
 
-fn Ruler.cuts(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, width: f32) -> Vec<u64> needs { ui.WindowHost } {
+fn Ruler.cuts(mut r: prism.Ruler, host: u64, face: prism.Sheet.Face, piece: str, width: f32) -> Vec<u64> needs { ui.WindowHost } {
     let cuts: Vec<u64> = [0]
     if piece.is_empty() || width <= 0.0 { return cuts }
     r.widths(host, face, piece)

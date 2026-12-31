@@ -1,34 +1,34 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
 pub struct Look {
-    pub light: wlkr_ui.Theme
-    pub dark: wlkr_ui.Theme
+    pub light: prism.Theme
+    pub dark: prism.Theme
 }
 
 pub struct Knobs {
     pub open: bool = false
-    pub now: wlkr_knobs.Look
-    pub base: wlkr_knobs.Look
-    pub past: Vec<wlkr_knobs.Look> = []
-    pub future: Vec<wlkr_knobs.Look> = []
-    pub held: Option<wlkr_knobs.Held> = .None
+    pub now: prism_knobs.Look
+    pub base: prism_knobs.Look
+    pub past: Vec<prism_knobs.Look> = []
+    pub future: Vec<prism_knobs.Look> = []
+    pub held: Option<prism_knobs.Held> = .None
     pub target: str = ""
     pub uses: Vec<u64> = []
     pub copied: bool = false
-    pub ink: Option<(u64, wlkr_knobs.Ink)> = .None
-    pub nudged: Option<(wlkr_knobs.Dial, u64)> = .None
-    pub panel: wlkr_knobs.Panel = wlkr_knobs.Panel {}
+    pub ink: Option<(u64, prism_knobs.Ink)> = .None
+    pub nudged: Option<(prism_knobs.Dial, u64)> = .None
+    pub panel: prism_knobs.Panel = prism_knobs.Panel {}
 }
 
 pub struct Held {
-    pub dial: wlkr_knobs.Dial
+    pub dial: prism_knobs.Dial
     pub dark: bool
-    pub span: wlkr_knobs.Span
+    pub span: prism_knobs.Span
     pub from: f32
     pub seen: f32
     pub moved: bool = false
-    pub before: wlkr_knobs.Look
-    pub ink: Option<(u64, wlkr_knobs.Ink)>
+    pub before: prism_knobs.Look
+    pub ink: Option<(u64, prism_knobs.Ink)>
 }
 
 @derive(Copy, Eq)
@@ -39,21 +39,21 @@ pub struct Change {
     pub at: u64
     pub dark: bool
     pub shared: bool
-    pub was: wlkr_ui.Worth
-    pub now: wlkr_ui.Worth
+    pub was: prism.Worth
+    pub now: prism.Worth
 }
 
-pub fn Look.plain() -> wlkr_knobs.Look { wlkr_knobs.Look { light: wlkr_ui.Theme.of(false), dark: wlkr_ui.Theme.of(true) } }
+pub fn Look.plain() -> prism_knobs.Look { prism_knobs.Look { light: prism.Theme.of(false), dark: prism.Theme.of(true) } }
 
-pub fn Knobs.new() -> wlkr_knobs.Knobs { wlkr_knobs.Knobs { now: wlkr_knobs.Look.plain(), base: wlkr_knobs.Look.plain() } }
+pub fn Knobs.new() -> prism_knobs.Knobs { prism_knobs.Knobs { now: prism_knobs.Look.plain(), base: prism_knobs.Look.plain() } }
 
-pub fn count() -> u64 { wlkr_ui.Tokens.count<wlkr_ui.Prism>() + wlkr_ui.Tokens.count<wlkr_ui.Native>() }
+pub fn count() -> u64 { prism.Tokens.count<prism.Values>() + prism.Tokens.count<prism.Native>() }
 
-pub fn home(at: u64) -> wlkr_knobs.Home { if at < wlkr_ui.Tokens.count<wlkr_ui.Prism>() { .Prism } else { .Native } }
+pub fn home(at: u64) -> prism_knobs.Home { if at < prism.Tokens.count<prism.Values>() { .Prism } else { .Native } }
 
 pub fn name(at: u64) -> str {
-    let prisms = wlkr_ui.Tokens.count<wlkr_ui.Prism>()
-    if at < prisms { wlkr_ui.Tokens.name<wlkr_ui.Prism>(at) } else { wlkr_ui.Tokens.name<wlkr_ui.Native>(at - prisms) }
+    let prisms = prism.Tokens.count<prism.Values>()
+    if at < prisms { prism.Tokens.name<prism.Values>(at) } else { prism.Tokens.name<prism.Native>(at - prisms) }
 }
 
 pub fn find(word: str) -> Option<u64> {
@@ -62,51 +62,51 @@ pub fn find(word: str) -> Option<u64> {
     .None
 }
 
-pub fn worth(t: wlkr_ui.Theme, at: u64) -> wlkr_ui.Worth {
-    let prisms = wlkr_ui.Tokens.count<wlkr_ui.Prism>()
-    if at < prisms { wlkr_ui.Tokens.at<wlkr_ui.Prism>(t.prism, at) } else { wlkr_ui.Tokens.at<wlkr_ui.Native>(t.native, at - prisms) }
+pub fn worth(t: prism.Theme, at: u64) -> prism.Worth {
+    let prisms = prism.Tokens.count<prism.Values>()
+    if at < prisms { prism.Tokens.at<prism.Values>(t.prism, at) } else { prism.Tokens.at<prism.Native>(t.native, at - prisms) }
 }
 
-pub fn put(mut t: wlkr_ui.Theme, at: u64, to: wlkr_ui.Worth) {
-    let prisms = wlkr_ui.Tokens.count<wlkr_ui.Prism>()
-    if at < prisms { wlkr_ui.Tokens.put<wlkr_ui.Prism>(mut t.prism, at, to) } else { wlkr_ui.Tokens.put<wlkr_ui.Native>(mut t.native, at - prisms, to) }
+pub fn put(mut t: prism.Theme, at: u64, to: prism.Worth) {
+    let prisms = prism.Tokens.count<prism.Values>()
+    if at < prisms { prism.Tokens.put<prism.Values>(mut t.prism, at, to) } else { prism.Tokens.put<prism.Native>(mut t.native, at - prisms, to) }
 }
 
-pub fn Look.side(l: wlkr_knobs.Look, dark: bool) -> wlkr_ui.Theme from { l } { if dark { l.dark.clone() } else { l.light.clone() } }
+pub fn Look.side(l: prism_knobs.Look, dark: bool) -> prism.Theme from { l } { if dark { l.dark.clone() } else { l.light.clone() } }
 
-pub fn Knobs.shared(k: wlkr_knobs.Knobs, at: u64) -> bool { worth(k.base.light, at) == worth(k.base.dark, at) }
+pub fn Knobs.shared(k: prism_knobs.Knobs, at: u64) -> bool { worth(k.base.light, at) == worth(k.base.dark, at) }
 
-pub fn Knobs.read(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_ui.Worth { if dark { worth(k.now.dark, at) } else { worth(k.now.light, at) } }
+pub fn Knobs.read(k: prism_knobs.Knobs, dark: bool, at: u64) -> prism.Worth { if dark { worth(k.now.dark, at) } else { worth(k.now.light, at) } }
 
-pub fn Knobs.was(k: wlkr_knobs.Knobs, dark: bool, at: u64) -> wlkr_ui.Worth { if dark { worth(k.base.dark, at) } else { worth(k.base.light, at) } }
+pub fn Knobs.was(k: prism_knobs.Knobs, dark: bool, at: u64) -> prism.Worth { if dark { worth(k.base.dark, at) } else { worth(k.base.light, at) } }
 
-pub fn Knobs.write(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, worth: wlkr_ui.Worth) {
+pub fn Knobs.write(mut k: prism_knobs.Knobs, dark: bool, at: u64, worth: prism.Worth) {
     let to = tidy(worth)
     let both = k.shared(at)
     if both || !dark { put(mut k.now.light, at, to) }
     if both || dark { put(mut k.now.dark, at, to) }
 }
 
-pub fn Knobs.set(mut k: wlkr_knobs.Knobs, dark: bool, at: u64, to: wlkr_ui.Worth) {
+pub fn Knobs.set(mut k: prism_knobs.Knobs, dark: bool, at: u64, to: prism.Worth) {
     k.drop()
     if k.read(dark, at) == tidy(to) { return }
     k.mark(k.now.clone())
     k.write(dark, at, to)
 }
 
-fn Knobs.mark(mut k: wlkr_knobs.Knobs, move before: wlkr_knobs.Look) {
+fn Knobs.mark(mut k: prism_knobs.Knobs, move before: prism_knobs.Look) {
     k.past.push(move before)
     k.future.clear()
     k.nudged = .None
     k.copied = false
 }
 
-pub fn Knobs.drop(mut k: wlkr_knobs.Knobs) {
+pub fn Knobs.drop(mut k: prism_knobs.Knobs) {
     let held = std.mem.replace(mut k.held, .None)
     if held is .Some(h) && !same(h.before, k.now) { k.mark(h.before.clone()) }
 }
 
-pub fn Knobs.undo(mut k: wlkr_knobs.Knobs) -> bool {
+pub fn Knobs.undo(mut k: prism_knobs.Knobs) -> bool {
     k.drop()
     let .Some(look) = (try k.past.pop()).ok() else { return false }
     k.future.push(std.mem.replace(mut k.now, move look))
@@ -115,7 +115,7 @@ pub fn Knobs.undo(mut k: wlkr_knobs.Knobs) -> bool {
     true
 }
 
-pub fn Knobs.redo(mut k: wlkr_knobs.Knobs) -> bool {
+pub fn Knobs.redo(mut k: prism_knobs.Knobs) -> bool {
     k.drop()
     let .Some(look) = (try k.future.pop()).ok() else { return false }
     k.past.push(std.mem.replace(mut k.now, move look))
@@ -124,29 +124,29 @@ pub fn Knobs.redo(mut k: wlkr_knobs.Knobs) -> bool {
     true
 }
 
-pub fn Knobs.reset(mut k: wlkr_knobs.Knobs) -> bool {
+pub fn Knobs.reset(mut k: prism_knobs.Knobs) -> bool {
     k.drop()
     if same(k.now, k.base) { return false }
     k.mark(std.mem.replace(mut k.now, k.base.clone()))
     true
 }
 
-pub fn alike(a: wlkr_ui.Theme, b: wlkr_ui.Theme) -> bool {
+pub fn alike(a: prism.Theme, b: prism.Theme) -> bool {
     for at in 0..count() { if worth(a, at) != worth(b, at) { return false } }
     true
 }
 
-pub fn same(a: wlkr_knobs.Look, b: wlkr_knobs.Look) -> bool { alike(a.light, b.light) && alike(a.dark, b.dark) }
+pub fn same(a: prism_knobs.Look, b: prism_knobs.Look) -> bool { alike(a.light, b.light) && alike(a.dark, b.dark) }
 
-pub fn Knobs.changes(k: wlkr_knobs.Knobs) -> Vec<wlkr_knobs.Change> {
-    let out: Vec<wlkr_knobs.Change> = []
+pub fn Knobs.changes(k: prism_knobs.Knobs) -> Vec<prism_knobs.Change> {
+    let out: Vec<prism_knobs.Change> = []
     for at in 0..count() {
         let shared = k.shared(at)
         for dark in [false, true] {
             if shared && dark { continue }
             let was = k.was(dark, at)
             let now = k.read(dark, at)
-            if was != now { out.push(wlkr_knobs.Change { at, dark, shared, was, now }) }
+            if was != now { out.push(prism_knobs.Change { at, dark, shared, was, now }) }
         }
     }
     out

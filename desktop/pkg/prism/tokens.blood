@@ -1,9 +1,9 @@
-namespace wlkr_ui
+namespace prism
 
 pub const PRISM_SOURCE: str = "3606b59c831c5e6ddf86af3983c20f2754d79e3a9c0700da45492848fb873ff9"
 
-@derive(wlkr_ui.Tokens)
-pub struct Prism {
+@derive(prism.Tokens)
+pub struct Values {
     pub surface_page: ui.Color,
     pub surface_sunken: ui.Color,
     pub surface_raised: ui.Color,
@@ -129,8 +129,8 @@ pub struct Prism {
     pub layout_gutter_sm: f32 = 16.0,
 }
 
-pub fn Prism.light() -> wlkr_ui.Prism {
-    wlkr_ui.Prism {
+pub fn Values.light() -> prism.Values {
+    prism.Values {
         surface_page: ui.Color.from_rgb(0xffffffu32, 1.0),
         surface_sunken: ui.Color.from_rgb(0xf7f7f7u32, 1.0),
         surface_raised: ui.Color.from_rgb(0xf7f7f7u32, 1.0),
@@ -170,8 +170,8 @@ pub fn Prism.light() -> wlkr_ui.Prism {
     }
 }
 
-pub fn Prism.dark() -> wlkr_ui.Prism {
-    wlkr_ui.Prism {
+pub fn Values.dark() -> prism.Values {
+    prism.Values {
         surface_page: ui.Color.from_rgb(0x010101u32, 1.0),
         surface_sunken: ui.Color.from_rgb(0x0a0a0au32, 1.0),
         surface_raised: ui.Color.from_rgb(0x141414u32, 1.0),

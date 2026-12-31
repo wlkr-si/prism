@@ -9,7 +9,7 @@ void *blood_mac_nswindow(uint64_t host);
 
 static const int64_t runs = 1000000;
 
-int wlkr_ui_pair(int ends[2]) {
+int prism_pair(int ends[2]) {
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) return -1;
     int on = 1;
     for (int i = 0; i < 2; i++) {
@@ -20,7 +20,7 @@ int wlkr_ui_pair(int ends[2]) {
     return 0;
 }
 
-int64_t wlkr_ui_start(const uint8_t *words, size_t len, uint64_t stays, int32_t *lines, size_t count) {
+int64_t prism_start(const uint8_t *words, size_t len, uint64_t stays, int32_t *lines, size_t count) {
     if (len == 0 || count < 2) return -1;
     size_t n = 0;
     for (size_t at = 0; at < len; at++) n += words[at] == 0;
@@ -29,11 +29,11 @@ int64_t wlkr_ui_start(const uint8_t *words, size_t len, uint64_t stays, int32_t 
     n = 0;
     for (size_t at = 0; at < len; at += strlen((const char *)words + at) + 1) argv[n++] = (char *)words + at;
     int out[2], err[2];
-    if (wlkr_ui_pair(out) != 0) {
+    if (prism_pair(out) != 0) {
         free(argv);
         return -1;
     }
-    if (wlkr_ui_pair(err) != 0) {
+    if (prism_pair(err) != 0) {
         close(out[0]);
         close(out[1]);
         free(argv);
@@ -71,7 +71,7 @@ int64_t wlkr_ui_start(const uint8_t *words, size_t len, uint64_t stays, int32_t 
     return process;
 }
 
-int64_t wlkr_ui_ended(int64_t process) {
+int64_t prism_ended(int64_t process) {
     int how = 0;
     pid_t got = waitpid((pid_t)process, &how, WNOHANG);
     if (got == 0) return runs;
@@ -79,7 +79,7 @@ int64_t wlkr_ui_ended(int64_t process) {
     return WIFEXITED(how) ? WEXITSTATUS(how) : -WTERMSIG(how);
 }
 
-void wlkr_ui_stop(int64_t process) {
+void prism_stop(int64_t process) {
     kill(-(pid_t)process, SIGKILL);
     waitpid((pid_t)process, NULL, 0);
 }
@@ -94,18 +94,18 @@ static NSURL *place_of(NSString *what) {
     return [@[@"https", @"http", @"mailto"] containsObject:url.scheme.lowercaseString ?: @""] ? url : nil;
 }
 
-uint64_t wlkr_ui_open(const uint8_t *what, size_t len) {
+uint64_t prism_open(const uint8_t *what, size_t len) {
     @autoreleasepool {
         NSURL *url = place_of(text_of(what, len));
         return url && [NSWorkspace.sharedWorkspace openURL:url] ? 1 : 0;
     }
 }
 
-int32_t wlkr_ui_choose(uint64_t host) {
+int32_t prism_choose(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         int ends[2];
-        if (!window || wlkr_ui_pair(ends) != 0) return -1;
+        if (!window || prism_pair(ends) != 0) return -1;
         int to = ends[1];
         NSOpenPanel *panel = NSOpenPanel.openPanel;
         panel.canChooseFiles = NO;

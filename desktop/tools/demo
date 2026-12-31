@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-case "${WLKR_DEMO:-}" in
+case "${PRISM_DEMO:-}" in
   knobs) app="$root/build/Knobs.app" entry=demo.knobs.main id=si.wlkr.demo.knobs ;;
   corners) app="$root/build/Corners.app" entry=demo.corners.main id=si.wlkr.demo.corners ;;
   *) app="$root/build/Demo.app" entry=demo.main id=si.wlkr.demo ;;
@@ -17,7 +17,7 @@ make_app() (
   chmod 755 "$work"
   mkdir -p "$work/Contents/MacOS" "$work/Contents/Resources"
   blood build "$entry" -o "$work/Contents/MacOS/Demo"
-  cp pkg/wlkr_ui/fonts/*.ttf pkg/wlkr_ui/fonts/OFL.txt demo/icon/icon.png demo/icon/icon.icns "$work/Contents/Resources/"
+  cp pkg/prism/fonts/*.ttf pkg/prism/fonts/OFL.txt demo/icon/icon.png demo/icon/icon.icns "$work/Contents/Resources/"
   version=$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' demo/main.blood)
   [ -n "$version" ]
   cat > "$work/Contents/Info.plist" <<PLIST
@@ -43,7 +43,7 @@ PLIST
   mv "$work" "$app"
 )
 
-if [ ! -x "$bin" ] || [ -n "$(find "$root/pkg" "$root/demo" "$root/package.lock" "$root/workspace.blood" "$root/tools/demo" -type f ! -path '*/.blood/*' -newer "$bin" -print -quit)" ]; then
+if [ ! -x "$bin" ] || [ -n "$(find "$root/pkg" "$root/demo" "$root/../package.lock" "$root/../workspace.blood" "$root/tools/demo" -type f ! -path '*/.blood/*' -newer "$bin" -print -quit)" ]; then
   make_app >&2
 fi
 

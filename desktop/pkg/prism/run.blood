@@ -1,54 +1,54 @@
-namespace wlkr_ui
+namespace prism
 
 pub extern service Mac {
-    fn dark() -> u64 = "wlkr_ui_system_dark"
-    fn still() -> u64 = "wlkr_ui_reduced_motion"
-    fn own_path(mut out: [u8]) -> u64 = "wlkr_ui_own_path"
-    fn user() -> u64 = "wlkr_ui_user"
-    fn door_folder(name: [u8], mut out: [u8]) -> u64 = "wlkr_ui_door_folder"
-    fn door_buffer(line: i32, bytes: u32) = "wlkr_ui_door_buffer"
-    fn show_behind(host: u64) = "wlkr_ui_show_behind"
-    fn stay_on_screen(host: u64) = "wlkr_ui_stay_on_screen"
-    fn stay_awake(on: u64) = "wlkr_ui_stay_awake"
-    fn start(words: [u8], stays: u64, mut lines: [i32]) -> i64 = "wlkr_ui_start"
-    fn ended(process: i64) -> i64 = "wlkr_ui_ended"
-    fn stop(process: i64) = "wlkr_ui_stop"
-    fn open(what: [u8]) -> u64 = "wlkr_ui_open"
-    fn choose(host: u64) -> i32 = "wlkr_ui_choose"
-    fn only_ours(path: [u8]) -> u64 = "wlkr_ui_only_ours"
-    fn hide(host: u64) = "wlkr_ui_hide"
-    fn keep(host: u64) = "wlkr_ui_keep"
-    fn lost(host: u64) -> u64 = "wlkr_ui_lost"
-    fn figure(host: u64) -> i32 = "wlkr_ui_figure"
-    fn figure_look(small: [u8], large: [u8], side: u64, tip: [u8]) = "wlkr_ui_figure_look"
-    fn figure_menu(lines: [u8]) = "wlkr_ui_figure_menu"
-    fn figure_gone() = "wlkr_ui_figure_gone"
+    fn dark() -> u64 = "prism_system_dark"
+    fn still() -> u64 = "prism_reduced_motion"
+    fn own_path(mut out: [u8]) -> u64 = "prism_own_path"
+    fn user() -> u64 = "prism_user"
+    fn door_folder(name: [u8], mut out: [u8]) -> u64 = "prism_door_folder"
+    fn door_buffer(line: i32, bytes: u32) = "prism_door_buffer"
+    fn show_behind(host: u64) = "prism_show_behind"
+    fn stay_on_screen(host: u64) = "prism_stay_on_screen"
+    fn stay_awake(on: u64) = "prism_stay_awake"
+    fn start(words: [u8], stays: u64, mut lines: [i32]) -> i64 = "prism_start"
+    fn ended(process: i64) -> i64 = "prism_ended"
+    fn stop(process: i64) = "prism_stop"
+    fn open(what: [u8]) -> u64 = "prism_open"
+    fn choose(host: u64) -> i32 = "prism_choose"
+    fn only_ours(path: [u8]) -> u64 = "prism_only_ours"
+    fn hide(host: u64) = "prism_hide"
+    fn keep(host: u64) = "prism_keep"
+    fn lost(host: u64) -> u64 = "prism_lost"
+    fn figure(host: u64) -> i32 = "prism_figure"
+    fn figure_look(small: [u8], large: [u8], side: u64, tip: [u8]) = "prism_figure_look"
+    fn figure_menu(lines: [u8]) = "prism_figure_menu"
+    fn figure_gone() = "prism_figure_gone"
 }
 
 pub struct Live {
-    pub win: wlkr_ui.Window
-    pub frame: wlkr_ui.Frame
-    pub changes: Vec<wlkr_ui.Change> = []
+    pub win: prism.Window
+    pub frame: prism.Frame
+    pub changes: Vec<prism.Change> = []
     pub asks: Vec<str> = []
-    pub raws: Vec<wlkr_ui.Change> = []
+    pub raws: Vec<prism.Change> = []
     pub shuts: bool = false
-    dragging: Option<wlkr_ui.Change> = .None
-    pub light: wlkr_ui.Theme = wlkr_ui.Theme.of(false)
-    pub dark: wlkr_ui.Theme = wlkr_ui.Theme.of(true)
+    dragging: Option<prism.Change> = .None
+    pub light: prism.Theme = prism.Theme.of(false)
+    pub dark: prism.Theme = prism.Theme.of(true)
 }
 
 pub struct Desk {
-    pub live: wlkr_ui.Live
+    pub live: prism.Live
     pub sh: ui.Window
-    pub w: ui.Scene<wlkr_ui.Event>
-    pub order: wlkr_ui.Order
-    pub drive: wlkr_ui.Drive = wlkr_ui.Drive {}
+    pub w: ui.Scene<prism.Event>
+    pub order: prism.Order
+    pub drive: prism.Drive = prism.Drive {}
     pub stale: bool = true
     pub running: bool = true
     pub hidden: bool = true
-    pub fault: Option<wlkr_ui.Fault> = .None
-    pub tool: wlkr_ui.Tool = wlkr_ui.Tool {}
-    pub stay: wlkr_ui.Stay = .Once
+    pub fault: Option<prism.Fault> = .None
+    pub tool: prism.Tool = prism.Tool {}
+    pub stay: prism.Stay = .Once
     pub tells: bool = false
     pub unseen: bool = false
     pub apart: bool = false
@@ -57,38 +57,38 @@ pub struct Desk {
     relies: bool = false
     focused: bool = false
     moved: bool = false
-    bar: wlkr_ui.Bar = wlkr_ui.Bar {}
+    bar: prism.Bar = prism.Bar {}
     told_shown: bool = false
     told_focused: bool = false
     told: str = ""
-    errands: wlkr_ui.Errands = wlkr_ui.Errands {}
+    errands: prism.Errands = prism.Errands {}
     would: Vec<str> = []
     choosing: Vec<str> = []
     left: Map<str, f32>
     front: bool = true
-    door: wlkr_ui.Door
-    said: Option<wlkr_ui.Answer> = .None
+    door: prism.Door
+    said: Option<prism.Answer> = .None
     note: str = ""
     process: u64 = 0
     playing: bool = false
     awaits: bool = false
     aside: bool = false
     astray: bool = false
-    back: Option<wlkr_ui.Spot> = .None
+    back: Option<prism.Spot> = .None
 }
 
 @derive(Copy, Eq)
 pub enum Stay { Once, Offscreen, Window }
 
 pub trait Side {
-    fn draw(s: Self, l: wlkr_ui.Live, mut v: ui.View<wlkr_ui.Event>)
+    fn draw(s: Self, l: prism.Live, mut v: ui.View<prism.Event>)
 }
 
 @derive(Copy)
 pub struct Alone {}
 
-impl wlkr_ui.Side for wlkr_ui.Alone {
-    fn draw(_s: Self, _l: wlkr_ui.Live, mut _v: ui.View<wlkr_ui.Event>) {}
+impl prism.Side for prism.Alone {
+    fn draw(_s: Self, _l: prism.Live, mut _v: ui.View<prism.Event>) {}
 }
 
 pub struct Fault {
@@ -116,45 +116,45 @@ pub enum Brought { Here, Moving, Gone }
 const NODES: u64 = 256
 const FACES: [str; 6] = ["Geist-Regular.ttf", "Geist-Medium.ttf", "Geist-SemiBold.ttf", "GeistMono-Regular.ttf", "Geist-Regular.ttf", "Geist-SemiBold.ttf"]
 
-pub fn Assets.read(icon: str) -> wlkr_ui.Assets needs { std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
+pub fn Assets.read(icon: str) -> prism.Assets needs { std.sys.Fs, std.sys.Process } fails { prism.Fault } {
     let dir = try {
         std.path.join(std.path.parent(std.path.parent(std.sys.Process.self_path()?)?)?, "Resources")
     } catch {
-        std.sys.IoError { .. } | NotFound {} => fail wlkr_ui.Fault { exit: 1, code: "no_resources", message: "Cannot find this app's own Resources folder. Run it from inside its bundle." }
+        std.sys.IoError { .. } | NotFound {} => fail prism.Fault { exit: 1, code: "no_resources", message: "Cannot find this app's own Resources folder. Run it from inside its bundle." }
     }
-    if !(std.sys.Fs.exists(dir) ?? false) { fail wlkr_ui.Fault { exit: 1, code: "no_resources", message: "This app has no Resources folder at $dir. Run it from inside its bundle." } }
+    if !(std.sys.Fs.exists(dir) ?? false) { fail prism.Fault { exit: 1, code: "no_resources", message: "This app has no Resources folder at $dir. Run it from inside its bundle." } }
     for face in FACES {
-        if !(std.sys.Fs.exists("$dir/$face") ?? false) { fail wlkr_ui.Fault { exit: 1, code: "missing_font", message: "The font $face is missing from $dir." } }
+        if !(std.sys.Fs.exists("$dir/$face") ?? false) { fail prism.Fault { exit: 1, code: "missing_font", message: "The font $face is missing from $dir." } }
     }
     let bytes = try { std.sys.Fs.read("$dir/$icon")? } catch {
-        std.sys.IoError { .. } => fail wlkr_ui.Fault { exit: 1, code: "missing_icon", message: "The icon $icon is missing from $dir." }
+        std.sys.IoError { .. } => fail prism.Fault { exit: 1, code: "missing_icon", message: "The icon $icon is missing from $dir." }
     }
     let picture = try { image.decode(bytes, image.Caps.default())? } catch {
-        _ => fail wlkr_ui.Fault { exit: 1, code: "bad_icon", message: "The icon $icon is not a picture this app can read." }
+        _ => fail prism.Fault { exit: 1, code: "bad_icon", message: "The icon $icon is not a picture this app can read." }
     }
-    wlkr_ui.Assets { dir, icon: move picture }
+    prism.Assets { dir, icon: move picture }
 }
 
-pub fn Assets.load(a: wlkr_ui.Assets, mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+pub fn Assets.load(a: prism.Assets, mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } fails { prism.Fault } {
     for i in 0..FACES.len() {
-        if !sh.font(wlkr_ui.REGULAR + i.to_u8(), "${a.dir}/${FACES[i]}", 0u8) {
-            fail wlkr_ui.Fault { exit: 1, code: "bad_font", message: "macOS cannot read the font ${FACES[i]} in ${a.dir}." }
+        if !sh.font(prism.REGULAR + i.to_u8(), "${a.dir}/${FACES[i]}", 0u8) {
+            fail prism.Fault { exit: 1, code: "bad_font", message: "macOS cannot read the font ${FACES[i]} in ${a.dir}." }
         }
     }
-    if !sh.font_features(wlkr_ui.FIGURES, "tnum") || !sh.font_features(wlkr_ui.BIG_FIGURES, "tnum") { fail wlkr_ui.Fault { exit: 1, code: "bad_font", message: "macOS cannot line up the figures of ${FACES[0]}." } }
+    if !sh.font_features(prism.FIGURES, "tnum") || !sh.font_features(prism.BIG_FIGURES, "tnum") { fail prism.Fault { exit: 1, code: "bad_font", message: "macOS cannot line up the figures of ${FACES[0]}." } }
     let icon = sh.upload_image(a.icon.pixels, a.icon.w.to_u64(), a.icon.h.to_u64())
-    if icon.is_none() { fail wlkr_ui.Fault { exit: 1, code: "bad_icon", message: "The window cannot hold the icon." } }
+    if icon.is_none() { fail prism.Fault { exit: 1, code: "bad_icon", message: "The window cannot hold the icon." } }
     icon
 }
 
-priv fn load_mark(t: wlkr_ui.Theme, mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } fails { wlkr_ui.Fault } {
-    let art = try { wlkr_ui.mark_image(t)? } catch {
-        _ => fail wlkr_ui.Fault { exit: 1, code: "bad_mark", message: "The WLKR.SI name cannot be drawn." }
+priv fn load_mark(t: prism.Theme, mut sh: ui.Window) -> ui.ImageId needs { ui.WindowHost } fails { prism.Fault } {
+    let art = try { prism.mark_image(t)? } catch {
+        _ => fail prism.Fault { exit: 1, code: "bad_mark", message: "The WLKR.SI name cannot be drawn." }
     }
     sh.upload_image(art.pixels, art.width, art.height)
 }
 
-pub fn is_dark(a: wlkr_ui.Appearance, system: bool) -> bool {
+pub fn is_dark(a: prism.Appearance, system: bool) -> bool {
     match a {
         .Light => false
         .Dark => true
@@ -164,17 +164,17 @@ pub fn is_dark(a: wlkr_ui.Appearance, system: bool) -> bool {
 
 fn chrome(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
 
-pub fn under(win: wlkr_ui.Window, mut f: wlkr_ui.Frame) -> Vec<wlkr_ui.Stop> {
+pub fn under(win: prism.Window, mut f: prism.Frame) -> Vec<prism.Stop> {
     let was = std.mem.replace(mut f.bare, true)
-    let all = wlkr_ui.stops(win, f)
+    let all = prism.stops(win, f)
     f.bare = was
     all
 }
 
-fn anchor(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>) {
+fn anchor(win: prism.Window, mut f: prism.Frame, mut w: ui.Scene<prism.Event>) {
     let name = f.menu.clone() ?? (if win.over is .Some(o) { o.under.clone() } else { "" })
     if name.is_empty() { return }
-    for stop in wlkr_ui.under(win, mut f) {
+    for stop in prism.under(win, mut f) {
         if stop.name == name && w.rect_of(stop.id) is .Some(r) && r != f.anchor {
             f.anchor = r
             w.invalidate()
@@ -182,8 +182,8 @@ fn anchor(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Eve
     }
 }
 
-pub fn ready(mut l: wlkr_ui.Live, mut w: ui.Scene<wlkr_ui.Event>, mut sh: ui.Window, system: bool) needs { ui.WindowHost } {
-    let dark = wlkr_ui.is_dark(l.win.appearance, system)
+pub fn ready(mut l: prism.Live, mut w: ui.Scene<prism.Event>, mut sh: ui.Window, system: bool) needs { ui.WindowHost } {
+    let dark = prism.is_dark(l.win.appearance, system)
     if dark != l.frame.theme.dark {
         l.frame.theme = l.theme(dark)
         let _ = sh.set_theme(chrome(dark))
@@ -196,11 +196,11 @@ pub fn ready(mut l: wlkr_ui.Live, mut w: ui.Scene<wlkr_ui.Event>, mut sh: ui.Win
     anchor(l.win, mut l.frame, mut w)
 }
 
-pub fn Live.theme(l: wlkr_ui.Live, dark: bool) -> wlkr_ui.Theme { if dark { l.dark.clone() } else { l.light.clone() } }
+pub fn Live.theme(l: prism.Live, dark: bool) -> prism.Theme { if dark { l.dark.clone() } else { l.light.clone() } }
 
-fn Live.left(l: wlkr_ui.Live) -> (u64, u64, bool) { (l.changes.len() + l.raws.len() + l.asks.len(), l.frame.tab, l.shuts) }
+fn Live.left(l: prism.Live) -> (u64, u64, bool) { (l.changes.len() + l.raws.len() + l.asks.len(), l.frame.tab, l.shuts) }
 
-fn Live.hear(mut l: wlkr_ui.Live, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_ui.Event>) {
+fn Live.hear(mut l: prism.Live, move e: prism.Event, mut cmds: ui.Cmds<prism.Event>) {
     if e is .Ask(text) {
         l.asks.push(text.clone())
         return
@@ -219,20 +219,20 @@ fn Live.hear(mut l: wlkr_ui.Live, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_
     }
 }
 
-fn band(win: wlkr_ui.Window, f: wlkr_ui.Frame, w: ui.Scene<wlkr_ui.Event>) -> Option<(f32, f32)> {
-    let .Some(view) = w.rect_of(wlkr_ui.page_id(win, f.tab)) else { return .None }
+fn band(win: prism.Window, f: prism.Frame, w: ui.Scene<prism.Event>) -> Option<(f32, f32)> {
+    let .Some(view) = w.rect_of(prism.page_id(win, f.tab)) else { return .None }
     let panel = w.rect_of(ui.key("window").child("panel")) ?? view
     let foot = view.y + view.h
     if win.notice is .Some(_) && w.rect_of(notice_id()) is .Some(n) { foot = std.num.min(foot, n.y) }
     .Some((std.num.max(view.y, panel.y + f.theme.native.header_h), foot))
 }
 
-fn span(w: ui.Scene<wlkr_ui.Event>, id: ui.Id) -> Option<(f32, f32)> {
+fn span(w: ui.Scene<prism.Event>, id: ui.Id) -> Option<(f32, f32)> {
     let .Some(r) = w.rect_of(id) else { return .None }
     .Some((r.y, r.y + r.h))
 }
 
-fn within(w: ui.Scene<wlkr_ui.Event>, id: ui.Id, page: ui.Id) -> bool {
+fn within(w: ui.Scene<prism.Event>, id: ui.Id, page: ui.Id) -> bool {
     let decl = w.slab.v.decl
     let .Some(at) = decl.find(id) else { return false }
     loop (i: u32 = at) {
@@ -243,7 +243,7 @@ fn within(w: ui.Scene<wlkr_ui.Event>, id: ui.Id, page: ui.Id) -> bool {
     }
 }
 
-fn holder(w: ui.Scene<wlkr_ui.Event>, id: ui.Id) -> ui.Id {
+fn holder(w: ui.Scene<prism.Event>, id: ui.Id) -> ui.Id {
     let decl = w.slab.v.decl
     let .Some(at) = decl.find(id) else { return ui.NO_KEY }
     loop (i: u32 = at) {
@@ -254,14 +254,14 @@ fn holder(w: ui.Scene<wlkr_ui.Event>, id: ui.Id) -> ui.Id {
     }
 }
 
-pub fn bring(win: wlkr_ui.Window, f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>, id: ui.Id) -> wlkr_ui.Brought {
+pub fn bring(win: prism.Window, f: prism.Frame, mut w: ui.Scene<prism.Event>, id: ui.Id) -> prism.Brought {
     let .Some(r) = w.rect_of(id) else { return .Gone }
-    let own = wlkr_ui.page_id(win, f.tab)
+    let own = prism.page_id(win, f.tab)
     let page = holder(w, id)
     if page.is_none() { return .Here }
     let .Some(range) = w.scroll_range_of(page) else { return .Here }
     let .Some((from, end)) = (if page == own { band(win, f, w) } else { span(w, page) }) else { return .Here }
-    let gap = (if page == f.extra_list { wlkr_ui.Prism.light() } else { f.theme.prism }).space_4
+    let gap = (if page == f.extra_list { prism.Values.light() } else { f.theme.prism }).space_4
     let top = from + gap
     let foot = end - gap
     let to = w.scroll_of(page)
@@ -275,9 +275,9 @@ pub fn bring(win: wlkr_ui.Window, f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Even
     if w.eph.scroll_busy(w.now_ns) { .Moving } else { .Here }
 }
 
-pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.Event>) -> wlkr_ui.After {
-    let after = wlkr_ui.After {}
-    let page = wlkr_ui.page_id(win, f.tab)
+pub fn tend(win: prism.Window, mut f: prism.Frame, mut w: ui.Scene<prism.Event>) -> prism.After {
+    let after = prism.After {}
+    let page = prism.page_id(win, f.tab)
     if f.find(win, mut w) { after.again = true }
     if f.nudge != 0.0 {
         let page = if win.over is .Some(_) { over_list() } else { page }
@@ -288,7 +288,7 @@ pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.E
         f.nudge = 0.0
     }
     if !f.goal.is_none() {
-        match wlkr_ui.bring(win, f, mut w, f.goal) {
+        match prism.bring(win, f, mut w, f.goal) {
             .Here => {
                 after.focus = f.goal
                 after.ringless = f.ringless
@@ -301,7 +301,7 @@ pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.E
     }
     if !f.reveal.is_empty() {
         let at = if spot_of(if win.over is .Some(_) { f.over } else { f.parts }, f.reveal) is .Some(s) { s.id } else { ui.NO_KEY }
-        if at.is_none() || !(wlkr_ui.bring(win, f, mut w, at) is .Moving) { f.reveal = "" }
+        if at.is_none() || !(prism.bring(win, f, mut w, at) is .Moving) { f.reveal = "" }
     }
     let focus = if w.focus_visible() { w.focused() } else { ui.NO_KEY }
     let scrolled = w.eph.scroll_at(page, w.now_ns).x > 0.0
@@ -319,14 +319,14 @@ pub fn tend(win: wlkr_ui.Window, mut f: wlkr_ui.Frame, mut w: ui.Scene<wlkr_ui.E
 @inline
 pub fn main<S>(
     move app: S,
-    describe: |S| -> wlkr_ui.Window from {},
-    change: |mut S, move wlkr_ui.Change| -> (),
-) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
-    let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_ui.Tool {})
+    describe: |S| -> prism.Window from {},
+    change: |mut S, move prism.Change| -> (),
+) -> u8 needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    let desk = prism.Desk.new(std.os.args(), prism.Tool {})
     while desk.running {
         for c in move desk.due() { change(mut app, move c) }
         if desk.stale { desk.show(describe(app)) }
-        desk.turn(wlkr_ui.Alone {}, |_p, mut _v| {})
+        desk.turn(prism.Alone {}, |_p, mut _v| {})
         if desk.awaited() { desk.reply(desk.answer()) }
     }
     desk.finish(desk.answer())
@@ -335,41 +335,41 @@ pub fn main<S>(
 @inline
 pub fn run<S>(
     move app: S,
-    describe: |S| -> wlkr_ui.Window from {},
-    change: |mut S, move wlkr_ui.Change, mut Vec<wlkr_ui.Wish>| -> (),
-    draw: |S, wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (),
-) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
-    let desk = wlkr_ui.Desk.new(std.os.args(), wlkr_ui.Tool {})
+    describe: |S| -> prism.Window from {},
+    change: |mut S, move prism.Change, mut Vec<prism.Wish>| -> (),
+    draw: |S, prism.Pen, mut ui.View<prism.Event>| -> (),
+) -> u8 needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    let desk = prism.Desk.new(std.os.args(), prism.Tool {})
     desk.tells = true
     while desk.running {
         for c in move desk.due() {
-            let wishes: Vec<wlkr_ui.Wish> = []
+            let wishes: Vec<prism.Wish> = []
             change(mut app, move c, mut wishes)
             desk.grant(move wishes)
         }
         if desk.stale { desk.show(describe(app)) }
-        desk.turn(wlkr_ui.Alone {}, |p, mut v| draw(app, p, mut v))
+        desk.turn(prism.Alone {}, |p, mut v| draw(app, p, mut v))
         if desk.awaited() { desk.reply(desk.answer()) }
     }
     desk.finish(desk.answer())
 }
 
-pub fn Desk.new(args: Vec<str>, move tool: wlkr_ui.Tool) -> wlkr_ui.Desk needs { std.sys.Process } {
-    let empty = wlkr_ui.Window { name: "", version: "", icon: "", tabs: [] }
-    let fault: Option<wlkr_ui.Fault> = .None
-    let told = match wlkr_ui.Order.read(args, tool) {
+pub fn Desk.new(args: Vec<str>, move tool: prism.Tool) -> prism.Desk needs { std.sys.Process } {
+    let empty = prism.Window { name: "", version: "", icon: "", tabs: [] }
+    let fault: Option<prism.Fault> = .None
+    let told = match prism.Order.read(args, tool) {
         .Ok(o) => move o
         .Err(e) => {
             fault = .Some(move e)
-            wlkr_ui.Order { json: args.contains("--json"), ..wlkr_ui.Order.of(.Help) }
+            prism.Order { json: args.contains("--json"), ..prism.Order.of(.Help) }
         }
     }
     let once = told.verb is .Shot | .Status | .Tool && !told.live
     let calls = told.live || told.verb is .Open | .Close | .Quit
-    let usual = wlkr_ui.Size.usual()
-    let scene = ui.Scene.open<wlkr_ui.Event>(NODES, usual.w, usual.h)
-    wlkr_ui.Desk {
-        live: wlkr_ui.Live { win: move empty, frame: wlkr_ui.Frame { theme: wlkr_ui.Theme.of(false) } }
+    let usual = prism.Size.usual()
+    let scene = ui.Scene.open<prism.Event>(NODES, usual.w, usual.h)
+    prism.Desk {
+        live: prism.Live { win: move empty, frame: prism.Frame { theme: prism.Theme.of(false) } }
         sh: ui.Window.headless(.Light)
         w: move scene
         running: fault.is_none() && (once || calls)
@@ -385,11 +385,11 @@ pub fn Desk.new(args: Vec<str>, move tool: wlkr_ui.Tool) -> wlkr_ui.Desk needs {
     }
 }
 
-pub fn Desk.due(mut d: wlkr_ui.Desk) -> Vec<wlkr_ui.Change> { std.mem.take(mut d.live.changes) }
+pub fn Desk.due(mut d: prism.Desk) -> Vec<prism.Change> { std.mem.take(mut d.live.changes) }
 
-pub fn Desk.asked(mut d: wlkr_ui.Desk) -> Vec<str> { std.mem.take(mut d.live.asks) }
+pub fn Desk.asked(mut d: prism.Desk) -> Vec<str> { std.mem.take(mut d.live.asks) }
 
-pub fn Desk.refuse(mut d: wlkr_ui.Desk, move why: wlkr_ui.Fault) {
+pub fn Desk.refuse(mut d: prism.Desk, move why: prism.Fault) {
     if d.stay is .Once {
         d.fault = .Some(move why)
         d.running = false
@@ -398,7 +398,7 @@ pub fn Desk.refuse(mut d: wlkr_ui.Desk, move why: wlkr_ui.Fault) {
     }
 }
 
-pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+pub fn Desk.show(mut d: prism.Desk, move win: prism.Window) needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     let args = std.mem.take(mut d.calls)
     if !args.is_empty() {
         d.running = false
@@ -432,37 +432,37 @@ pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.Windo
     if d.running { d.perch() }
 }
 
-fn Desk.tell_tab(mut d: wlkr_ui.Desk) {
+fn Desk.tell_tab(mut d: prism.Desk) {
     if !d.tells || d.live.frame.tab >= d.live.win.tabs.len() { return }
     let now = d.live.win.tabs[d.live.frame.tab].key.clone()
     if now == d.told { return }
     d.told = now.clone()
-    d.live.changes.push(wlkr_ui.Change { key: now.clone(), value: .Tab(now) })
+    d.live.changes.push(prism.Change { key: now.clone(), value: .Tab(now) })
     d.stale = true
 }
 
-fn Desk.settle_in(mut d: wlkr_ui.Desk) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Stdio, std.sys.Unix } fails { wlkr_ui.Fault } {
+fn Desk.settle_in(mut d: prism.Desk) needs { ui.WindowHost, std.sys.Fs, std.sys.Net, std.sys.Stdio, std.sys.Unix } fails { prism.Fault } {
     let heard = try d.door.listen(d.sh)
     if !d.relies { return }
     move heard?
     if !(d.stay is .Offscreen) { return }
-    let a = wlkr_ui.Answer {}
+    let a = prism.Answer {}
     a.opening(d.opening(true), d.order.json)
     a.print()
 }
 
-fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
-    let assets = wlkr_ui.Assets.read(d.live.win.icon)?
+fn Desk.raise(mut d: prism.Desk) needs { ui.WindowHost, prism.Mac, std.sys.Fs, std.sys.Process } fails { prism.Fault } {
+    let assets = prism.Assets.read(d.live.win.icon)?
     if d.live.win.figure is .Some(f) { let _ = f.drawn(figure_side())? }
-    let dark = wlkr_ui.is_dark(d.live.win.appearance, d.system())
+    let dark = prism.is_dark(d.live.win.appearance, d.system())
     let least = d.live.win.size
     let mode: ui.SurfaceMode = if d.stay is .Window {
         .Standard { start_hidden: true, unified_toolbar: true, min_w_pt: least.min_w + d.live.frame.room, min_h_pt: least.min_h }
     } else { .Headless {} }
     let size = ui.Size.new((if d.order.w > 0.0 { d.order.w } else { least.w }) + d.live.frame.room, if d.order.h > 0.0 { d.order.h } else { least.h })
-    if size != d.w.vp() { d.w = ui.Scene.open<wlkr_ui.Event>(NODES, size.w, size.h) }
+    if size != d.w.vp() { d.w = ui.Scene.open<prism.Event>(NODES, size.w, size.h) }
     d.sh = ui.Window.open(size.w, size.h, d.live.win.name, chrome(dark), mode)
-    if !d.sh.is_open() { fail wlkr_ui.Fault { exit: 1, code: "no_window", message: "macOS did not open a window." } }
+    if !d.sh.is_open() { fail prism.Fault { exit: 1, code: "no_window", message: "macOS did not open a window." } }
     d.stand()
     d.live.frame.theme = d.live.theme(dark)
     d.live.frame.icon = assets.load(mut d.sh)?
@@ -470,12 +470,12 @@ fn Desk.raise(mut d: wlkr_ui.Desk) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.F
     d.live.frame.mark_dark = load_mark(d.live.dark, mut d.sh)?
 }
 
-pub fn same_mark(a: wlkr_ui.Theme, b: wlkr_ui.Theme) -> bool {
+pub fn same_mark(a: prism.Theme, b: prism.Theme) -> bool {
     a.quiet(a.rail()) == b.quiet(b.rail()) && a.native.foot_mark_w == b.native.foot_mark_w
         && a.native.foot_mark_h == b.native.foot_mark_h && a.native.foot_mark_scale == b.native.foot_mark_scale
 }
 
-pub fn Desk.dress(mut d: wlkr_ui.Desk, move light: wlkr_ui.Theme, move dark: wlkr_ui.Theme) needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+pub fn Desk.dress(mut d: prism.Desk, move light: prism.Theme, move dark: prism.Theme) needs { ui.WindowHost } fails { prism.Fault } {
     if d.sh.is_open() && (!same_mark(d.live.light, light) || !same_mark(d.live.dark, dark)) {
         let on_light = load_mark(light, mut d.sh)?
         let on_dark = load_mark(dark, mut d.sh) catch {
@@ -495,7 +495,7 @@ pub fn Desk.dress(mut d: wlkr_ui.Desk, move light: wlkr_ui.Theme, move dark: wlk
     d.w.invalidate()
 }
 
-pub fn Desk.widen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, room: f32, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost } {
+pub fn Desk.widen<S: prism.Side>(mut d: prism.Desk, room: f32, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost } {
     let size = d.w.vp()
     let w = size.w - d.live.frame.room + room
     d.live.frame.room = room
@@ -507,11 +507,11 @@ pub fn Desk.widen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, room: f32, side: S, page
     d.feed(.Resize { width: w, height: size.h }, side, page)
 }
 
-pub fn Desk.system(d: wlkr_ui.Desk) -> bool needs { wlkr_ui.Mac } {
-    if d.stay is .Window { wlkr_ui.Mac.dark() == 1 } else { d.drive.system }
+pub fn Desk.system(d: prism.Desk) -> bool needs { prism.Mac } {
+    if d.stay is .Window { prism.Mac.dark() == 1 } else { d.drive.system }
 }
 
-pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
+pub fn Desk.turn<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost, prism.Mac, std.sys.Fs, std.sys.Net, std.sys.Unix } {
     if !d.running { return }
     d.aside = false
     if !(d.stay is .Once) {
@@ -536,7 +536,7 @@ pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.P
     for words in std.mem.take(mut d.live.frame.texts.leaving) { d.grant([.Copy(words.clone())]) }
     d.end_drag()
     if !d.drive.aims() && !d.drive.held_news && !(d.aside && d.playing) {
-        for c in d.errands.hear(ui.WindowHost.now_ns(), d.clock()) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() }) }
+        for c in d.errands.hear(ui.WindowHost.now_ns(), d.clock()) { d.live.changes.push(prism.Change { key: c.key.clone(), value: c.value.clone() }) }
     }
     d.hear_bar()
     d.tell_tab()
@@ -544,42 +544,42 @@ pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.P
     d.stale = !d.live.changes.is_empty()
 }
 
-fn Desk.end_drag(mut d: wlkr_ui.Desk) {
+fn Desk.end_drag(mut d: prism.Desk) {
     if d.w.is_dragging() { return }
     let .Some(c) = std.mem.take(mut d.live.dragging) else { return }
-    if c.value is .Drag(at) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: .Drag(wlkr_ui.Drag { phase: .Cancel, ..at }) }) }
+    if c.value is .Drag(at) { d.live.changes.push(prism.Change { key: c.key.clone(), value: .Drag(prism.Drag { phase: .Cancel, ..at }) }) }
 }
 
-fn Desk.idle(mut d: wlkr_ui.Desk) needs { ui.WindowHost } {
+fn Desk.idle(mut d: prism.Desk) needs { ui.WindowHost } {
     let from = ui.WindowHost.now_ns()
     let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
     let _ = d.sh.poll(std.num.min(d.errands.patience(from, d.clock()), FRAME_NS / 1_000_000), mut one)
     d.drive.now += ui.WindowHost.now_ns() - from
 }
 
-fn Desk.clock(d: wlkr_ui.Desk) -> u64 needs { ui.WindowHost } { if d.stay is .Once { d.drive.now } else { ui.WindowHost.now_ns() } }
+fn Desk.clock(d: prism.Desk) -> u64 needs { ui.WindowHost } { if d.stay is .Once { d.drive.now } else { ui.WindowHost.now_ns() } }
 
-fn Desk.take_raw(mut d: wlkr_ui.Desk, c: wlkr_ui.Change) needs { ui.WindowHost } {
+fn Desk.take_raw(mut d: prism.Desk, c: prism.Change) needs { ui.WindowHost } {
     if c.value is .Input(e) && d.write(c.key, e) { return }
-    d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() })
+    d.live.changes.push(prism.Change { key: c.key.clone(), value: c.value.clone() })
 }
 
-pub fn Desk.feed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, input: ui.Input, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
+pub fn Desk.feed<S: prism.Side>(mut d: prism.Desk, input: ui.Input, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
     if input is .Key { .. } | .Down { .. } { d.live.frame.typed = input is .Key { .. } }
     d.w.input_with(mut d.live, input,
-        |l, mut v| wlkr_ui.draw(l, side, page, mut v),
+        |l, mut v| prism.draw(l, side, page, mut v),
         |mut l, move e, move cmds| {
             l.hear(move e, mut cmds)
             move cmds
         })
 }
 
-fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Desk.paint<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> bool needs { ui.WindowHost, prism.Mac } {
     let system = d.system()
-    wlkr_ui.ready(mut d.live, mut d.w, mut d.sh, system)
+    prism.ready(mut d.live, mut d.w, mut d.sh, system)
     let fits = true
     let kind = loop {
-        let drawn = d.w.step_host_with(d.live, mut d.sh, |l, mut v| wlkr_ui.draw(l, side, page, mut v))
+        let drawn = d.w.step_host_with(d.live, mut d.sh, |l, mut v| prism.draw(l, side, page, mut v))
         if !fits { break drawn }
         let laid = !d.live.frame.texts.none() && d.fit_texts()
         if !d.fit_wraps() && !laid { break drawn }
@@ -595,19 +595,19 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen,
     } else if !(kind is .Idle) || d.hidden || d.sh.has_pending_submit() || d.sh.needs_active_disarm(active) {
         let _ = d.sh.present(mut d.w, kind, active)
         if d.hidden && !d.sh.has_pending_submit() {
-            if d.front { d.sh.set_visible(true) } else { wlkr_ui.Mac.show_behind(d.sh.host_handle()) }
+            if d.front { d.sh.set_visible(true) } else { prism.Mac.show_behind(d.sh.host_handle()) }
             d.hidden = false
         }
     }
     let more = d.mind_texts()
-    let after = wlkr_ui.tend(d.live.win, mut d.live.frame, mut d.w)
+    let after = prism.tend(d.live.win, mut d.live.frame, mut d.w)
     if after.focus.is_none() { return after.again || more }
     d.feed(.Focus { id: after.focus }, side, page)
     if after.ringless && d.w.focused() == after.focus { d.w.eph.pointer_focus = true }
     true
 }
 
-fn Desk.listen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), wait: u64) needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Desk.listen<S: prism.Side>(mut d: prism.Desk, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> (), wait: u64) needs { ui.WindowHost, prism.Mac } {
     let was = spot(d.w)
     let one: [ui.engine.HostEvent; 1] = [ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }]
     if d.sh.poll_window(wait, mut one, mut d.w, ui.OutlineText {}) > 0 { d.route(one[0], side, page) }
@@ -615,7 +615,7 @@ fn Desk.listen<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen
     if now != was { d.drive.rest = now }
 }
 
-fn Desk.route<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, e: ui.engine.HostEvent, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Desk.route<S: prism.Side>(mut d: prism.Desk, e: ui.engine.HostEvent, side: S, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost, prism.Mac } {
     if e.kind == ui.engine.EV_QUIT {
         if (e.mods & ui.QUIT_APP) != 0 { d.running = false } else { d.leave() }
         return
@@ -630,7 +630,7 @@ fn Desk.route<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, e: ui.engine.HostEvent, side
     if e.kind == ui.engine.EV_KEY || e.kind == ui.engine.EV_TEXT { d.live.frame.typed = true }
     let was = d.live.left()
     d.running = d.sh.route_event_with(e, mut d.w, mut d.live,
-        |l, mut v| wlkr_ui.draw(l, side, page, mut v),
+        |l, mut v| prism.draw(l, side, page, mut v),
         |mut l, move e, move cmds| {
             l.hear(move e, mut cmds)
             move cmds

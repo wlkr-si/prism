@@ -1,7 +1,7 @@
 #import <AppKit/AppKit.h>
 
 void *blood_mac_nswindow(uint64_t host);
-int wlkr_ui_pair(int ends[2]);
+int prism_pair(int ends[2]);
 
 @interface WlkrUiFigure : NSObject
 @property NSStatusItem *item;
@@ -60,10 +60,10 @@ static NSMenu *menu_of(const uint8_t *lines, size_t len, id target) {
     return menu;
 }
 
-int32_t wlkr_ui_figure(uint64_t host) {
+int32_t prism_figure(uint64_t host) {
     @autoreleasepool {
         int ends[2];
-        if (!blood_mac_nswindow(host) || figure || wlkr_ui_pair(ends) != 0) return -1;
+        if (!blood_mac_nswindow(host) || figure || prism_pair(ends) != 0) return -1;
         figure = [WlkrUiFigure new];
         figure.to = ends[1];
         figure.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
@@ -74,7 +74,7 @@ int32_t wlkr_ui_figure(uint64_t host) {
     }
 }
 
-void wlkr_ui_figure_look(const uint8_t *small, size_t small_len, const uint8_t *large, size_t large_len, uint64_t side, const uint8_t *tip, size_t tip_len) {
+void prism_figure_look(const uint8_t *small, size_t small_len, const uint8_t *large, size_t large_len, uint64_t side, const uint8_t *tip, size_t tip_len) {
     @autoreleasepool {
         NSString *words = [[NSString alloc] initWithBytes:tip length:tip_len encoding:NSUTF8StringEncoding];
         NSImage *image = picture_of(small, small_len, large, large_len, side);
@@ -84,7 +84,7 @@ void wlkr_ui_figure_look(const uint8_t *small, size_t small_len, const uint8_t *
     }
 }
 
-void wlkr_ui_figure_menu(const uint8_t *lines, size_t len) {
+void prism_figure_menu(const uint8_t *lines, size_t len) {
     @autoreleasepool {
         if (!figure) return;
         figure.item.menu = menu_of(lines, len, figure);
@@ -93,7 +93,7 @@ void wlkr_ui_figure_menu(const uint8_t *lines, size_t len) {
     }
 }
 
-void wlkr_ui_figure_gone(void) {
+void prism_figure_gone(void) {
     @autoreleasepool {
         if (!figure) return;
         [NSStatusBar.systemStatusBar removeStatusItem:figure.item];

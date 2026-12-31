@@ -1,4 +1,4 @@
-namespace wlkr_ui
+namespace prism
 
 @derive(Copy, Eq)
 pub enum Verb { Open, Close, Quit, Shot, Status, Help, Describe, Tool }
@@ -20,12 +20,12 @@ pub enum Step {
 }
 
 pub struct Order {
-    pub verb: wlkr_ui.Verb
+    pub verb: prism.Verb
     pub json: bool = false
     pub out: str = ""
     pub w: f32 = 0.0
     pub h: f32 = 0.0
-    pub steps: Vec<wlkr_ui.Step> = []
+    pub steps: Vec<prism.Step> = []
     pub live: bool = false
     pub front: bool = false
     pub offscreen: bool = false
@@ -57,7 +57,7 @@ pub struct Drive {
     until: u64 = 0
     since: u64 = 0
     looking: bool = false
-    rest: wlkr_ui.Spot = wlkr_ui.Spot {}
+    rest: prism.Spot = prism.Spot {}
     down: bool = false
     fed: u64 = 0
     heeded: u64 = 0
@@ -72,7 +72,7 @@ struct Spot {
     y: f32 = -1.0
 }
 
-fn spot(w: ui.Scene<wlkr_ui.Event>) -> wlkr_ui.Spot { wlkr_ui.Spot { x: w.eph.pointer_x, y: w.eph.pointer_y } }
+fn spot(w: ui.Scene<prism.Event>) -> prism.Spot { prism.Spot { x: w.eph.pointer_x, y: w.eph.pointer_y } }
 
 const FRAME_NS: u64 = 16_666_667
 const SETTLE_FRAMES: u64 = 600
@@ -98,10 +98,10 @@ pub struct Refusal {
 pub struct Tool {
     pub word: str = ""
     pub kinds: Vec<str> = []
-    pub commands: Vec<wlkr_ui.Note> = []
-    pub steps: Vec<wlkr_ui.Note> = []
-    pub names: Vec<wlkr_ui.Note> = []
-    pub errors: Vec<wlkr_ui.Refusal> = []
+    pub commands: Vec<prism.Note> = []
+    pub steps: Vec<prism.Note> = []
+    pub names: Vec<prism.Note> = []
+    pub errors: Vec<prism.Refusal> = []
 }
 
 @derive(std.Json)
@@ -115,10 +115,10 @@ pub struct Answer {
 @derive(std.Json)
 pub struct Guide {
     pub ok: bool = true
-    pub commands: Vec<wlkr_ui.Note>
-    pub steps: Vec<wlkr_ui.Note>
-    pub names: Vec<wlkr_ui.Note>
-    pub errors: Vec<wlkr_ui.Refusal>
+    pub commands: Vec<prism.Note>
+    pub steps: Vec<prism.Note>
+    pub names: Vec<prism.Note>
+    pub errors: Vec<prism.Refusal>
 }
 
 @derive(std.Json)
@@ -142,7 +142,7 @@ pub struct Shot {
     pub height: i64
     pub tab: str
     pub dark: bool
-    pub screen: Vec<wlkr_ui.Seen>
+    pub screen: Vec<prism.Seen>
     pub names: Vec<str>
     @std.Json(omit_empty) pub would: Vec<str>
     @std.Json(omit_empty) pub note: str
@@ -175,7 +175,7 @@ pub struct Opened {
     pub kind: str
     pub query: str
     pub at: str
-    pub items: Vec<wlkr_ui.Note>
+    pub items: Vec<prism.Note>
 }
 
 @derive(std.Json, Copy)
@@ -195,13 +195,13 @@ pub struct Status {
     pub focus: str
     pub running: bool
     pub open: bool
-    pub figure: Option<wlkr_ui.FigureSeen>
-    pub opened: wlkr_ui.Opened
-    pub scroll: wlkr_ui.Scroll
+    pub figure: Option<prism.FigureSeen>
+    pub opened: prism.Opened
+    pub scroll: prism.Scroll
     pub width: i64
     pub height: i64
-    pub settings: Vec<wlkr_ui.Setting>
-    @std.Json(omit_empty) pub parts: Vec<wlkr_ui.PartSeen>
+    pub settings: Vec<prism.Setting>
+    @std.Json(omit_empty) pub parts: Vec<prism.PartSeen>
     @std.Json(omit_empty) pub aside: str
     @std.Json(omit_empty) pub notice: str
     pub waiting: bool
@@ -217,12 +217,12 @@ pub struct Problem {
     @std.Json(omit_empty) pub names: Vec<str>
 }
 
-fn note(name: str, about: str) -> wlkr_ui.Note { wlkr_ui.Note { name: name.clone(), about: about.clone() } }
+fn note(name: str, about: str) -> prism.Note { prism.Note { name: name.clone(), about: about.clone() } }
 
-fn refusal(exit: u8, code: str, about: str) -> wlkr_ui.Refusal { wlkr_ui.Refusal { exit, code: code.clone(), about: about.clone() } }
+fn refusal(exit: u8, code: str, about: str) -> prism.Refusal { prism.Refusal { exit, code: code.clone(), about: about.clone() } }
 
-pub fn Guide.new(tool: wlkr_ui.Tool) -> wlkr_ui.Guide {
-    let g = wlkr_ui.Guide.own()
+pub fn Guide.new(tool: prism.Tool) -> prism.Guide {
+    let g = prism.Guide.own()
     for n in tool.commands { g.commands.push(n.clone()) }
     for n in tool.steps { g.steps.push(n.clone()) }
     for n in tool.names { g.names.push(n.clone()) }
@@ -230,8 +230,8 @@ pub fn Guide.new(tool: wlkr_ui.Tool) -> wlkr_ui.Guide {
     g
 }
 
-fn Guide.own() -> wlkr_ui.Guide {
-    wlkr_ui.Guide {
+fn Guide.own() -> prism.Guide {
+    prism.Guide {
         commands: [
             note("open [--front] [--json]", "Open the window behind your work without taking focus. --front brings it forward. If it is open already, nothing else changes.")
             note("open --offscreen [--json]", "Keep a session with no window until close, so commands with --live share one state. It runs until then, so start it in the background and wait for the line that says the session is open.")
@@ -307,9 +307,9 @@ fn Guide.own() -> wlkr_ui.Guide {
     }
 }
 
-fn wrong(exit: u8, code: str, message: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit, code: code.clone(), message: message.clone() } }
+fn wrong(exit: u8, code: str, message: str) -> prism.Fault { prism.Fault { exit, code: code.clone(), message: message.clone() } }
 
-fn size_of(text: str) -> (u32, u32) fails { wlkr_ui.Fault } {
+fn size_of(text: str) -> (u32, u32) fails { prism.Fault } {
     let sides = text.split("x")
     if sides.len() == 2 {
         let w = std.num.parse_u64(sides[0]) ?? 0
@@ -321,7 +321,7 @@ fn size_of(text: str) -> (u32, u32) fails { wlkr_ui.Fault } {
 
 const MOST_SIDE: u64 = 4_096
 
-fn Order.fit(o: wlkr_ui.Order, win: wlkr_ui.Window) fails { wlkr_ui.Fault } {
+fn Order.fit(o: prism.Order, win: prism.Window) fails { prism.Fault } {
     let least = win.size
     let asked: Vec<(f32, f32)> = if o.w > 0.0 { [(o.w, o.h)] } else { [] }
     for s in o.steps { if s is .Size { w, h } { asked.push((w.to_f32(), h.to_f32())) } }
@@ -332,7 +332,7 @@ fn Order.fit(o: wlkr_ui.Order, win: wlkr_ui.Window) fails { wlkr_ui.Fault } {
     }
 }
 
-fn chord_of(text: str) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
+fn chord_of(text: str) -> prism.Step fails { prism.Fault } {
     let parts = std.text.ascii_lower_str(text).split("+")
     let mods = ui.Mods {}
     for i in 0..parts.len() - 1 {
@@ -371,7 +371,7 @@ fn chord_of(text: str) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
     .Key { key, mods }
 }
 
-pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
+pub fn Step.read(text: str, tool: prism.Tool) -> prism.Step fails { prism.Fault } {
     let colon = text.find(":") ?? text.len()
     let kind = text[0..colon]
     let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
@@ -429,12 +429,12 @@ pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.
     }
 }
 
-pub fn Order.of(verb: wlkr_ui.Verb) -> wlkr_ui.Order { wlkr_ui.Order { verb } }
+pub fn Order.of(verb: prism.Verb) -> prism.Order { prism.Order { verb } }
 
-pub fn Order.read(args: Vec<str>, tool: wlkr_ui.Tool) -> Result<wlkr_ui.Order, wlkr_ui.Fault> { try read_order(args, tool) }
+pub fn Order.read(args: Vec<str>, tool: prism.Tool) -> Result<prism.Order, prism.Fault> { try read_order(args, tool) }
 
-fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
-    let o = wlkr_ui.Order.of(.Open)
+fn read_order(args: Vec<str>, tool: prism.Tool) -> prism.Order fails { prism.Fault } {
+    let o = prism.Order.of(.Open)
     o.front = args.is_empty()
     o.quiet = args.len() == 1 && args[0] == "--quiet"
     o.here = o.front || o.quiet || (args.len() == 1 && args[0] == "--behind")
@@ -451,7 +451,7 @@ fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_
         _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, close, quit, shot, status, describe and help.")
     } }
     let offscreen = o.verb is .Shot | .Status | .Tool
-    let resize: Vec<wlkr_ui.Step> = []
+    let resize: Vec<prism.Step> = []
     let i: u64 = 1
     while i < args.len() {
         let arg = args[i].clone()
@@ -491,7 +491,7 @@ fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_
     move o
 }
 
-fn Order.limit(o: wlkr_ui.Order) -> u64 {
+fn Order.limit(o: prism.Order) -> u64 {
     let ns = STEP_NS
     for s in o.steps {
         ns += STEP_NS + (match s {
@@ -504,27 +504,27 @@ fn Order.limit(o: wlkr_ui.Order) -> u64 {
     ns
 }
 
-pub fn Desk.play(mut d: wlkr_ui.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i.clone()) } }
+pub fn Desk.play(mut d: prism.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i.clone()) } }
 
-fn names_of(stops: Vec<wlkr_ui.Stop>) -> Vec<str> { [s.name.clone() for s in stops] }
+fn names_of(stops: Vec<prism.Stop>) -> Vec<str> { [s.name.clone() for s in stops] }
 
-fn find_stop(stops: Vec<wlkr_ui.Stop>, name: str) -> Option<ui.Id> {
+fn find_stop(stops: Vec<prism.Stop>, name: str) -> Option<ui.Id> {
     for s in stops { if s.name == name { return .Some(s.id) } }
     .None
 }
 
-fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> fails { wlkr_ui.Fault } {
-    let stops = wlkr_ui.stops(d.live.win, d.live.frame)
+fn Desk.place(mut d: prism.Desk, name: str, presses: bool) -> Option<ui.Rect> fails { prism.Fault } {
+    let stops = prism.stops(d.live.win, d.live.frame)
     let id = find_stop(stops, name) ?? ui.NO_KEY
     if id.is_none() {
-        if find_stop(wlkr_ui.under(d.live.win, mut d.live.frame), name) is .Some(_) {
+        if find_stop(prism.under(d.live.win, mut d.live.frame), name) is .Some(_) {
             fail wrong(4, "covered", "\"$name\" is covered by what is open. Close it with key:escape first.")
         }
         id = d.labelled(stops, name, presses)?
     }
     let off = d.w.a11y.node(id) is .Some(n) && (n.flags & ui.DISABLED) != 0
     if off && presses { fail wrong(4, "not_pressable", "\"$name\" is off limits now.") }
-    if wlkr_ui.bring(d.live.win, d.live.frame, mut d.w, id) is .Moving {
+    if prism.bring(d.live.win, d.live.frame, mut d.w, id) is .Moving {
         d.drive.tries += 1
         if d.drive.tries > MOST_TRIES { fail wrong(4, "not_pressable", "The page will not hold still with \"$name\" in view.") }
         return .None
@@ -546,11 +546,11 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> 
     .Some(r)
 }
 
-priv fn Desk.labelled(d: wlkr_ui.Desk, stops: Vec<wlkr_ui.Stop>, label: str, presses: bool) -> ui.Id fails { wlkr_ui.Fault } {
+priv fn Desk.labelled(d: prism.Desk, stops: Vec<prism.Stop>, label: str, presses: bool) -> ui.Id fails { prism.Fault } {
     let want = std.text.lower(label.trim())
     let bytes = d.w.a11y.curr.name_bytes()
     for whole in [true, false] {
-        let hits: Vec<wlkr_ui.Stop> = []
+        let hits: Vec<prism.Stop> = []
         let off = false
         for s in stops {
             if want.is_empty() || s.name == "away" || hits.any({ x => x.id == s.id }) { continue }
@@ -561,11 +561,11 @@ priv fn Desk.labelled(d: wlkr_ui.Desk, stops: Vec<wlkr_ui.Stop>, label: str, pre
         }
         if hits.len() == 1 { return hits[0].id }
         if hits.len() > 1 {
-            fail wlkr_ui.Fault { exit: 3, code: "several", message: "\"$label\" could be any of ${hits.len()} things here. Use a key.", names: names_of(hits) }
+            fail prism.Fault { exit: 3, code: "several", message: "\"$label\" could be any of ${hits.len()} things here. Use a key.", names: names_of(hits) }
         }
         if off { fail wrong(4, "not_pressable", "\"$label\" is off limits now.") }
     }
-    fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is named \"$label\".", names: names_of(stops) }
+    fail prism.Fault { exit: 3, code: "no_such_name", message: "Nothing here is named \"$label\".", names: names_of(stops) }
 }
 
 priv fn word_ends(text: str, at: u64) -> bool {
@@ -575,10 +575,10 @@ priv fn word_ends(text: str, at: u64) -> bool {
     c < 0xC0 || (c >= 0x2000 && c < 0x2C00) || (c >= 0x3000 && c < 0x3040)
 }
 
-priv fn Desk.reached(d: wlkr_ui.Desk, id: ui.Id, whole: ui.Rect) -> ui.Rect {
+priv fn Desk.reached(d: prism.Desk, id: ui.Id, whole: ui.Rect) -> ui.Rect {
     if !(d.takes(id) is .Raw) { return whole }
     let page = holder(d.w, id)
-    let .Some((from, end)) = (if page == wlkr_ui.page_id(d.live.win, d.live.frame.tab) { band(d.live.win, d.live.frame, d.w) } else { span(d.w, page) }) else { return whole }
+    let .Some((from, end)) = (if page == prism.page_id(d.live.win, d.live.frame.tab) { band(d.live.win, d.live.frame, d.w) } else { span(d.w, page) }) else { return whole }
     let top = std.num.max(whole.y, from)
     let r = ui.Rect.new(whole.x, top, whole.w, ui.nonneg_f32(std.num.min(whole.bottom(), end) - top))
     let edge = d.live.frame.theme.prism.space_1
@@ -588,13 +588,13 @@ priv fn Desk.reached(d: wlkr_ui.Desk, id: ui.Id, whole: ui.Rect) -> ui.Rect {
     r
 }
 
-fn Desk.takes(d: wlkr_ui.Desk, id: ui.Id) -> wlkr_ui.Takes {
+fn Desk.takes(d: prism.Desk, id: ui.Id) -> prism.Takes {
     for s in d.live.frame.parts { if s.id == id { return s.takes } }
     for s in d.live.frame.over { if s.id == id { return s.takes } }
     .Press
 }
 
-fn Desk.sees(d: wlkr_ui.Desk, words: str) -> bool {
+fn Desk.sees(d: prism.Desk, words: str) -> bool {
     let want = std.text.lower(words)
     let nodes: Vec<ui.engine.A11yNode> = []
     let gone: Vec<u64> = []
@@ -608,12 +608,12 @@ fn Desk.sees(d: wlkr_ui.Desk, words: str) -> bool {
     false
 }
 
-priv fn Desk.open_layer(d: wlkr_ui.Desk) -> ui.Id {
+priv fn Desk.open_layer(d: prism.Desk) -> ui.Id {
     let name = if d.live.frame.query is .Some(_) { "palette" } else if d.live.frame.menu is .Some(_) { "menu" } else if d.live.win.over is .Some(_) { "over" } else { return ui.NO_KEY }
     ui.key("window").child(name)
 }
 
-priv fn Desk.writes_tabs(d: wlkr_ui.Desk) -> bool fails { wlkr_ui.Fault } {
+priv fn Desk.writes_tabs(d: prism.Desk) -> bool fails { prism.Fault } {
     let texts = d.live.frame.texts
     for spots in [d.live.frame.over.clone(), d.live.frame.parts.clone()] {
         for s in spots {
@@ -627,7 +627,7 @@ priv fn Desk.writes_tabs(d: wlkr_ui.Desk) -> bool fails { wlkr_ui.Fault } {
     false
 }
 
-fn change_of(win: wlkr_ui.Window, key: str, value: str) -> wlkr_ui.Change fails { wlkr_ui.Fault } {
+fn change_of(win: prism.Window, key: str, value: str) -> prism.Change fails { prism.Fault } {
     let keys: Vec<str> = []
     for tab in win.tabs {
         for section in tab.sections {
@@ -636,7 +636,7 @@ fn change_of(win: wlkr_ui.Window, key: str, value: str) -> wlkr_ui.Change fails 
                     keys.push(row.key.clone())
                     continue
                 }
-                let picked: wlkr_ui.Value = match row.control {
+                let picked: prism.Value = match row.control {
                     .Switch(_) => {
                         if value != "on" && value != "off" { fail wrong(2, "bad_value", "\"$key\" is a switch. Set it to on or off.") }
                         .On(value == "on")
@@ -644,21 +644,21 @@ fn change_of(win: wlkr_ui.Window, key: str, value: str) -> wlkr_ui.Change fails 
                     .Choice { of, .. } | .Picker { of, .. } => {
                         let options = [o.key.clone() for o in of]
                         if !options.contains(value) {
-                            fail wlkr_ui.Fault { exit: 3, code: "no_such_option", message: "\"$key\" has no option \"$value\".", names: move options }
+                            fail prism.Fault { exit: 3, code: "no_such_option", message: "\"$key\" has no option \"$value\".", names: move options }
                         }
                         .Pick(value.clone())
                     }
                     .Field { .. } => .Text(value.clone())
                     .Keys(_) => fail wrong(4, "read_only", "\"$key\" only shows a shortcut.")
                 }
-                return wlkr_ui.Change { key: key.clone(), value: move picked }
+                return prism.Change { key: key.clone(), value: move picked }
             }
         }
     }
-    fail wlkr_ui.Fault { exit: 3, code: "no_such_setting", message: "No setting has the key \"$key\".", names: move keys }
+    fail prism.Fault { exit: 3, code: "no_such_setting", message: "No setting has the key \"$key\".", names: move keys }
 }
 
-fn Drive.take_input(mut p: wlkr_ui.Drive) -> Option<ui.Input> {
+fn Drive.take_input(mut p: prism.Drive) -> Option<ui.Input> {
     let .Some(input) = p.inputs.get_cloned(p.fed) else { return .None }
     p.fed += 1
     if p.fed == p.inputs.len() {
@@ -670,9 +670,9 @@ fn Drive.take_input(mut p: wlkr_ui.Drive) -> Option<ui.Input> {
     .Some(input)
 }
 
-fn Drive.aims(p: wlkr_ui.Drive) -> bool { p.fed < p.inputs.len() && !(p.inputs[p.fed] is .Key { .. }) }
+fn Drive.aims(p: prism.Drive) -> bool { p.fed < p.inputs.len() && !(p.inputs[p.fed] is .Key { .. }) }
 
-fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
+fn Desk.next(mut d: prism.Desk) -> prism.Act needs { ui.WindowHost } {
     if d.drive.take_input() is .Some(input) { return .Feed(input) }
     let ended = d.drive.at == d.order.steps.len()
     let waits = if ended { d.drive.held } else { d.order.steps[d.drive.at] is .Wait(_) }
@@ -715,7 +715,7 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
     }
 }
 
-fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+fn Desk.take_step(mut d: prism.Desk, step: prism.Step) -> bool needs { ui.WindowHost } fails { prism.Fault } {
     match step {
         .Press(name) if name.starts_with("figure.") => {
             d.drive.looking = !d.menu_fresh()
@@ -770,11 +770,11 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
         .Folder(path) => if !d.choose(.Some(path.clone())) { fail wrong(4, "not_asked", "The app has not asked for a folder, so \"$path\" answers nothing.") }
         .Set { key, value } => {
             let c = change_of(d.live.win, key, value)?
-            let cmds = ui.Cmds.new<wlkr_ui.Event>()
+            let cmds = ui.Cmds.new<prism.Event>()
             if d.live.frame.on(d.live.win, .Set(move c), mut cmds) is .Some(done) { d.live.changes.push(move done) }
         }
         .Wheel(dy) => {
-            let r = d.w.rect_of(wlkr_ui.page_id(d.live.win, d.live.frame.tab)) ?? ui.Rect.zero()
+            let r = d.w.rect_of(prism.page_id(d.live.win, d.live.frame.tab)) ?? ui.Rect.zero()
             d.drive.inputs.push(.Wheel { x: r.x + r.w / 2.0, y: r.y + r.h / 2.0, dy, precise: true })
         }
         .Size { w, h } => {
@@ -825,17 +825,17 @@ fn state_of(flags: u8, focused: bool) -> Vec<str> {
     out
 }
 
-pub fn Desk.screen(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Seen> {
+pub fn Desk.screen(d: prism.Desk) -> Vec<prism.Seen> {
     let nodes: Vec<ui.engine.A11yNode> = []
     let gone: Vec<u64> = []
     let bytes: Vec<u8> = []
     let _ = d.w.a11y.pack_full(mut nodes, mut gone, mut bytes)
-    let stops = wlkr_ui.stops(d.live.win, d.live.frame)
+    let stops = prism.stops(d.live.win, d.live.frame)
     let left: Vec<f32> = []
     let top: Vec<f32> = []
     let clips: Vec<ui.Rect> = []
     let vp = d.w.vp()
-    let out: Vec<wlkr_ui.Seen> = []
+    let out: Vec<prism.Seen> = []
     for i in 0..nodes.len() {
         let n = nodes[i]
         let up = loop (k: u64 = i) {
@@ -858,7 +858,7 @@ pub fn Desk.screen(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Seen> {
         let plain = role == "group" || role == "scroll area" || role == "list"
         if name.is_empty() && text.is_empty() && value.is_empty() && plain { continue }
         if role == "text" && up != i && !plain && label_of(bytes, nodes[up].label_at, nodes[up].label_len).contains(text) { continue }
-        out.push(wlkr_ui.Seen {
+        out.push(prism.Seen {
             role
             text: move text
             value: move value
@@ -873,8 +873,8 @@ pub fn Desk.screen(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Seen> {
     out
 }
 
-pub fn settings(win: wlkr_ui.Window) -> Vec<wlkr_ui.Setting> {
-    let out: Vec<wlkr_ui.Setting> = []
+pub fn settings(win: prism.Window) -> Vec<prism.Setting> {
+    let out: Vec<prism.Setting> = []
     for tab in win.tabs {
         for section in tab.sections {
             for row in section.rows {
@@ -885,7 +885,7 @@ pub fn settings(win: wlkr_ui.Window) -> Vec<wlkr_ui.Setting> {
                     .Field { text, .. } => ("field", text.clone(), [])
                     .Keys { text } => ("keys", text.clone(), [])
                 }
-                out.push(wlkr_ui.Setting {
+                out.push(prism.Setting {
                     key: row.key.clone()
                     kind: move kind
                     value: move value
@@ -901,14 +901,14 @@ pub fn settings(win: wlkr_ui.Window) -> Vec<wlkr_ui.Setting> {
     out
 }
 
-fn Desk.parts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.PartSeen> {
-    let out: Vec<wlkr_ui.PartSeen> = []
+fn Desk.parts(d: prism.Desk) -> Vec<prism.PartSeen> {
+    let out: Vec<prism.PartSeen> = []
     let spots = d.live.frame.parts.clone()
     if d.live.win.over is .Some(_) { spots = d.live.frame.over.clone() }
-    if d.live.win.notice is .Some(n) { for a in n.actions { spots.push(wlkr_ui.Named { key: a.key.clone(), id: notice_action(a.key), takes: .Press }) } }
+    if d.live.win.notice is .Some(n) { for a in n.actions { spots.push(prism.Named { key: a.key.clone(), id: notice_action(a.key), takes: .Press }) } }
     let bytes = d.w.a11y.curr.name_bytes()
     for s in spots {
-        let x = wlkr_ui.PartSeen { key: s.key.clone(), role: "", label: "", value: "", state: [], drawn: !s.id.is_none() }
+        let x = prism.PartSeen { key: s.key.clone(), role: "", label: "", value: "", state: [], drawn: !s.id.is_none() }
         if d.w.a11y.node(s.id) is .Some(n) {
             x.role = d.live.frame.texts.role(s.key) ?? role_name(n.role.raw())
             x.label = label_of(bytes, n.label_at, n.label_len)
@@ -920,36 +920,36 @@ fn Desk.parts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.PartSeen> {
     out
 }
 
-fn Desk.opened(d: wlkr_ui.Desk) -> wlkr_ui.Opened {
+fn Desk.opened(d: prism.Desk) -> prism.Opened {
     let f = d.live.frame
     let (kind, query, at, lead): (str, str, u64, str) = match (f.query, f.menu) {
         (.Some(q), _) => ("search", q.clone(), f.aim, "result.")
         (.None, .Some(m)) => ("menu", m.clone(), f.point, "$m.")
         (.None, .None) => {
-            let .Some(o) = d.live.win.over else { return wlkr_ui.Opened { kind: "", query: "", at: "", items: [] } }
+            let .Some(o) = d.live.win.over else { return prism.Opened { kind: "", query: "", at: "", items: [] } }
             let at = ""
             for s in f.over { if s.id == d.w.focused() { at = s.key.clone() } }
-            return wlkr_ui.Opened { kind: "over", query: o.key.clone(), at: move at, items: [note(x.key, x.label) for x in d.parts()] }
+            return prism.Opened { kind: "over", query: o.key.clone(), at: move at, items: [note(x.key, x.label) for x in d.parts()] }
         }
     }
-    let items: Vec<wlkr_ui.Note> = []
-    for s in wlkr_ui.stops(d.live.win, f) {
+    let items: Vec<prism.Note> = []
+    for s in prism.stops(d.live.win, f) {
         if !s.name.starts_with(lead) { continue }
         let label = if d.w.a11y.node(s.id) is .Some(n) { label_of(d.w.a11y.curr.name_bytes(), n.label_at, n.label_len) } else { "" }
         items.push(note(s.name, label))
     }
     let name = if at < items.len() { items[at].name.clone() } else { "" }
-    wlkr_ui.Opened { kind: move kind, query: move query, at: move name, items: move items }
+    prism.Opened { kind: move kind, query: move query, at: move name, items: move items }
 }
 
-pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
+pub fn Desk.status(d: prism.Desk) -> prism.Status {
     let win = d.live.win
     let f = d.live.frame
-    let page = wlkr_ui.page_id(win, f.tab)
+    let page = prism.page_id(win, f.tab)
     let focus = ""
-    for s in wlkr_ui.stops(win, f) { if s.id == d.w.focused() { focus = s.name.clone() } }
+    for s in prism.stops(win, f) { if s.id == d.w.focused() { focus = s.name.clone() } }
     let most = if d.w.scroll_range_of(page) is .Some(r) { r.most } else { 0.0 }
-    wlkr_ui.Status {
+    prism.Status {
         name: win.name.clone()
         version: win.version.clone()
         tab: win.tabs[f.tab].key.clone()
@@ -958,12 +958,12 @@ pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
         focus: move focus
         running: !(d.stay is .Once)
         open: !(d.stay is .Once) && d.shows()
-        figure: if win.figure is .Some(f) { .Some(wlkr_ui.FigureSeen { tip: f.tip.clone(), menu: f.menu.clone() }) } else { .None }
+        figure: if win.figure is .Some(f) { .Some(prism.FigureSeen { tip: f.tip.clone(), menu: f.menu.clone() }) } else { .None }
         opened: d.opened()
-        scroll: wlkr_ui.Scroll { at: whole(d.w.eph.scroll_at(page, d.w.now_ns).x), most: whole(most) }
+        scroll: prism.Scroll { at: whole(d.w.eph.scroll_at(page, d.w.now_ns).x), most: whole(most) }
         width: whole(d.w.vp().w - f.room)
         height: whole(d.w.vp().h)
-        settings: wlkr_ui.settings(win)
+        settings: prism.settings(win)
         parts: d.parts()
         aside: if win.tabs[f.tab].aside is .Some(a) { a.text.clone() } else if win.aside is .Some(a) { a.text.clone() } else { "" }
         notice: if win.notice is .Some(n) { n.text.clone() } else { "" }
@@ -973,17 +973,17 @@ pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
     }
 }
 
-pub fn Answer.say(mut a: wlkr_ui.Answer, line: str) {
+pub fn Answer.say(mut a: prism.Answer, line: str) {
     a.err.push(line)
     a.err.push("\n")
 }
 
-pub fn Answer.tell<T: std.Json>(mut a: wlkr_ui.Answer, value: T) {
+pub fn Answer.tell<T: std.Json>(mut a: prism.Answer, value: T) {
     a.out.push(std.json.encode(value))
     a.out.push("\n")
 }
 
-fn Answer.guide(mut a: wlkr_ui.Answer, g: wlkr_ui.Guide) {
+fn Answer.guide(mut a: prism.Answer, g: prism.Guide) {
     a.say("Only open opens a window. Everything else runs offscreen, or in the open window with --live. Words go to stderr and --json goes to stdout.")
     a.say("\nCommands")
     for n in g.commands { a.say("  ${n.name}\n      ${n.about}") }
@@ -996,7 +996,7 @@ fn Answer.guide(mut a: wlkr_ui.Answer, g: wlkr_ui.Guide) {
     for e in g.errors { a.say("  ${e.exit} ${e.code}: ${e.about}") }
 }
 
-fn Answer.screen(mut a: wlkr_ui.Answer, s: wlkr_ui.Shot) {
+fn Answer.screen(mut a: prism.Answer, s: prism.Shot) {
     a.say("${s.picture} ${s.width}x${s.height} ${s.tab} ${if s.dark { "dark" } else { "light" }}")
     for n in s.screen {
         let line = "${n.role} \"${n.text}\""
@@ -1009,7 +1009,7 @@ fn Answer.screen(mut a: wlkr_ui.Answer, s: wlkr_ui.Shot) {
     if !s.note.is_empty() { a.say(s.note) }
 }
 
-fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
+fn Answer.status(mut a: prism.Answer, s: prism.Status) {
     a.say("${s.name} ${s.version}, ${s.tab} tab, ${s.appearance} appearance, ${if s.dark { "dark" } else { "light" }}")
     a.say("focus ${if s.focus.is_empty() { "nowhere" } else { s.focus }}, scrolled ${s.scroll.at} of ${s.scroll.most}, ${s.width}x${s.height}")
     if s.running && !s.open { a.say("running with no window") }
@@ -1039,9 +1039,9 @@ fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
     }
 }
 
-fn not_saved(path: str) -> wlkr_ui.Fault { wrong(1, "not_saved", "The picture could not be saved to $path.") }
+fn not_saved(path: str) -> prism.Fault { wrong(1, "not_saved", "The picture could not be saved to $path.") }
 
-pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env, std.sys.Fs } fails { wlkr_ui.Fault } {
+pub fn Desk.shoot(mut d: prism.Desk) -> prism.Shot needs { ui.WindowHost, std.sys.Env, std.sys.Fs } fails { prism.Fault } {
     let path = if d.order.out.is_empty() {
         let temp = if d.order.temp.is_empty() { std.sys.Env.var("TMPDIR") ?? "/tmp" } else { d.order.temp.clone() }
         std.path.join(temp, "${std.text.ascii_lower_str(d.live.win.name).replace(" ", "-")}-shot.png")
@@ -1052,11 +1052,11 @@ pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, st
         let art = f.drawn(figure_side() * 2)?
         try { std.sys.Fs.write(to, image.png_encode(art)?)? } catch { _ => fail not_saved(path) }
     } else if !d.sh.screenshot(to) { fail not_saved(path) }
-    let names = names_of(wlkr_ui.stops(d.live.win, d.live.frame))
+    let names = names_of(prism.stops(d.live.win, d.live.frame))
     for n in d.menu_names() { names.push(n.clone()) }
     let note = if d.put_away { "The window is hidden. This is how it would look." } else { "" }
     if !d.note.is_empty() { note = if note.is_empty() { d.note.clone() } else { "$note ${d.note}" } }
-    wlkr_ui.Shot {
+    prism.Shot {
         picture: move path
         width: if d.order.figure { figure_side().to_i64() } else { whole(d.w.vp().w) }
         height: if d.order.figure { figure_side().to_i64() } else { whole(d.w.vp().h) }
@@ -1069,17 +1069,17 @@ pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, st
     }
 }
 
-pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env, std.sys.Fs } {
+pub fn Desk.answer(mut d: prism.Desk) -> prism.Answer needs { ui.WindowHost, std.sys.Env, std.sys.Fs } {
     if d.said.clone() is .Some(said) { return move said }
-    let a = wlkr_ui.Answer {}
+    let a = prism.Answer {}
     let json = d.order.json
     if d.fault.is_none() {
         match d.order.verb {
             .Open => if d.awaits { a.opening(d.opening(d.moved), json) }
-            .Close | .Quit => a.closing(wlkr_ui.Closing { changed: d.moved || d.ends(), running: !d.ends() }, json)
+            .Close | .Quit => a.closing(prism.Closing { changed: d.moved || d.ends(), running: !d.ends() }, json)
             .Tool => {}
-            .Help => a.guide(wlkr_ui.Guide.new(d.tool))
-            .Describe => if json { a.tell(wlkr_ui.Guide.new(d.tool)) } else { a.guide(wlkr_ui.Guide.new(d.tool)) }
+            .Help => a.guide(prism.Guide.new(d.tool))
+            .Describe => if json { a.tell(prism.Guide.new(d.tool)) } else { a.guide(prism.Guide.new(d.tool)) }
             .Status => if json { a.tell(d.status()) } else { a.status(d.status()) }
             .Shot => {
                 try {
@@ -1093,12 +1093,12 @@ pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost,
     let .Some(f) = d.fault.clone() else { return move a }
     a.say(f.message)
     if !f.names.is_empty() { a.say("There is ${std.text.join(f.names, ", ")}.") }
-    if json { a.tell(wlkr_ui.Problem { code: f.code.clone(), message: f.message.clone(), names: f.names.clone() }) }
+    if json { a.tell(prism.Problem { code: f.code.clone(), message: f.message.clone(), names: f.names.clone() }) }
     a.exit = f.exit
     move a
 }
 
-pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
+pub fn Desk.finish(mut d: prism.Desk, move a: prism.Answer) -> u8 needs { ui.WindowHost, prism.Mac, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
     d.unperch()
     d.errands.close()
     d.door.close()
@@ -1108,7 +1108,7 @@ pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui
     last.exit
 }
 
-fn Answer.print(a: wlkr_ui.Answer) needs { std.sys.Stdio } {
+fn Answer.print(a: prism.Answer) needs { std.sys.Stdio } {
     if !a.err.is_empty() { std.sys.Stdio.eprintln(a.err.trim_end()) }
     if !a.out.is_empty() {
         std.sys.Stdio.write_out(std.bytes.of_str(a.out)) catch {

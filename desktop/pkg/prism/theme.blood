@@ -1,52 +1,52 @@
-namespace wlkr_ui
+namespace prism
 
 @derive(Copy, Eq, Show)
 pub enum Appearance { Light, Dark, System }
 
 pub struct Theme {
     pub dark: bool
-    pub prism: wlkr_ui.Prism
-    pub native: wlkr_ui.Native = wlkr_ui.Native {}
+    pub prism: prism.Values
+    pub native: prism.Native = prism.Native {}
 }
 
-pub fn Theme.of(dark: bool) -> wlkr_ui.Theme {
-    wlkr_ui.Theme { dark, prism: if dark { wlkr_ui.Prism.dark() } else { wlkr_ui.Prism.light() } }
+pub fn Theme.of(dark: bool) -> prism.Theme {
+    prism.Theme { dark, prism: if dark { prism.Values.dark() } else { prism.Values.light() } }
 }
 
-pub fn Theme.rail(t: wlkr_ui.Theme) -> ui.Color {
+pub fn Theme.rail(t: prism.Theme) -> ui.Color {
     if t.dark { t.prism.surface_page } else { t.prism.surface_sunken }
 }
 
-pub fn Theme.panel(t: wlkr_ui.Theme) -> ui.Color {
+pub fn Theme.panel(t: prism.Theme) -> ui.Color {
     if t.dark { t.prism.surface_raised } else { t.prism.surface_page }
 }
 
-pub fn Theme.tab(t: wlkr_ui.Theme) -> ui.Color {
+pub fn Theme.tab(t: prism.Theme) -> ui.Color {
     if t.dark { wash(t.rail(), t.prism.fill_active) } else { t.panel() }
 }
 
-pub fn Theme.key(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color {
+pub fn Theme.key(t: prism.Theme, under: ui.Color) -> ui.Color {
     wash(under, if t.dark { t.prism.fill_secondary } else { t.prism.fill_subtle })
 }
 
-pub fn Theme.scrim(t: wlkr_ui.Theme) -> ui.Color {
+pub fn Theme.scrim(t: prism.Theme) -> ui.Color {
     let veil = t.prism.surface_scrim
     let bright = if t.dark { t.prism.content_primary } else { t.panel() }
     let seen = ui.Color.over_srgb(bright, veil.with_alpha(1.0), veil.a)
     veil.with_alpha(1.0 - seen.g / bright.g)
 }
 
-pub fn Theme.soft(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color {
+pub fn Theme.soft(t: prism.Theme, under: ui.Color) -> ui.Color {
     if reads(t.prism.content_secondary, under) { t.prism.content_secondary } else { t.prism.content_primary }
 }
 
-pub fn Theme.quiet(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color {
+pub fn Theme.quiet(t: prism.Theme, under: ui.Color) -> ui.Color {
     if reads(t.prism.content_tertiary, under) { t.prism.content_tertiary } else { t.soft(under) }
 }
 
-pub fn Theme.faded(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color { ui.Color.mix_srgb(under, t.prism.content_secondary, t.prism.disabled_opacity) }
+pub fn Theme.faded(t: prism.Theme, under: ui.Color) -> ui.Color { ui.Color.mix_srgb(under, t.prism.content_secondary, t.prism.disabled_opacity) }
 
-fn Theme.fade(t: wlkr_ui.Theme, under: ui.Color) -> f32 { (t.faded(under).g - under.g) / (t.prism.content_primary.g - under.g) }
+fn Theme.fade(t: prism.Theme, under: ui.Color) -> f32 { (t.faded(under).g - under.g) / (t.prism.content_primary.g - under.g) }
 
 priv fn reads(ink: ui.Color, under: ui.Color) -> bool { ui.tokens.meets_aa(packed(ink), packed(under)) }
 
@@ -63,7 +63,7 @@ pub fn washed(under: ui.Color, fill: ui.Color, amount: f32) -> ui.Color {
     ui.Color.mix_srgb(under, wash(under, fill), amount)
 }
 
-pub fn Theme.picked(t: wlkr_ui.Theme, under: ui.Color) -> ui.Color { wash(under, t.prism.focus_ring.with_alpha(t.native.picked_alpha)) }
+pub fn Theme.picked(t: prism.Theme, under: ui.Color) -> ui.Color { wash(under, t.prism.focus_ring.with_alpha(t.native.picked_alpha)) }
 
 pub const REGULAR: u8 = ui.FACE_USER
 pub const MEDIUM: u8 = ui.FACE_USER + 1
@@ -78,16 +78,16 @@ pub fn words(face: u8, size: f32, ink: ui.Color) -> ui.Style {
     ui.Style { font: font(face, size), color: .Some(ink), text_trim: .Cap }
 }
 
-pub fn glow(mut v: ui.View<wlkr_ui.Event>, t: wlkr_ui.Theme, name: str, on: bool) -> f32 {
+pub fn glow(mut v: ui.View<prism.Event>, t: prism.Theme, name: str, on: bool) -> f32 {
     let pace = motion.Spring { duration: t.prism.duration_fast, bounce: 0.0 }
     v.spring(name, if on { 1.0 } else { 0.0 }, motion.Token { enter: pace, exit: pace })
 }
 
 pub fn nested(outer: f32, gap: f32, own: f32) -> f32 { if gap < outer { outer - gap } else { own } }
 
-pub fn Theme.halo(t: wlkr_ui.Theme) -> f32 { t.prism.focus_width + t.prism.focus_offset }
+pub fn Theme.halo(t: prism.Theme) -> f32 { t.prism.focus_width + t.prism.focus_offset }
 
-pub fn Theme.ring(t: wlkr_ui.Theme, lit: bool, radius: f32) -> ui.Style {
+pub fn Theme.ring(t: prism.Theme, lit: bool, radius: f32) -> ui.Style {
     ui.Style {
         pad: ui.Insets.all(t.halo())
         radius: radius + t.halo()

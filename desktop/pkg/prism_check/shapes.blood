@@ -1,4 +1,4 @@
-namespace wlkr_check
+namespace prism_check
 
 const SHADES: u64 = 255
 const QUARTERS: u64 = 4
@@ -36,7 +36,7 @@ priv fn filled(st: ui.Style, button: bool, state: u8) -> bool {
 
 priv fn edged(st: ui.Style, state: u8) -> bool { st.border_w > 0.0 && visible(tone(st.border, st.hover_border, st.pressed_border, state)) }
 
-priv fn layer_of(w: ui.Scene<wlkr_ui.Event>, i: u64) -> u32 {
+priv fn layer_of(w: ui.Scene<prism.Event>, i: u64) -> u32 {
     loop (at: u32 = i.to_u32()) {
         if w.slab.v.decl.style_of(at.to_u64()).overlay { break at + 1 }
         let up = w.slab.v.decl.parent[at.to_u64()]
@@ -45,20 +45,20 @@ priv fn layer_of(w: ui.Scene<wlkr_ui.Event>, i: u64) -> u32 {
     }
 }
 
-priv fn pictured(w: ui.Scene<wlkr_ui.Event>, i: u64) -> bool {
+priv fn pictured(w: ui.Scene<prism.Event>, i: u64) -> bool {
     for image in w.slab.v.decl.images { if image.node.to_u64() == i { return true } }
     false
 }
 
-pub fn settled(w: ui.Scene<wlkr_ui.Event>) -> bool {
+pub fn settled(w: ui.Scene<prism.Event>) -> bool {
     let n = w.slab.v.decl.len()
     if n == 0 || w.slab.shown.id.len() < n { return false }
     for i in 0..n { if w.slab.shown.id[i] != w.slab.v.decl.id[i] { return false } }
     true
 }
 
-pub fn shapes(w: ui.Scene<wlkr_ui.Event>) -> Vec<wlkr_check.Shape> {
-    let out: Vec<wlkr_check.Shape> = []
+pub fn shapes(w: ui.Scene<prism.Event>) -> Vec<prism_check.Shape> {
+    let out: Vec<prism_check.Shape> = []
     let n = w.slab.v.decl.len()
     let only: Vec<bool> = []
     for i in 0..n {
@@ -77,7 +77,7 @@ pub fn shapes(w: ui.Scene<wlkr_ui.Event>) -> Vec<wlkr_check.Shape> {
         let clips = st.clip_children && radii[0] + radii[1] + radii[2] + radii[3] > 0.0
         if !fill && !edge && !clips { continue }
         only.push(!fill && !edge)
-        out.push(wlkr_check.Shape {
+        out.push(prism_check.Shape {
             node: i.to_u32()
             at
             clip: w.slab.shown.clip[i]
@@ -87,7 +87,7 @@ pub fn shapes(w: ui.Scene<wlkr_ui.Event>) -> Vec<wlkr_check.Shape> {
             clips
         })
     }
-    let marks: Vec<wlkr_check.Shape> = []
+    let marks: Vec<prism_check.Shape> = []
     for x in w.slab.v.decl.paints {
         let i = x.node.to_u64()
         let fill = x.mark.fill.a > faintest()
@@ -96,11 +96,11 @@ pub fn shapes(w: ui.Scene<wlkr_ui.Event>) -> Vec<wlkr_check.Shape> {
         let at = x.mark.at.offset(base.x, base.y)
         if at.w < hair() || at.h < hair() { continue }
         let round = std.num.min(x.mark.radius, std.num.min(at.w, at.h) / 2.0)
-        marks.push(wlkr_check.Shape {
+        marks.push(prism_check.Shape {
             node: x.node, at, clip: w.slab.shown.clip[i], radii: [round, round, round, round], layer: layer_of(w, i), ring: !fill, clips: false
         })
     }
-    let kept: Vec<wlkr_check.Shape> = []
+    let kept: Vec<prism_check.Shape> = []
     for i in 0..out.len() {
         if !only[i] || (i + 1 < out.len() && out[i + 1].node < w.slab.v.decl.end[out[i].node.to_u64()]) { kept.push(out[i]) }
     }

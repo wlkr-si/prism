@@ -1,6 +1,6 @@
-namespace wlkr_ui
+namespace prism
 
-@derive(wlkr_ui.Tokens)
+@derive(prism.Tokens)
 pub struct Native {
     pub window_w: f32 = 860.0
     pub window_h: f32 = 660.0

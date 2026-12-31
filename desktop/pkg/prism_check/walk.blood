@@ -1,4 +1,4 @@
-namespace wlkr_check
+namespace prism_check
 
 pub struct Plan {
     pub size: str
@@ -6,7 +6,7 @@ pub struct Plan {
     pub round: bool = false
 }
 
-priv fn sizes(win: wlkr_ui.Window) -> Vec<str> {
+priv fn sizes(win: prism.Window) -> Vec<str> {
     let s = win.size
     [
         "${s.min_w.to_u64()}x${s.min_h.to_u64()}"
@@ -15,13 +15,13 @@ priv fn sizes(win: wlkr_ui.Window) -> Vec<str> {
     ]
 }
 
-priv fn more(p: wlkr_check.Plan, move then: Vec<str>) -> wlkr_check.Plan {
-    let out = wlkr_check.Plan { size: p.size.clone(), steps: p.steps.clone() }
+priv fn more(p: prism_check.Plan, move then: Vec<str>) -> prism_check.Plan {
+    let out = prism_check.Plan { size: p.size.clone(), steps: p.steps.clone() }
     for s in then { out.steps.push(s.clone()) }
     out
 }
 
-pub fn grow(l: wlkr_ui.Live, p: wlkr_check.Plan, mut seen: Set<str>, mut out: Vec<wlkr_check.Plan>) {
+pub fn grow(l: prism.Live, p: prism_check.Plan, mut seen: Set<str>, mut out: Vec<prism_check.Plan>) {
     if p.steps.any({ s => s == "knobs:pick" }) || l.frame.query is .Some(_) || l.frame.menu is .Some(_) { return }
     let tab = l.win.tabs[l.frame.tab]
     let parts = [s.clone() for s in if l.win.over is .Some(_) { l.frame.over } else { l.frame.parts } if !s.id.is_none()]
@@ -29,13 +29,13 @@ pub fn grow(l: wlkr_ui.Live, p: wlkr_check.Plan, mut seen: Set<str>, mut out: Ve
     if l.win.over is .None && l.win.notice is .Some(n) {
         for a in n.actions {
             place.push(" ${a.key}")
-            parts.push(wlkr_ui.Named { key: a.key.clone(), id: ui.NO_KEY, takes: .Press })
+            parts.push(prism.Named { key: a.key.clone(), id: ui.NO_KEY, takes: .Press })
         }
     }
     if parts.is_empty() { return }
     let tuned = p.steps.any({ s => s.starts_with("knob:") })
     if !seen.insert("${p.size} ${p.steps[0]} $tuned $place") { return }
-    let listed: Vec<wlkr_ui.Part> = if l.win.over is .Some(o) { o.parts.clone() } else if tab.page is .Some(page) { page.parts.clone() } else { [] }
+    let listed: Vec<prism.Part> = if l.win.over is .Some(o) { o.parts.clone() } else if tab.page is .Some(page) { page.parts.clone() } else { [] }
     let hover: Vec<str> = []
     for s in parts {
         let still = listed.any({ x => x.key == s.key && x.holds is .Reader { .. } | .Editor { locked: true, .. } })
@@ -58,18 +58,18 @@ pub fn grow(l: wlkr_ui.Live, p: wlkr_check.Plan, mut seen: Set<str>, mut out: Ve
     }
 }
 
-priv fn stops_of(win: wlkr_ui.Window, tab: u64) -> Vec<wlkr_ui.Stop> {
-    wlkr_ui.stops(win, wlkr_ui.Frame { theme: wlkr_ui.Theme.of(false), tab })
+priv fn stops_of(win: prism.Window, tab: u64) -> Vec<prism.Stop> {
+    prism.stops(win, prism.Frame { theme: prism.Theme.of(false), tab })
 }
 
-priv fn plan(size: str, mode: str, first: Vec<str>, move then: Vec<str>) -> wlkr_check.Plan {
+priv fn plan(size: str, mode: str, first: Vec<str>, move then: Vec<str>) -> prism_check.Plan {
     let steps: Vec<str> = ["system:$mode"]
     for s in first { steps.push(s.clone()) }
     for s in then { steps.push(s.clone()) }
-    wlkr_check.Plan { size: size.clone(), steps }
+    prism_check.Plan { size: size.clone(), steps }
 }
 
-priv fn row_steps(r: wlkr_ui.Row) -> Vec<str> {
+priv fn row_steps(r: prism.Row) -> Vec<str> {
     let out: Vec<str> = []
     let key = r.key
     match r.control {
@@ -106,7 +106,7 @@ priv fn row_steps(r: wlkr_ui.Row) -> Vec<str> {
     out
 }
 
-priv fn tab_plans(win: wlkr_ui.Window, tab: u64, size: str, mode: str, mut out: Vec<wlkr_check.Plan>) {
+priv fn tab_plans(win: prism.Window, tab: u64, size: str, mode: str, mut out: Vec<prism_check.Plan>) {
     let open: Vec<str> = ["press:tab.${win.tabs[tab].key}"]
     if win.tabs[tab].page is .Some(_) { out.push(plan(size, mode, open, [])) }
     let hover: Vec<str> = []
@@ -128,20 +128,20 @@ priv fn tab_plans(win: wlkr_ui.Window, tab: u64, size: str, mode: str, mut out: 
     }
 }
 
-priv fn found(win: wlkr_ui.Window, query: str, step: str, most: u64) -> Vec<str> {
+priv fn found(win: prism.Window, query: str, step: str, most: u64) -> Vec<str> {
     let out: Vec<str> = []
-    for i in 0..std.num.min(wlkr_ui.results(win, query).len(), most) { out.push("$step:result.${i + 1}") }
+    for i in 0..std.num.min(prism.results(win, query).len(), most) { out.push("$step:result.${i + 1}") }
     out
 }
 
-priv fn landing(win: wlkr_ui.Window, label: str) -> Vec<str> {
+priv fn landing(win: prism.Window, label: str) -> Vec<str> {
     let out: Vec<str> = ["type:$label"]
     for s in found(win, label, "move", 1) { out.push(s.clone()) }
     for s in ["key:return", "wait:200", "wait:2000"] { out.push(s.clone()) }
     out
 }
 
-priv fn search_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_check.Plan>) {
+priv fn search_plans(win: prism.Window, size: str, mode: str, mut out: Vec<prism_check.Plan>) {
     let open: Vec<str> = ["key:cmd+k"]
     let rest = found(win, "", "move", 2)
     for s in ["key:up", "key:up", "key:down", "key:down", "key:tab", "move:away", "press:away"] { rest.push(s.clone()) }
@@ -161,16 +161,16 @@ priv fn search_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlk
 }
 
 priv fn curve() -> Option<str> {
-    let t = wlkr_ui.Theme.of(false)
-    for at in 0..wlkr_knobs.count() { if wlkr_knobs.worth(t, at) is .Curve(_) { return .Some(wlkr_knobs.name(at)) } }
+    let t = prism.Theme.of(false)
+    for at in 0..prism_knobs.count() { if prism_knobs.worth(t, at) is .Curve(_) { return .Some(prism_knobs.name(at)) } }
     .None
 }
 
-priv fn aims(win: wlkr_ui.Window, tab: u64) -> Vec<str> {
-    let f = wlkr_ui.Frame { theme: wlkr_ui.Theme.of(false), tab }
+priv fn aims(win: prism.Window, tab: u64) -> Vec<str> {
+    let f = prism.Frame { theme: prism.Theme.of(false), tab }
     let out: Vec<str> = []
-    for s in wlkr_ui.places(win, f) { out.push("aim:${s.name}") }
-    for s in wlkr_ui.stops(win, f) { out.push("aim:${s.name}") }
+    for s in prism.places(win, f) { out.push("aim:${s.name}") }
+    for s in prism.stops(win, f) { out.push("aim:${s.name}") }
     if win.tabs[tab].page is .Some(page) { for x in page.parts { out.push("aim:${x.key}") } }
     out
 }
@@ -182,7 +182,7 @@ priv fn tuned() -> Vec<str> {
     ]
 }
 
-priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_check.Plan>) {
+priv fn knob_plans(win: prism.Window, size: str, mode: str, mut out: Vec<prism_check.Plan>) {
     let open: Vec<str> = ["knobs:open"]
     out.push(plan(size, mode, open, [
         "move:knobs.pick", "move:knobs.filter", "move:knobs.space", "press:knobs.space", "press:knobs.space"
@@ -236,8 +236,8 @@ priv fn knob_plans(win: wlkr_ui.Window, size: str, mode: str, mut out: Vec<wlkr_
     }
 }
 
-pub fn plans(win: wlkr_ui.Window) -> Vec<wlkr_check.Plan> {
-    let out: Vec<wlkr_check.Plan> = []
+pub fn plans(win: prism.Window) -> Vec<prism_check.Plan> {
+    let out: Vec<prism_check.Plan> = []
     for size in sizes(win) {
         for mode in ["light", "dark"] {
             for tab in 0..win.tabs.len() { tab_plans(win, tab, size, mode, mut out) }

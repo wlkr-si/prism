@@ -1,19 +1,19 @@
-namespace wlkr_ui
+namespace prism
 
 pub struct Window {
     pub name: str
     pub version: str
     pub icon: str
-    pub appearance: wlkr_ui.Appearance = .System
-    pub tabs: Vec<wlkr_ui.Tab>
-    pub size: wlkr_ui.Size = wlkr_ui.Size.usual()
-    pub aside: Option<wlkr_ui.Aside> = .None
-    pub notice: Option<wlkr_ui.Notice> = .None
-    pub over: Option<wlkr_ui.Over> = .None
-    pub shortcuts: Vec<wlkr_ui.Shortcut> = []
+    pub appearance: prism.Appearance = .System
+    pub tabs: Vec<prism.Tab>
+    pub size: prism.Size = prism.Size.usual()
+    pub aside: Option<prism.Aside> = .None
+    pub notice: Option<prism.Notice> = .None
+    pub over: Option<prism.Over> = .None
+    pub shortcuts: Vec<prism.Shortcut> = []
     pub waiting: bool = false
     pub lives_on: bool = false
-    pub figure: Option<wlkr_ui.MenuFigure> = .None
+    pub figure: Option<prism.MenuFigure> = .None
     pub door: str = ""
     pub env: Vec<str> = []
 }
@@ -22,14 +22,14 @@ pub struct Tab {
     pub key: str
     pub label: str
     pub icon: str
-    pub sections: Vec<wlkr_ui.Section> = []
-    pub page: Option<wlkr_ui.Page> = .None
-    pub aside: Option<wlkr_ui.Aside> = .None
+    pub sections: Vec<prism.Section> = []
+    pub page: Option<prism.Page> = .None
+    pub aside: Option<prism.Aside> = .None
 }
 
 pub struct Section {
     pub title: str = ""
-    pub rows: Vec<wlkr_ui.Row>
+    pub rows: Vec<prism.Row>
 }
 
 pub struct Row {
@@ -37,13 +37,13 @@ pub struct Row {
     pub label: str
     pub detail: str = ""
     pub also: str = ""
-    pub control: wlkr_ui.Control
+    pub control: prism.Control
 }
 
 pub enum Control {
     Switch { on: bool }
-    Choice { at: str, of: Vec<wlkr_ui.Item> }
-    Picker { at: str, of: Vec<wlkr_ui.Item> }
+    Choice { at: str, of: Vec<prism.Item> }
+    Picker { at: str, of: Vec<prism.Item> }
     Field { text: str, hint: str }
     Keys { text: str }
 }
@@ -54,7 +54,7 @@ pub struct Item {
 }
 
 pub struct Page {
-    pub parts: Vec<wlkr_ui.Part>
+    pub parts: Vec<prism.Part>
     pub wide: bool = false
     pub fills: bool = false
 }
@@ -66,7 +66,7 @@ pub struct Part {
     pub group: str = ""
     pub chosen: bool = false
     pub document: str = ""
-    pub holds: wlkr_ui.Holds = .Nothing
+    pub holds: prism.Holds = .Nothing
 }
 
 pub enum Holds {
@@ -74,7 +74,7 @@ pub enum Holds {
     Editor { text: str, hint: str, locked: bool, grows: bool }
     Reader { text: str }
     Number { at: i64, least: i64, most: i64 }
-    Choice { at: str, of: Vec<wlkr_ui.Item> }
+    Choice { at: str, of: Vec<prism.Item> }
 }
 
 pub struct Over {
@@ -82,24 +82,24 @@ pub struct Over {
     pub label: str
     pub under: str = ""
     pub w: f32 = 0.0
-    pub parts: Vec<wlkr_ui.Part>
+    pub parts: Vec<prism.Part>
     pub first: str = ""
 }
 
 pub struct Notice {
     pub text: str
-    pub actions: Vec<wlkr_ui.Item> = []
+    pub actions: Vec<prism.Item> = []
 }
 
 pub struct Aside {
     pub text: str
-    pub mood: Option<wlkr_ui.Mood> = .None
+    pub mood: Option<prism.Mood> = .None
 }
 
 pub struct MenuFigure {
     pub picture: str
     pub tip: str
-    pub menu: Vec<wlkr_ui.MenuLine> = []
+    pub menu: Vec<prism.MenuLine> = []
 }
 
 @derive(std.Json, Eq)
@@ -134,12 +134,12 @@ pub enum Value {
     Text(str)
     Count(i64)
     Pressed
-    Drag(wlkr_ui.Drag)
-    Input(wlkr_ui.Input)
+    Drag(prism.Drag)
+    Input(prism.Input)
     Closed
     Tab(str)
-    News(wlkr_ui.News)
-    Life(wlkr_ui.Life)
+    News(prism.News)
+    Life(prism.Life)
     Menu
 }
 
@@ -151,7 +151,7 @@ pub enum Phase { Start, Move, End, Cancel }
 
 @derive(Copy, Eq, Show)
 pub struct Drag {
-    pub phase: wlkr_ui.Phase
+    pub phase: prism.Phase
     pub x: f32
     pub y: f32
     pub dx: f32
@@ -200,5 +200,5 @@ pub enum Wish {
 
 pub struct Change {
     pub key: str
-    pub value: wlkr_ui.Value
+    pub value: prism.Value
 }

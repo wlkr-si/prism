@@ -7,22 +7,22 @@
 void *blood_mac_nswindow(uint64_t host);
 uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible);
 
-uint64_t wlkr_ui_system_dark(void) {
+uint64_t prism_system_dark(void) {
     @autoreleasepool {
         NSString *style = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleInterfaceStyle"];
         return [style isEqualToString:@"Dark"] ? 1 : 0;
     }
 }
 
-uint64_t wlkr_ui_reduced_motion(void) {
+uint64_t prism_reduced_motion(void) {
     @autoreleasepool {
         return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 1 : 0;
     }
 }
 
-uint64_t wlkr_ui_user(void) { return geteuid(); }
+uint64_t prism_user(void) { return geteuid(); }
 
-uint64_t wlkr_ui_own_path(uint8_t *out, size_t room) { return (uint64_t)MAX(0, proc_pidpath(getpid(), out, (uint32_t)room)); }
+uint64_t prism_own_path(uint8_t *out, size_t room) { return (uint64_t)MAX(0, proc_pidpath(getpid(), out, (uint32_t)room)); }
 
 static bool only_ours(const char *path) {
     if (mkdir(path, S_IRWXU) != 0 && errno != EEXIST) return false;
@@ -31,13 +31,13 @@ static bool only_ours(const char *path) {
     return (it.st_mode & ACCESSPERMS) == S_IRWXU;
 }
 
-uint64_t wlkr_ui_only_ours(const uint8_t *path, size_t len) {
+uint64_t prism_only_ours(const uint8_t *path, size_t len) {
     char whole[PATH_MAX];
     int n = snprintf(whole, sizeof whole, "%.*s", (int)len, (const char *)path);
     return n > 0 && (size_t)n < sizeof whole && only_ours(whole) ? 1 : 0;
 }
 
-uint64_t wlkr_ui_door_folder(const uint8_t *name, size_t name_len, uint8_t *out, size_t room) {
+uint64_t prism_door_folder(const uint8_t *name, size_t name_len, uint8_t *out, size_t room) {
     char base[PATH_MAX];
     size_t base_len = confstr(_CS_DARWIN_USER_CACHE_DIR, base, sizeof base);
     if (base_len == 0 || base_len > sizeof base) return 0;
@@ -46,12 +46,12 @@ uint64_t wlkr_ui_door_folder(const uint8_t *name, size_t name_len, uint8_t *out,
     return only_ours((char *)out) ? (uint64_t)len : 0;
 }
 
-void wlkr_ui_door_buffer(int32_t line, uint32_t bytes) {
+void prism_door_buffer(int32_t line, uint32_t bytes) {
     int most = (int)bytes;
     setsockopt(line, SOL_SOCKET, SO_SNDBUF, &most, sizeof most);
 }
 
-void wlkr_ui_show_behind(uint64_t host) {
+void prism_show_behind(uint64_t host) {
     @autoreleasepool {
         if (!blood_mac_nswindow(host)) return;
         Method raise = class_getInstanceMethod(NSWindow.class, @selector(makeKeyAndOrderFront:));
@@ -75,7 +75,7 @@ static void hide_now(uint64_t host) {
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 }
 
-void wlkr_ui_hide(uint64_t host) {
+void prism_hide(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         if (!window) return;
@@ -94,7 +94,7 @@ void wlkr_ui_hide(uint64_t host) {
     }
 }
 
-void wlkr_ui_keep(uint64_t host) {
+void prism_keep(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         hides = false;
@@ -104,14 +104,14 @@ void wlkr_ui_keep(uint64_t host) {
     }
 }
 
-uint64_t wlkr_ui_lost(uint64_t host) {
+uint64_t prism_lost(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         return window && (!window.visible || window.miniaturized || NSApp.hidden) ? 1 : 0;
     }
 }
 
-void wlkr_ui_stay_on_screen(uint64_t host) {
+void prism_stay_on_screen(uint64_t host) {
     @autoreleasepool {
         NSWindow *window = (__bridge NSWindow *)blood_mac_nswindow(host);
         NSScreen *screen = window.screen ?: NSScreen.mainScreen;
@@ -124,7 +124,7 @@ void wlkr_ui_stay_on_screen(uint64_t host) {
     }
 }
 
-void wlkr_ui_stay_awake(uint64_t on) {
+void prism_stay_awake(uint64_t on) {
     static id work;
     @autoreleasepool {
         if (on && !work) {

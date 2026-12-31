@@ -1,4 +1,4 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
 const SHADES: [[u64; 4]; 2] = [[2, 3, 1, 40], [98, 97, 99, 25]]
 const SCALES: [u64; 3] = [125, 300, 20]
@@ -7,11 +7,11 @@ const TIMES: [u64; 2] = [220, 10]
 
 priv fn part_of(x: u64) -> f32 { x.to_f32() / PERCENT.to_f32() }
 
-priv fn turns(at: u64, from: wlkr_ui.Worth) -> u64 {
+priv fn turns(at: u64, from: prism.Worth) -> u64 {
     if from is .Number(_) { if is_time(at) { TIMES.len() } else { SCALES.len() } } else { SHADES.len() }
 }
 
-priv fn nudged(at: u64, from: wlkr_ui.Worth, turn: u64) -> wlkr_ui.Worth {
+priv fn nudged(at: u64, from: prism.Worth, turn: u64) -> prism.Worth {
     match from {
         .Colour(c) => {
             let s = SHADES[turn % SHADES.len()]

@@ -1,6 +1,6 @@
-namespace wlkr_ui
+namespace prism
 
-fn rail(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+fn rail(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let p = f.theme.prism
     let edge = ui.Insets { left: p.space_2, top: p.space_12, right: p.space_2, bottom: p.space_4 }
     v.col("rail", ui.Box { w: .Fixed { pt: p.layout_sidebar_w }, h: .Fill, gap: p.space_2_5, pad: edge }) { mut v =>
@@ -13,7 +13,7 @@ fn rail(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn rail_item(t: wlkr_ui.Theme, bg: ui.Color, lit: bool) -> ui.Style {
+priv fn rail_item(t: prism.Theme, bg: ui.Color, lit: bool) -> ui.Style {
     ui.Style {
         pad: ui.Insets.xy(t.prism.space_2, 0.0)
         radius: t.prism.radius_md
@@ -23,7 +23,7 @@ priv fn rail_item(t: wlkr_ui.Theme, bg: ui.Color, lit: bool) -> ui.Style {
     }
 }
 
-priv fn search_row(f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn search_row(f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let id = v.scope_id().child("search")
@@ -46,7 +46,7 @@ priv fn search_row(f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn hint(t: wlkr_ui.Theme, under: ui.Color, mut v: ui.View<wlkr_ui.Event>) {
+priv fn hint(t: prism.Theme, under: ui.Color, mut v: ui.View<prism.Event>) {
     let p = t.prism
     let bg = t.key(under)
     let gap = std.num.max(p.space_2, (p.control_h_sm - t.native.key_h) / 2.0)
@@ -58,7 +58,7 @@ priv fn hint(t: wlkr_ui.Theme, under: ui.Color, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-priv fn tab_row(tab: wlkr_ui.Tab, i: u64, open: bool, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn tab_row(tab: prism.Tab, i: u64, open: bool, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let id = v.scope_id().child(tab.key)
@@ -80,7 +80,7 @@ priv fn tab_row(tab: wlkr_ui.Tab, i: u64, open: bool, f: wlkr_ui.Frame, mut v: u
     }
 }
 
-priv fn foot(w: wlkr_ui.Window, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>) {
+priv fn foot(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
     let t = f.theme
     let p = t.prism
     let side = t.native.foot_icon

@@ -1,10 +1,10 @@
-namespace wlkr_ui
+namespace prism
 
 const TURN: u64 = 13
 
-priv fn keys_of(parts: Vec<wlkr_ui.Part>) -> Vec<str> { [p.key.clone() for p in parts] }
+priv fn keys_of(parts: Vec<prism.Part>) -> Vec<str> { [p.key.clone() for p in parts] }
 
-priv fn takes(w: ui.Scene<wlkr_ui.Event>, n: u64) -> wlkr_ui.Takes {
+priv fn takes(w: ui.Scene<prism.Event>, n: u64) -> prism.Takes {
     let decl = w.slab.v.decl
     for x in w.slab.v.fields { if x.id == decl.id[n] { return .Text } }
     let types = ui.InputMask.of(.Key).with(.Text)
@@ -17,8 +17,8 @@ priv fn takes(w: ui.Scene<wlkr_ui.Event>, n: u64) -> wlkr_ui.Takes {
     if presses { .Press } else { .Nothing }
 }
 
-fn spots(w: ui.Scene<wlkr_ui.Event>, root: ui.Id, keys: Vec<str>) -> Vec<wlkr_ui.Named> {
-    let out: Vec<wlkr_ui.Named> = [wlkr_ui.Named { key: k.clone(), id: ui.NO_KEY, takes: .Nothing } for k in keys]
+fn spots(w: ui.Scene<prism.Event>, root: ui.Id, keys: Vec<str>) -> Vec<prism.Named> {
+    let out: Vec<prism.Named> = [prism.Named { key: k.clone(), id: ui.NO_KEY, takes: .Nothing } for k in keys]
     let decl = w.slab.v.decl
     let .Some(from) = decl.find(root) else { return out }
     let top = ui.Id.root()
@@ -41,7 +41,7 @@ fn spots(w: ui.Scene<wlkr_ui.Event>, root: ui.Id, keys: Vec<str>) -> Vec<wlkr_ui
     out
 }
 
-fn Frame.find(mut f: wlkr_ui.Frame, win: wlkr_ui.Window, mut w: ui.Scene<wlkr_ui.Event>) -> bool {
+fn Frame.find(mut f: prism.Frame, win: prism.Window, mut w: ui.Scene<prism.Event>) -> bool {
     let was = f.held
     f.held = w.focused()
     f.parts = if win.tabs[f.tab].page is .Some(page) { spots(w, own_id(win, f.tab), keys_of(page.parts)) } else { [] }
@@ -77,7 +77,7 @@ fn Frame.find(mut f: wlkr_ui.Frame, win: wlkr_ui.Window, mut w: ui.Scene<wlkr_ui
     again
 }
 
-priv fn Frame.aim_at(mut f: wlkr_ui.Frame, win: wlkr_ui.Window, want: wlkr_ui.Want) -> bool {
+priv fn Frame.aim_at(mut f: prism.Frame, win: prism.Window, want: prism.Want) -> bool {
     let own = if win.over is .Some(_) { f.over } else { f.parts }
     let id = match want {
         .Part(key) => if spot_of(own, key) is .Some(s) { s.id } else { ui.NO_KEY }

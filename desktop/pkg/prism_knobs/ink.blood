@@ -1,4 +1,4 @@
-namespace wlkr_knobs
+namespace prism_knobs
 
 @derive(Copy, Eq)
 pub struct Ink {
@@ -46,16 +46,16 @@ pub fn most_chroma(l: f32, h: f32) -> f32 {
     from
 }
 
-pub fn Ink.of(c: ui.Color) -> wlkr_knobs.Ink {
+pub fn Ink.of(c: ui.Color) -> prism_knobs.Ink {
     let (x, y, z) = through(TO_CONES, c.r.to_f64(), c.g.to_f64(), c.b.to_f64())
     let (l, a, b) = through(TO_LAB, std.f64.cbrt(x), std.f64.cbrt(y), std.f64.cbrt(z))
     let chroma = std.f64.hypot(a, b).to_f32()
     let grey = chroma < 1.0 / MILLIS.to_f32()
     let way = (std.f64.atan2(b, a) / std.f64.TAU * TURN.to_f64()).to_f32()
-    wlkr_knobs.Ink { l: std.num.clamp(l.to_f32(), 0.0, 1.0), c: if grey { 0.0 } else { chroma }, h: if grey { 0.0 } else { std.f32.rem_euclid(way, TURN.to_f32()) }, a: c.a }
+    prism_knobs.Ink { l: std.num.clamp(l.to_f32(), 0.0, 1.0), c: if grey { 0.0 } else { chroma }, h: if grey { 0.0 } else { std.f32.rem_euclid(way, TURN.to_f32()) }, a: c.a }
 }
 
-pub fn Ink.colour(i: wlkr_knobs.Ink) -> ui.Color {
+pub fn Ink.colour(i: prism_knobs.Ink) -> ui.Color {
     let (r, g, b) = light_of(i.l, std.num.min(i.c, most_chroma(i.l, i.h)), i.h)
     ui.Color.from_rgb(joined(r.to_f32(), g.to_f32(), b.to_f32()), i.a)
 }

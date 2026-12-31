@@ -1,2 +1,2 @@
 #!/bin/bash
-WLKR_DEMO=corners exec "$(dirname "$0")/demo" "${@:-check}"
+PRISM_DEMO=corners exec "$(dirname "$0")/demo" "${@:-check}"

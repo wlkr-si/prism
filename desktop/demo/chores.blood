@@ -14,7 +14,7 @@ pub struct Chores {
 const PULSE: u64 = 2_500
 const PATIENCE: u64 = 5_000
 
-fn Chores.ask(mut c: Chores, mut out: Vec<wlkr_ui.Wish>) {
+fn Chores.ask(mut c: Chores, mut out: Vec<prism.Wish>) {
     c.out = 2
     out.push(.Run { tag: "awake", program: "/usr/bin/uptime", args: [], within_ms: PATIENCE })
     out.push(.Run { tag: "free", program: "/bin/df", args: ["-g", "/"], within_ms: PATIENCE })
@@ -41,7 +41,7 @@ fn Chores.finish(mut c: Chores, i: u64) {
     c.gone = .Some((i, c.left.remove(i) ?? ""))
 }
 
-pub fn Chores.change(mut c: Chores, move e: wlkr_ui.Change, mut out: Vec<wlkr_ui.Wish>) {
+pub fn Chores.change(mut c: Chores, move e: prism.Change, mut out: Vec<prism.Wish>) {
     match move e.value {
         .Tab(key) => if key == "chores" && c.asked == 0 { c.ask(mut out) }
         .News(news) => c.hear(e.key, news, mut out)
@@ -52,7 +52,7 @@ pub fn Chores.change(mut c: Chores, move e: wlkr_ui.Change, mut out: Vec<wlkr_ui
     }
 }
 
-fn Chores.hear(mut c: Chores, tag: str, news: wlkr_ui.News, mut out: Vec<wlkr_ui.Wish>) {
+fn Chores.hear(mut c: Chores, tag: str, news: prism.News, mut out: Vec<prism.Wish>) {
     if tag == "pulse" { return c.ask(mut out) }
     if news is .Ended { out: said, .. } { if tag == "awake" { c.awake = awake_of(said) } else { c.free = free_of(said) } }
     c.out = c.out.saturating_sub(1)
@@ -83,46 +83,46 @@ fn Chores.press(mut c: Chores, key: str) {
     }
 }
 
-fn chores(c: Chores) -> wlkr_ui.Tab {
-    let parts: Vec<wlkr_ui.Part> = [wlkr_ui.Part.new("numbers", "How long this Mac has been up").with_also("uptime disk space")]
-    parts.push(wlkr_ui.Part.new("add", "Add a chore…").with_also("new"))
-    parts.push(wlkr_ui.Part.new("do-first", "Do the first one"))
-    parts.push(wlkr_ui.Part.new("all", "Declare it all done").with_also("clear"))
-    parts.push(wlkr_ui.Part.new("list", "Waiting for you").with_also("chores"))
-    for i in 0..c.left.len() { parts.push(wlkr_ui.Part.new("chore-${i + 1}", c.left[i].clone()).in_group("list", false)) }
-    wlkr_ui.Tab { aside: .Some(aside(c)), ..wlkr_ui.Tab.own("chores", "Chores", "checklist", wlkr_ui.Page { parts: move parts }) }
+fn chores(c: Chores) -> prism.Tab {
+    let parts: Vec<prism.Part> = [prism.Part.new("numbers", "How long this Mac has been up").with_also("uptime disk space")]
+    parts.push(prism.Part.new("add", "Add a chore…").with_also("new"))
+    parts.push(prism.Part.new("do-first", "Do the first one"))
+    parts.push(prism.Part.new("all", "Declare it all done").with_also("clear"))
+    parts.push(prism.Part.new("list", "Waiting for you").with_also("chores"))
+    for i in 0..c.left.len() { parts.push(prism.Part.new("chore-${i + 1}", c.left[i].clone()).in_group("list", false)) }
+    prism.Tab { aside: .Some(aside(c)), ..prism.Tab.own("chores", "Chores", "checklist", prism.Page { parts: move parts }) }
 }
 
-fn aside(c: Chores) -> wlkr_ui.Aside {
+fn aside(c: Chores) -> prism.Aside {
     let n = c.left.len()
-    if n == 0 { return wlkr_ui.Aside { text: "All quiet", mood: .Some(.Calm) } }
-    if n > 5 { return wlkr_ui.Aside { text: "$n waiting, and it shows", mood: .Some(.Overloaded) } }
-    wlkr_ui.Aside { text: "$n waiting", mood: .Some(if n > 3 { .Busy } else { .Calm }) }
+    if n == 0 { return prism.Aside { text: "All quiet", mood: .Some(.Calm) } }
+    if n > 5 { return prism.Aside { text: "$n waiting, and it shows", mood: .Some(.Overloaded) } }
+    prism.Aside { text: "$n waiting", mood: .Some(if n > 3 { .Busy } else { .Calm }) }
 }
 
-fn over(c: Chores) -> Option<wlkr_ui.Over> {
+fn over(c: Chores) -> Option<prism.Over> {
     if !c.adding { return .None }
-    .Some(wlkr_ui.Over { key: "sheet", label: "Add a chore", parts: [
-        wlkr_ui.Part.new("chore", "Chore"), wlkr_ui.Part.new("keep", "Add it"), wlkr_ui.Part.new("cancel", "Cancel")
+    .Some(prism.Over { key: "sheet", label: "Add a chore", parts: [
+        prism.Part.new("chore", "Chore"), prism.Part.new("keep", "Add it"), prism.Part.new("cancel", "Cancel")
     ] })
 }
 
-fn notice(c: Chores) -> Option<wlkr_ui.Notice> {
+fn notice(c: Chores) -> Option<prism.Notice> {
     let .Some((_, chore)) = c.gone else { return .None }
-    .Some(wlkr_ui.Notice { text: "Done: $chore", actions: [item("undo", "Undo"), item("dismiss", "Dismiss")] })
+    .Some(prism.Notice { text: "Done: $chore", actions: [item("undo", "Undo"), item("dismiss", "Dismiss")] })
 }
 
-fn figure(p: wlkr_ui.Pen, name: str, value: str, mut v: ui.View<wlkr_ui.Event>) {
+fn figure(p: prism.Pen, name: str, value: str, mut v: ui.View<prism.Event>) {
     let s = p.theme.prism
     v.col(name, ui.Box { gap: s.space_2 }) { mut v =>
-        let quiet = v.style(wlkr_ui.words(wlkr_ui.REGULAR, s.text_sm, p.theme.soft(p.under)))
+        let quiet = v.style(prism.words(prism.REGULAR, s.text_sm, p.theme.soft(p.under)))
         v.text("name", name, quiet)
-        let ink = v.style(wlkr_ui.words(wlkr_ui.SEMIBOLD, s.text_2xl, s.content_primary))
+        let ink = v.style(prism.words(prism.SEMIBOLD, s.text_2xl, s.content_primary))
         v.text("value", if value.is_empty() { "–" } else { value.clone() }, ink)
     }
 }
 
-pub fn Chores.draw(c: Chores, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+pub fn Chores.draw(c: Chores, p: prism.Pen, mut v: ui.View<prism.Event>) {
     let s = p.theme.prism
     if p.at == "sheet" { return c.sheet(p, mut v) }
     v.col("chores", ui.Box { gap: s.space_6 }) { mut v =>
@@ -132,21 +132,21 @@ pub fn Chores.draw(c: Chores, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
             figure(p, "Asked", if c.asked == 1 { "Once" } else { "${c.asked} times" }, mut v)
         }
         v.row("buttons", ui.Box { gap: s.space_2 }) { mut v =>
-            wlkr_ui.button(p, "add", "Add a chore…", .Primary, true, mut v)
-            wlkr_ui.button(p, "do-first", "Do the first one", .Secondary, !c.left.is_empty(), mut v)
-            wlkr_ui.button(p, "all", "Declare it all done", .Quiet, !c.left.is_empty(), mut v)
+            prism.button(p, "add", "Add a chore…", .Primary, true, mut v)
+            prism.button(p, "do-first", "Do the first one", .Secondary, !c.left.is_empty(), mut v)
+            prism.button(p, "all", "Declare it all done", .Quiet, !c.left.is_empty(), mut v)
         }
         v.col("waiting", ui.Box {}) { mut v =>
-            wlkr_ui.heading(p, "list", "Waiting for you", mut v)
+            prism.heading(p, "list", "Waiting for you", mut v)
             if c.left.is_empty() {
-                let quiet = v.style(wlkr_ui.words(wlkr_ui.REGULAR, s.text_md, p.theme.soft(p.under)))
+                let quiet = v.style(prism.words(prism.REGULAR, s.text_md, p.theme.soft(p.under)))
                 v.row("nothing", ui.Box { h: .Fixed { pt: p.theme.native.row_h }, align: .Center }) { mut v => v.text("words", "Nothing. Suspicious.", quiet) }
             }
             for i in 0..c.left.len() {
-                wlkr_ui.press_row(p, "chore-${i + 1}", "${c.left[i]}, press when done", p.theme.native.row_h, true, mut v) { mut v =>
+                prism.press_row(p, "chore-${i + 1}", "${c.left[i]}, press when done", p.theme.native.row_h, true, mut v) { mut v =>
                     v.system_symbol("ring", "circle", s.control_icon_md, s.control_icon_sm, 0, .Color { color: p.theme.quiet(p.under) })
                     v.decorative()
-                    let ink = v.style(wlkr_ui.words(wlkr_ui.REGULAR, s.text_md, s.content_primary))
+                    let ink = v.style(prism.words(prism.REGULAR, s.text_md, s.content_primary))
                     v.text_box("words", c.left[i], .Fill, .Hug, ink)
                     v.decorative()
                 }
@@ -155,16 +155,16 @@ pub fn Chores.draw(c: Chores, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
     }
 }
 
-fn Chores.sheet(c: Chores, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
+fn Chores.sheet(c: Chores, p: prism.Pen, mut v: ui.View<prism.Event>) {
     let s = p.theme.prism
     v.col("sheet", ui.Box { gap: s.space_4 }) { mut v =>
-        let title = v.style(wlkr_ui.words(wlkr_ui.SEMIBOLD, s.text_lg, s.content_primary))
+        let title = v.style(prism.words(prism.SEMIBOLD, s.text_lg, s.content_primary))
         v.text("title", "Add a chore", title)
         v.describe_heading()
-        wlkr_ui.field(p, wlkr_ui.Entry { key: "chore", label: "Chore", text: c.draft.clone(), hint: "Something you will not do today" }, mut v)
+        prism.field(p, prism.Entry { key: "chore", label: "Chore", text: c.draft.clone(), hint: "Something you will not do today" }, mut v)
         v.row("buttons", ui.Box { gap: s.space_2, justify: .End }) { mut v =>
-            wlkr_ui.button(p, "cancel", "Cancel", .Quiet, true, mut v)
-            wlkr_ui.button(p, "keep", "Add it", .Primary, !c.draft.trim().is_empty(), mut v)
+            prism.button(p, "cancel", "Cancel", .Quiet, true, mut v)
+            prism.button(p, "keep", "Add it", .Primary, !c.draft.trim().is_empty(), mut v)
         }
     }
 }
