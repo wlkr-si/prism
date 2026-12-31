@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.47.1 — 2026-12-30
+
+- [Prism macOS](https://wlkr.si/prism/macos) says what the Mac window can do now: pages an app draws itself, text to write and read, notices and a life in the menu bar. Its code moved into this repository, under `desktop/`.
+
+No component changed.
+
 ## 0.47.0 — 2026-12-30
 
 - These pages moved to [wlkr.si/prism/web](https://wlkr.si/prism/web). Every old address at `ui.wlkr.si` forwards to its new one, and links to shared drawings, colour pairs and settings still open.
