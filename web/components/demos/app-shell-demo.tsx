@@ -140,7 +140,7 @@ export function AppShellDemo({ fullScreen = false }: { fullScreen?: boolean }) {
       </Card>
     </SidePanel>}
     statusBar={<StatusBar status={<StatusDot status="idle" size="sm" truncate>Sample data</StatusDot>} meta="v1.0">
-      {fullScreen ? <StatusBarLink href="#reference">Reference</StatusBarLink> : <StatusBarLink href="/preview/app-shell">Full screen</StatusBarLink>}
+      {fullScreen ? <StatusBarLink href="#reference">Reference</StatusBarLink> : <StatusBarLink href="/prism/web/preview/app-shell">Full screen</StatusBarLink>}
       <Popover side="top" align="end" title="Keyboard shortcuts" trigger={<StatusBarLink>Shortcuts</StatusBarLink>}>
         <div className="flex items-center justify-between gap-[var(--wlkr-space-3)]">Search<Shortcut keys="mod+k" size="sm" /></div>
       </Popover>

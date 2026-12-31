@@ -1,3 +1,5 @@
+import { SITE } from "./prism/links.ts"
+
 export const MAX_MASK_QUERY = 2048
 export const MAX_ARTWORK_TOKEN = 269
 const invalid = () => new Error("Invalid mask link. Draw a new mask or use a valid share link.")
@@ -42,5 +44,5 @@ export function readMaskSearch(search: string): MaskLink {
   catch { return { kind: "invalid" } }
 }
 export function maskShareUrl(mask: string[], ink: string | null = null) {
-  return `https://ui.wlkr.si/pixels?mask=${encodeArtwork(mask, ink)}#pixels`
+  return `${SITE}/pixels?mask=${encodeArtwork(mask, ink)}#pixels`
 }

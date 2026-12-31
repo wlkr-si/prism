@@ -1,0 +1,26 @@
+import type { Metadata } from "next"
+import { WEB } from "@/lib/prism/links"
+import { homeShareImage } from "@/lib/share-image"
+import { SITE } from "@/lib/catalog"
+import { readDoc } from "@/lib/docs-content"
+import { DocPageHeader, DocPager } from "@/components/docs/page-header"
+import { Markdown } from "@/components/docs/markdown"
+
+const description = "How an agent reads wlkr/ui: llms.txt, the registry JSON and the install commands."
+export const metadata: Metadata = {
+  title: "For agents",
+  description,
+  alternates: { canonical: `${SITE}/docs/agents` },
+  openGraph: { type: "article", url: `${SITE}/docs/agents`, siteName: "wlkr/ui", title: "For agents — wlkr/ui", description, images: [homeShareImage] },
+}
+
+export default async function Page() {
+  const doc = await readDoc("agents")
+  return <div className="doc">
+    <article className="doc-article doc-prose">
+      <DocPageHeader href={`${WEB}/docs/agents`} title={doc.title} lede={doc.lede} />
+      <Markdown source={doc.body} />
+      <DocPager href={`${WEB}/docs/agents`} />
+    </article>
+  </div>
+}

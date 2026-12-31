@@ -1,19 +1,20 @@
 import { getGroups, latestVersion } from "./catalog"
+import { WEB } from "@/lib/prism/links"
 
 export type DocsLink = { href: string; name: string; search: string; fresh?: boolean; count?: number }
 export type DocsGroup = { id: string; name: string; items: DocsLink[]; collapsible?: boolean }
 
 export const sections: { href: string; name: string; keywords: string }[] = [
-  { href: "/docs", name: "Introduction", keywords: "start overview about" },
-  { href: "/installation", name: "Installation", keywords: "install setup shadcn cli" },
-  { href: "/system", name: "Foundations", keywords: "design system tokens colour type space radius motion" },
-  { href: "/docs/changelog", name: "Changelog", keywords: "releases versions news" },
-  { href: "/docs/agents", name: "For agents", keywords: "llms ai registry mcp" },
+  { href: `${WEB}/docs`, name: "Introduction", keywords: "start overview about" },
+  { href: `${WEB}/installation`, name: "Installation", keywords: "install setup shadcn cli" },
+  { href: `${WEB}/system`, name: "Foundations", keywords: "design system tokens colour type space radius motion" },
+  { href: `${WEB}/docs/changelog`, name: "Changelog", keywords: "releases versions news" },
+  { href: `${WEB}/docs/agents`, name: "For agents", keywords: "llms ai registry mcp" },
 ]
 
 export const toolLinks: { href: string; name: string; keywords: string }[] = [
-  { href: "/pixels", name: "Pixels", keywords: "draw mask pixel art" },
-  { href: "/contrast", name: "Contrast", keywords: "colour wcag accessibility" },
+  { href: `${WEB}/pixels`, name: "Pixels", keywords: "draw mask pixel art" },
+  { href: `${WEB}/contrast`, name: "Contrast", keywords: "colour wcag accessibility" },
 ]
 
 const link = (href: string, name: string, keywords: string, group: string): DocsLink =>
@@ -25,12 +26,12 @@ export async function getDocsGroups(): Promise<DocsGroup[]> {
   return [
     { id: "sections", name: "Sections", items: sections.map(page => link(page.href, page.name, page.keywords, "sections")) },
     { id: "tools", name: "Tools", items: toolLinks.map(page => link(page.href, page.name, page.keywords, "tools")) },
-    { id: "components", name: "Components", items: [{ ...link("/components", "All components", "index catalog", "components"), count: total }] },
+    { id: "components", name: "Components", items: [{ ...link(`${WEB}/components`, "All components", "index catalog", "components"), count: total }] },
     ...groups.map(group => ({
       id: group.id,
       name: group.name,
       collapsible: true,
-      items: group.items.map(entry => ({ ...link(`/components/${entry.slug}`, entry.name, entry.keywords.join(" "), group.name), fresh: entry.since === fresh })),
+      items: group.items.map(entry => ({ ...link(`${WEB}/components/${entry.slug}`, entry.name, entry.keywords.join(" "), group.name), fresh: entry.since === fresh })),
     })),
   ]
 }

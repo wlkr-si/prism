@@ -9,9 +9,9 @@ export const meta: ComponentMeta = {
   since: "0.31.0",
   usage: `import { QrCode } from "@/components/wlkr/qr-code"
 
-<QrCode value="https://ui.wlkr.si" />
-<QrCode value="https://ui.wlkr.si" size={96} />
-<QrCode value="https://ui.wlkr.si" quiet={4} label="Open wlkr/ui on your phone" />`,
+<QrCode value="https://wlkr.si/prism/web" />
+<QrCode value="https://wlkr.si/prism/web" size={96} />
+<QrCode value="https://wlkr.si/prism/web" quiet={4} label="Open wlkr/ui on your phone" />`,
   examples: [
     { id: "default", title: "Default", description: "Give it a link. It takes the text colour, so it follows the theme." },
     { id: "sizes", title: "Sizes", description: "Set `size` in pixels. Keep each module at least 2px wide on screen so a camera can resolve it." },

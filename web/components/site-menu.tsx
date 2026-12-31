@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import * as stylex from "@stylexjs/stylex"
 import type { DocsGroup } from "@/lib/docs-nav"
+import { WEB } from "@/lib/prism/links"
 import { Button } from "@/registry/wlkr/button"
 import { control } from "../registry/wlkr/tokens.stylex"
 import s from "./site-chrome.module.css"
@@ -17,29 +18,31 @@ const layout = stylex.create({
 
 /** The seven places, in the agreed order. */
 export const mainNav = [
-  { name: "Home", href: "/" },
-  { name: "Docs", href: "/docs" },
-  { name: "Components", href: "/components" },
-  { name: "Blocks", href: "/blocks" },
-  { name: "Charts", href: "/charts" },
-  { name: "Typeset", href: "/typeset" },
-  { name: "Create", href: "/create" },
-] as const
+  { name: "Home", href: WEB },
+  { name: "Docs", href: `${WEB}/docs` },
+  { name: "Components", href: `${WEB}/components` },
+  { name: "Blocks", href: `${WEB}/blocks` },
+  { name: "Charts", href: `${WEB}/charts` },
+  { name: "Typeset", href: `${WEB}/typeset` },
+  { name: "Create", href: `${WEB}/create` },
+]
 
-const docsPaths = ["/docs", "/installation", "/system", "/pixels", "/contrast"]
+const prism = "/prism"
+const docsPaths = ["/docs", "/installation", "/system", "/pixels", "/contrast"].map(path => WEB + path)
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(base + "/")
 
 /** Which header entry the page belongs to. */
 export function activeEntry(pathname: string) {
-  if (pathname === "/") return "/"
-  if (docsPaths.some(base => under(pathname, base))) return "/docs"
-  return mainNav.find(entry => entry.href !== "/" && under(pathname, entry.href))?.href
+  if (pathname === WEB) return WEB
+  if (docsPaths.some(base => under(pathname, base))) return `${WEB}/docs`
+  return mainNav.find(entry => entry.href !== WEB && under(pathname, entry.href))?.href
 }
 
 /** The header's row of words. The current section reads in full ink. */
 export function MainNav() {
   const active = activeEntry(usePathname())
   return <nav className={s.nav} aria-label="Main">
+    <Button asChild variant="ghost" quiet><a href={prism}>Prism</a></Button>
     {mainNav.map(entry => <Button key={entry.href} asChild variant="ghost" quiet={active !== entry.href}>
       <Link href={entry.href} prefetch={false} aria-current={active === entry.href ? "page" : undefined}>{entry.name}</Link>
     </Button>)}
@@ -73,6 +76,7 @@ export function SiteMenu({ groups }: { groups: DocsGroup[] }) {
     </span>
     <div ref={panel} id="site-menu" popover="auto" className={s.menu} aria-label="Site menu">
       <div className={s.menuBody}>
+        <section className={s.menuGroup}><ul><li><a href={prism}>Prism</a></li></ul></section>
         {sections.map(group => <section key={group.id} className={s.menuGroup} data-sub={"collapsible" in group && group.collapsible ? true : undefined}>
           <h2>{group.name}</h2>
           <ul>{group.items.map(item => <li key={item.href}>

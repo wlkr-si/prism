@@ -2,8 +2,8 @@
 
 The API for every component now lives on its own page, generated from the same file that builds the registry entry, so it cannot drift from the source:
 
-- [All components](https://ui.wlkr.si/components)
-- A single component: `https://ui.wlkr.si/components/<name>`, for example [Liquid tabs](https://ui.wlkr.si/components/liquid-tabs).
+- [All components](https://wlkr.si/prism/web/components)
+- A single component: `https://wlkr.si/prism/web/components/<name>`, for example [Liquid tabs](https://wlkr.si/prism/web/components/liquid-tabs).
 
 In the repository, each component is described in `registry/meta/<name>.ts` (name, group, description, usage, props, behaviour notes and dependencies). Run `pnpm registry:build` after changing one.
 

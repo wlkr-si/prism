@@ -10,30 +10,13 @@
   Cache-Control: public, max-age=0, must-revalidate
 /build-info.json
   Cache-Control: public, max-age=0, must-revalidate
-/pixels
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/pixels/
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/pixels.html
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/contrast
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/contrast/
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/contrast.html
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
 
-/opengraph-image
+/prism/web/opengraph-image
   Content-Type: image/png
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/pixels/opengraph-image
+/prism/web/pixels/opengraph-image
   Content-Type: image/png
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/contrast/opengraph-image
+/prism/web/contrast/opengraph-image
   Content-Type: image/png
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-
-/
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/index.html
   Cache-Control: public, max-age=0, must-revalidate, no-transform

@@ -1,6 +1,6 @@
 # Motion components
 
-The customizer and WLKR loader are available at [ui.wlkr.si](https://ui.wlkr.si). Configure `@wlkr` as `https://ui.wlkr.si/r/{name}.json`, then install `@wlkr/pixel-object` and `@wlkr/wlkr-loader` with the standard shadcn CLI. For local development, run `pnpm dev --port 3100`.
+The customizer and WLKR loader are available at [wlkr.si/prism/web](https://wlkr.si/prism/web). Configure `@wlkr` as `https://ui.wlkr.si/r/{name}.json`, then install `@wlkr/pixel-object` and `@wlkr/wlkr-loader` with the standard shadcn CLI. For local development, run `pnpm dev --port 3100`.
 
 ## PixelObject
 
@@ -43,7 +43,7 @@ Motion stops on explicit pause, off-screen intersection, hidden document, or red
 
 ## WlkrLoader
 
-The four slivers of the WLKR.SI symbol, each lit in turn. One CSS animation changes opacity and a small lift; each sliver starts later than the one before. No JavaScript runs while it loops. Reduced motion shows the whole symbol, still. Props are on [its page](https://ui.wlkr.si/components/wlkr-loader).
+The four slivers of the WLKR.SI symbol, each lit in turn. One CSS animation changes opacity and a small lift; each sliver starts later than the one before. No JavaScript runs while it loops. Reduced motion shows the whole symbol, still. Props are on [its page](https://wlkr.si/prism/web/components/wlkr-loader).
 
 ## Provenance
 

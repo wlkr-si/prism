@@ -1,5 +1,6 @@
 
 import { ink } from "./ink"
+import { HOME, WEB } from "./prism/links"
 
 export const DEFAULT_BACKGROUND = ink.page.toUpperCase()
 export const DEFAULT_TEXT = ink.text.toUpperCase()
@@ -22,9 +23,9 @@ export function contrastSharePath(pair: ContrastPair): string {
   if (pair.background !== DEFAULT_BACKGROUND) params.set("bg", pair.background.toLowerCase())
   if (pair.text !== DEFAULT_TEXT) params.set("fg", pair.text.toLowerCase())
   const query = params.toString()
-  return `/contrast${query ? `?${query}` : ""}`
+  return `${WEB}/contrast${query ? `?${query}` : ""}`
 }
 
 export function canonicalContrastShareUrl(pair: ContrastPair): string {
-  return `https://ui.wlkr.si${contrastSharePath(pair)}`
+  return `${HOME}${contrastSharePath(pair)}`
 }

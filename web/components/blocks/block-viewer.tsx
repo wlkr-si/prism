@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Check, Maximize2, Monitor, RotateCw, Smartphone, Tablet, Terminal, X } from "lucide-react"
+import { WEB } from "@/lib/prism/links"
 import { Button } from "@/registry/wlkr/button"
 import { Segmented } from "@/registry/wlkr/segmented"
 import { Separator } from "@/registry/wlkr/separator"
@@ -33,7 +34,7 @@ export function BlockViewer({ block }: { block: BlockView }) {
   const narrow = React.useSyncExternalStore(subscribeNarrow, () => matchMedia(NARROW).matches, () => false)
   const size = chosen ?? (narrow ? "phone" : "desktop")
   const [reload, setReload] = React.useState(0)
-  const preview = `/blocks/${block.slug}/preview`
+  const preview = `${WEB}/blocks/${block.slug}/preview`
 
   return <section id={block.slug} className={s.viewer} aria-label={block.name} style={{ "--block-h": block.height } as React.CSSProperties}>
     <TooltipProvider>

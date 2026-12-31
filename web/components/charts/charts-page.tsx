@@ -1,9 +1,10 @@
 import Link from "next/link"
+import { REGISTRY, WEB } from "@/lib/prism/links"
 import { Showcase, ShowcaseBody, ShowcaseHero, ShowcaseNav, showcaseAnchor } from "@/components/showcase/showcase"
 import { ApiTables, BehaviourNotes, exampleSource, hasApi, rich } from "@/components/docs/component-sections"
 import { InstallCommand } from "@/components/docs/install-command"
 import { PaletteNote } from "@/components/docs/palette-note"
-import { getCatalog, installTarget, REPOSITORY, SITE } from "@/lib/catalog"
+import { getCatalog, installTarget, REPOSITORY } from "@/lib/catalog"
 import { chartTabs } from "@/lib/charts"
 import { demos } from "@/lib/catalog-demos"
 import { examples } from "@/lib/catalog-examples"
@@ -35,16 +36,16 @@ export async function ChartsPage({ tab }: { tab: Tab }) {
   const catalog = await getCatalog()
   const entries = tab.slugs.map(slug => catalog.find(entry => entry.slug === slug)).filter(entry => entry !== undefined)
   const parts = await Promise.all(entries.map(async entry => ({ entry, examples: await loadExamples(entry) })))
-  const links = chartTabs.map(item => ({ href: `/charts/${item.id}#charts`, label: item.name, current: item.id === tab.id }))
+  const links = chartTabs.map(item => ({ href: `${WEB}/charts/${item.id}#charts`, label: item.name, current: item.id === tab.id }))
 
   return <Showcase>
     <ShowcaseHero
-      announcement={{ href: "/installation", label: "Set up the registry once, then add any chart" }}
+      announcement={{ href: `${WEB}/installation`, label: "Set up the registry once, then add any chart" }}
       title="Charts that read at a glance"
       lede="Bars, lines, rings and grids drawn as marks and nothing else. Every chart answers the pointer and the keyboard, and copies into your project as source."
       actions={<>
         <Button asChild size="lg"><Link href="#charts">Browse charts</Link></Button>
-        <Button asChild size="lg" variant="ghost"><Link href="/system#charts" prefetch={false}>Chart rules</Link></Button>
+        <Button asChild size="lg" variant="ghost"><Link href={`${WEB}/system#charts`} prefetch={false}>Chart rules</Link></Button>
       </>}
     />
     <ShowcaseNav id="charts" label="Chart types" links={links} />
@@ -84,7 +85,7 @@ export async function ChartsPage({ tab }: { tab: Tab }) {
               <BehaviourNotes entry={entry} />
             </section>}
             <p className={s.links}>
-              {installTarget(entry).startsWith(SITE) && <a href={installTarget(entry).slice(SITE.length)}>Registry JSON</a>}
+              {installTarget(entry).startsWith(REGISTRY) && <a href={installTarget(entry)}>Registry JSON</a>}
               <a href={`${REPOSITORY}/blob/main/web/${entry.source ?? `registry/wlkr/${entry.slug}.tsx`}`}>Source on GitHub</a>
             </p>
           </div>

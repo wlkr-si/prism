@@ -1,6 +1,5 @@
-/** The parts that live on /charts instead of /components, one tab each, in tab order.
- *  A new chart type is one more line here: its tab, its page at /charts/<id>, the redirect target
- *  for /components/<slug>, search and llms.txt all follow. Plain TypeScript, so scripts can import it. */
+import { WEB } from "./prism/links.ts"
+
 export const chartTabs: { id: string; name: string; slugs: string[]; wide?: boolean }[] = [
   { id: "bar", name: "Bar", slugs: ["bar-chart"], wide: true },
   { id: "line", name: "Line", slugs: ["line-chart"], wide: true },
@@ -27,6 +26,6 @@ export function chartTabOf(slug: string) {
 /** Where a chart part is documented: its tab, at the part's own section when the tab holds more than one. */
 export function chartHref(slug: string) {
   const tab = chartTabOf(slug)
-  if (!tab) return `/components/${slug}`
-  return `/charts/${tab.id}#${tab.slugs.length > 1 ? slug : "charts"}`
+  if (!tab) return `${WEB}/components/${slug}`
+  return `${WEB}/charts/${tab.id}#${tab.slugs.length > 1 ? slug : "charts"}`
 }
