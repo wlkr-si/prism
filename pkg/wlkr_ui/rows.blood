@@ -61,6 +61,8 @@ pub fn Part.locked(move p: wlkr_ui.Part, on: bool) -> wlkr_ui.Part {
     wlkr_ui.Part { holds: move holds, ..p }
 }
 
+pub fn Part.of_document(move p: wlkr_ui.Part, move document: str) -> wlkr_ui.Part { wlkr_ui.Part { document: move document, ..p } }
+
 pub fn Part.reader(move key: str, move label: str, markdown: str) -> wlkr_ui.Part {
     wlkr_ui.Part { key: move key, label: move label, holds: .Reader { text: markdown.clone() } }
 }

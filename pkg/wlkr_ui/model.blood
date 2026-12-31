@@ -65,6 +65,7 @@ pub struct Part {
     pub also: str = ""
     pub group: str = ""
     pub chosen: bool = false
+    pub document: str = ""
     pub holds: wlkr_ui.Holds = .Nothing
 }
 

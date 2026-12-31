@@ -468,6 +468,14 @@ pub fn Sheet.swap(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.settle(true)
 }
 
+fn Sheet.touched(s: wlkr_ui.Sheet) -> bool { !s.done.is_empty() || !s.undone.is_empty() || s.composing() }
+
+fn Sheet.start(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
+    s.swap(text)
+    s.done = []
+    s.undone = []
+}
+
 fn Sheet.back(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
     if s.locked { return }
     let .Ok(step) = try s.done.pop() else { return }

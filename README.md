@@ -148,9 +148,9 @@ wlkr_ui.reader(p, "guide", mut v)
 | `number` | `number` | `.Count` with the new number. Its buttons are `KEY.less` and `KEY.more` |
 | `choice` | `one_of` or `segmented` | `.Pick` with the option's key. The options are `KEY.OPTION`, as in settings |
 
-- The package keeps the caret, the selection, the scroll and undo for each key, for as long as the key is in the description. Leave the key out once to start afresh with another text.
+- The package keeps the caret, the selection, the scroll and undo for each key, for as long as the key is in the description. Leave the key out once to start afresh with another text, or say whose text it is with `.of_document("kettle")`, and another name starts afresh.
 - A key is unique in the whole window, on every tab and in what is over the page. Two editors with one key would share one text.
-- Keep the text you are sent and give it back. Trim it when it is saved, not on every `.Text`, or nobody can type a space. If you give another text, such as someone else's version, it takes the old one's place as one undo step.
+- Keep the text you are sent and give it back. Trim it when it is saved, not on every `.Text`, or nobody can type a space. Until somebody edits, what you give is where the text starts, so it can arrive late or in pieces and Command Z never takes it away. After that another text, such as someone else's version, takes the old one's place as one undo step. After you give an empty text, the next one starts afresh. Lock an editor while its text is on the way, so nobody types ahead of it.
 - A link in a reader is a part named after its words, such as `guide.handbook`. Only http, https and mailto addresses are links. Any other is plain words.
 - `copies` puts its words on the clipboard by itself, then sends `.Pressed`.
 - When you put space around a piece inside a menu or a sheet, draw it with `p.inset(space)`, so its corner and its width know about it.

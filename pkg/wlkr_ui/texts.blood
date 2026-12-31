@@ -12,6 +12,8 @@ pub struct Texts {
 struct Texts.Written {
     key: str
     sent: str
+    document: str = ""
+    given: bool = true
     kept: bool = true
     sheet: wlkr_ui.Sheet
 }
@@ -35,17 +37,20 @@ fn Texts.role(t: wlkr_ui.Texts, key: str) -> Option<str> {
     if t.sheet(key) is .Some(_) { .Some("field") } else if t.reading(key) is .Some(_) { .Some("text") } else { .None }
 }
 
-priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, text: str, locked: bool, grows: bool) needs { ui.WindowHost } {
+priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, document: str, text: str, locked: bool, grows: bool) needs { ui.WindowHost } {
     if t.sheet(key) is .None { t.sheets.push(wlkr_ui.Texts.Written { key: key.clone(), sent: "", sheet: wlkr_ui.Sheet {} }) }
     let i = t.sheet(key) ?? 0
-    let fresh = t.sheets[i].sheet.rev == 0
+    let fresh = t.sheets[i].sheet.rev == 0 || t.sheets[i].document != document
+    let first = !t.sheets[i].sheet.touched() || (t.sheets[i].given && t.sheets[i].sheet.text.is_empty())
     t.sheets[i].kept = true
     if locked { t.sheets[i].sheet.drop_mark() }
     t.sheets[i].sheet.locked = locked
     t.sheets[i].sheet.grows = grows
     if !fresh && t.sheets[i].sent == text { return }
     t.sheets[i].sent = text.clone()
-    if fresh { t.sheets[i].sheet.fill(text) } else { t.sheets[i].sheet.swap(text) }
+    t.sheets[i].document = document.clone()
+    t.sheets[i].given = true
+    if fresh { t.sheets[i].sheet.fill(text) } else if first { t.sheets[i].sheet.start(text) } else { t.sheets[i].sheet.swap(text) }
 }
 
 priv fn Texts.read(mut t: wlkr_ui.Texts, key: str, source: str) -> u64 {
@@ -67,7 +72,7 @@ priv fn Texts.meet(mut t: wlkr_ui.Texts, move parts: Vec<wlkr_ui.Part>) -> Vec<w
         let group = p.group.clone()
         match p.holds {
             .Nothing => {}
-            .Editor { text, locked, grows, .. } => t.write(p.key, text, locked, grows)
+            .Editor { text, locked, grows, .. } => t.write(p.key, p.document, text, locked, grows)
             .Reader { text } => {
                 let i = t.read(p.key, text)
                 for link in t.readings[i].page.links { if !link.words.trim().is_empty() { more.push(Part.new(link.name.clone(), "")) } }
@@ -160,6 +165,7 @@ fn Desk.write(mut d: wlkr_ui.Desk, key: str, e: wlkr_ui.Input) -> bool needs { u
         if !s.sheet.composing() && !same_lines(s.sheet.text, s.sent) {
             let text = s.sheet.text.clone()
             d.live.frame.texts.sheets[i].sent = text.clone()
+            d.live.frame.texts.sheets[i].given = false
             d.live.changes.push(wlkr_ui.Change { key: key.clone(), value: .Text(move text) })
         }
     } else { known = false }
