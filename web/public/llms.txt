@@ -1,0 +1,193 @@
+# wlkr/ui
+
+React and TypeScript source components styled with StyleX, a shadcn-compatible registry, and opt-in WLKR typography. Motto: interfaces, reduced. The framework under Prism, the WLKR.SI design system: read https://board.wlkr.si/guide.md before designing for WLKR.SI.
+
+Source: https://github.com/wlkr-si/prism. Build identity: /build-info.json.
+
+## Installation
+
+Components are React source files styled with StyleX. The shadcn CLI copies them into your project, and the StyleX compiler turns their styles into plain CSS when your app builds; nothing styles anything at runtime.
+
+1. Set up StyleX once per app. Next.js: pnpm add @stylexjs/stylex, pnpm add -D @stylexjs/babel-plugin @stylexjs/postcss-plugin @babel/plugin-syntax-typescript@7 (StyleX runs on Babel 7), then add babel.config.json, the @stylexjs/postcss-plugin entry in postcss.config.mjs (after any plugins already there), and an app/stylex.css containing @stylex; imported from the root layout. Astro or Vite: pnpm add @stylexjs/stylex, pnpm add -D @stylexjs/unplugin, add stylex.vite() to the Vite plugins, and in dev link /virtual:stylex.css from the layout head. Exact files: /installation.
+2. Install a component: pnpm dlx shadcn@latest add https://ui.wlkr.si/r/<name>.json, or configure the @wlkr namespace as https://ui.wlkr.si/r/{name}.json and run pnpm dlx shadcn@latest add @wlkr/<name>. Each component also installs the theme (light and dark tokens as CSS variables) and the stylex item (typed tokens in components/wlkr/tokens.stylex.ts).
+3. Use it: import { Button } from "@/components/wlkr/button". Props are typed. Place a component with xstyle (margins, width, flex and grid placement only); its look is not overridable, and className is added after its own classes, which win any conflict. Components do not accept style.
+
+## Components and styles
+
+- [Button](/components/button): A button with five variants, four sizes and matching square icon sizes, width-preserving loading, aria-pressed toggling, asChild links and an optional animated spectrum rim. [Source JSON](/r/button.json)
+- [Icon button](/components/icon-button): A round icon-only button with glass, plain and outline variants, four sizes that match Button and a brand-coloured toggle state. [Source JSON](/r/icon-button.json)
+- [Segmented](/components/segmented): A single-choice control with an optional leading label and arrow-key navigation. [Source JSON](/r/segmented.json)
+- [Select](/components/select): A native select with four control sizes, an optional prefix label and a chevron. [Source JSON](/r/select.json)
+- [Input](/components/input): A text field with four control sizes, an optional leading icon and clear action, and focus, invalid and disabled states. [Source JSON](/r/input.json)
+- [Combobox](/components/combobox): An editable combobox with accent-insensitive filtering, a listbox, keyboard navigation and a clear action. [Source JSON](/r/combobox.json)
+- [Password input](/components/password-input): A password field on the Input look with a show button and an optional list of rules that tick off while someone types. [Source JSON](/r/password-input.json)
+- [Checkbox](/components/checkbox): A checkbox with checked, unchecked and mixed states on the shared control scale. [Source JSON](/r/checkbox.json)
+- [Chip](/components/chip): A small pill toggle or static legend label with an optional leading colour swatch or icon. [Source JSON](/r/chip.json)
+- [Menu](/components/menu): An accessible menu button with keyboard navigation, typeahead, icons, separators and disabled actions. [Source JSON](/r/menu.json)
+- [Radio Group](/components/radio-group): A single-selection radio group with four sizes, horizontal and vertical layouts, and arrow-key navigation. [Source JSON](/r/radio-group.json)
+- [Card](/components/card): A raised panel with composable slots for a heading, tools, content and a footer. [Source JSON](/r/card.json)
+- [Switch](/components/switch): An on and off control with four sizes on the shared control scale. [Source JSON](/r/switch.json)
+- [Stat](/components/stat): A metric tile with a monospaced value and an optional trend, note and chart slot, alongside a responsive Stats grid. [Source JSON](/r/stat.json)
+- [Textarea](/components/textarea): A native multiline field with four sizes, vertical resizing and an invalid state. [Source JSON](/r/textarea.json)
+- [Field](/components/field): A form wrapper that connects a control to its label, optional hint and validation message. [Source JSON](/r/field.json)
+- [Dialog](/components/dialog): An accessible modal dialog with a title, description, scrolling body, action footer, three widths and controlled or uncontrolled state. [Source JSON](/r/dialog.json)
+- [Popover](/components/popover): An accessible popover with a title or label, four sides, three alignments, edge-to-edge rows and controlled or uncontrolled state. [Source JSON](/r/popover.json)
+- [Tooltip](/components/tooltip): An accessible tooltip for hover and keyboard focus with four sides, a shared delay for toolbars and icon rails, and popover-friendly triggers. [Source JSON](/r/tooltip.json)
+- [Sheet](/components/sheet): An accessible modal drawer that slides from any of four edges with a title, scrolling body, footer, edge-to-edge rows and trapped focus. [Source JSON](/r/sheet.json)
+- [Accordion](/components/accordion): Stacked disclosure rows with animated height, single or multiple open sections and full keyboard movement. [Source JSON](/r/accordion.json)
+- [Separator](/components/separator): A horizontal or vertical divider with an optional accessible separator role. [Source JSON](/r/separator.json)
+- [Copy command](/components/copy-command): A copyable command with honest clipboard feedback and a manual fallback. [Source JSON](/r/copy-command.json)
+- [Async action](/components/async-action): Promise-aware action with pending, success, failure and retry states. [Source JSON](/r/async-action.json)
+- [Hold action](/components/hold-action): A press-and-hold confirmation button with a pixel-stepped fill and a two-step fallback for assistive technology. [Source JSON](/r/hold-action.json)
+- [Shortcut](/components/shortcut): Platform-aware keycaps that press with the real keys and run a handler when the combination lands. [Source JSON](/r/shortcut.json)
+- [GitHub star](/components/github-star): A native repository link with an app-supplied count, rolling digits, green star fill, and a bounded burst. [Source JSON](/r/github-star.json)
+- [Action list](/components/action-list): A short stack of outlined buttons, each with a leading icon and label. [Source JSON](/r/action-list.json)
+- [Pixel button](/components/pixel-button): A button whose fill sweeps across as an ordered-dither grid of square pixels on hover and focus, with solid, outline and brand variants and a three-pixel loading state. [Source JSON](/r/pixel-button.json)
+- [Toggle](/components/toggle): A two-state button with ghost and outline variants on the four control sizes. [Source JSON](/r/toggle.json)
+- [Filter list](/components/filter-list): An accessible searchable list with accent-insensitive matching and empty states. [Source JSON](/r/filter-list.json)
+- [Scrub input](/components/scrub-input): A numeric text field whose label scrubs the value by dragging, with a tick ruler that glides with the number. [Source JSON](/r/scrub-input.json)
+- [Code input](/components/code-input): A one-time-code field that draws a row of cells and a block caret over a single native input. [Source JSON](/r/code-input.json)
+- [Pixel slider](/components/pixel-slider): A range slider drawn as a pixel grid with a dithered fill and a green thumb column, over a native range input. [Source JSON](/r/pixel-slider.json)
+- [Liquid switch](/components/liquid-switch): A toggle switch whose thumb stretches, necks and snaps across the track like a drop of liquid. [Source JSON](/r/liquid-switch.json)
+- [Dial](/components/dial): A rotary knob input drawn in SVG with a ring of ticks, a green current tick and a mono readout, driven by pointer drag and the keyboard. [Source JSON](/r/dial.json)
+- [Dropzone](/components/dropzone): A file drop target with type and size limits, a chosen-file list and notes for rejected files. [Source JSON](/r/dropzone.json)
+- [Level range](/components/level-range): A compact range control for ordered, named steps: a bar per step, the chosen names above, and two native range inputs underneath. [Source JSON](/r/level-range.json)
+- [Number Input](/components/number-input): A numeric field with joined stepper buttons, limits, hold to repeat and optional prefix or suffix text. [Source JSON](/r/number-input.json)
+- [Picker](/components/picker): A labelled field showing its current value that opens a grouped list, with optional search, a custom trigger and live preview. [Source JSON](/r/picker.json)
+- [Pixel calendar](/components/pixel-calendar): A single-month date picker on a borderless seven-column grid with a solid selected block, a green pixel for today and full ARIA grid keyboard support. [Source JSON](/r/pixel-calendar.json)
+- [Pixel canvas](/components/pixel-canvas): A pixel-art drawing pad: a grid of square cells you paint by click or drag in ink, WLKR green or erase, with keyboard control and a numeric value. [Source JSON](/r/pixel-canvas.json)
+- [Pixel checkbox](/components/pixel-checkbox): A native checkbox whose square box fills with a 4x4 grid of pixels in ordered-dither order, with an indeterminate middle row. [Source JSON](/r/pixel-checkbox.json)
+- [Pixel rating](/components/pixel-rating): A rating input made of square blocks: hover previews, click sets, and filled blocks pop in with a stepped stagger, the newest in WLKR green. [Source JSON](/r/pixel-rating.json)
+- [Rating](/components/rating): A star rating input with radio semantics, half steps, hover preview and a fractional read-only display. [Source JSON](/r/rating.json)
+- [Slider](/components/slider): A single-thumb range control on a native input, with a filled track, optional label and value readout, and four control sizes. [Source JSON](/r/slider.json)
+- [Tag input](/components/tag-input): A token field on a single underline: Enter or comma adds a square mono tag, Backspace removes, paste splits on commas and newlines, and duplicates shake. [Source JSON](/r/tag-input.json)
+- [Liquid tabs](/components/liquid-tabs): A keyboard-accessible segmented control with a liquid selection that stretches and snaps. [Source JSON](/r/liquid-tabs.json)
+- [Index row](/components/index-row): Borderless index link with three fixed digits that roll on hover and focus. [Source JSON](/r/index-row.json)
+- [Text link](/components/text-link): A normal text link with an optional keyboard-accessible Radix HoverCard preview. [Source JSON](/r/text-link.json)
+- [App shell](/components/app-shell): An application frame with header, icon rail, sidebar, scrolling main, side panel and status bar slots that fold into a drawer on smaller screens, with a skip link and landmarks. [Source JSON](/r/app-shell.json)
+- [Dock](/components/dock): A navigation row of square icon tiles that magnify around the pointer or keyboard focus from a fixed baseline. [Source JSON](/r/dock.json)
+- [App header](/components/app-header): An application header with a home link, a centred search slot, an arrow-key toolbar of icon buttons with unread dots and an account button, which reflows to two rows on a phone. [Source JSON](/r/app-header.json)
+- [Nav rail](/components/nav-rail): A vertical icon navigation rail with tooltips, a current section and a bottom slot, which becomes a labelled list inside the app shell drawer. [Source JSON](/r/nav-rail.json)
+- [Sidebar](/components/sidebar): A titled sidebar navigation with labelled and collapsible groups, icons, a current page and count badges. [Source JSON](/r/sidebar.json)
+- [Side panel](/components/side-panel): A complementary right-hand column of stacked cards which lays them side by side when the app shell moves it under the content. [Source JSON](/r/side-panel.json)
+- [Status bar](/components/status-bar): A footer strip with a status on one side and links and a version on the other, staying on one line when narrow: the status truncates and the links scroll sideways. [Source JSON](/r/status-bar.json)
+- [Page layout](/components/page-layout): A page body with a heading row, gutter-spaced blocks and a two to one column pair that reflow by the page's own width. [Source JSON](/r/page-layout.json)
+- [Scroll spy](/components/scroll-spy): An on-this-page list of section links with a liquid marker that tracks the section at the reading line. [Source JSON](/r/scroll-spy.json)
+- [Steps](/components/steps): A numbered step indicator whose connecting line fills in pixel increments, with numbers that roll over to a pixel check and optional jump-back navigation. [Source JSON](/r/steps.json)
+- [Pager](/components/pager): Pagination with previous and next arrows, a zero-padded page counter whose digits roll in the direction of travel, and a strip of page numbers. [Source JSON](/r/pager.json)
+- [File tree](/components/file-tree): An accessible file tree with stepped pixel chevrons, animated folders, guide lines and full tree keyboard support. [Source JSON](/r/file-tree.json)
+- [Scroll progress](/components/scroll-progress): A one-cell-tall strip of pixels pinned to the viewport edge, or inline, that fills as the page or a scroll container scrolls. [Source JSON](/r/scroll-progress.json)
+- [Command menu](/components/command-menu): A command palette as a native modal dialog or an inline search field, with ranked search, grouped commands, a keyboard shortcut and combobox ARIA. [Source JSON](/r/command-menu.json)
+- [Crumbs](/components/crumbs): A breadcrumb trail with slash separators, an optional blinking block caret on the current page, a collapsible middle and a one-line mode for headers. [Source JSON](/r/crumbs.json)
+- [Pop menu](/components/pop-menu): A dropdown menu button following the WAI-ARIA menu button pattern, with an outlined flat panel, stepped row reveal and an inverted active row. [Source JSON](/r/pop-menu.json)
+- [Site footer](/components/site-footer): The standard footer for WLKR.SI projects: the wordmark, the year, GitHub and X, with a one-time reveal as it scrolls into view. [Source JSON](/r/site-footer.json)
+- [Split Pane](/components/split-pane): A resizable two-panel layout, horizontal or vertical, with pointer, keyboard and double-click reset. [Source JSON](/r/split-pane.json)
+- [Tabs](/components/tabs): Keyboard-operated tabs with panels, four control sizes and a horizontally scrollable strip for closable views. [Source JSON](/r/tabs.json)
+- [Pixel progress](/components/pixel-progress): An accessible pixel-grid progress bar with a dithered leading edge and an indeterminate state. [Source JSON](/r/pixel-progress.json)
+- [WLKR loader](/components/wlkr-loader): A loading mark made from the four slivers of the WLKR.SI symbol, lit one after another in plain CSS. [Source JSON](/r/wlkr-loader.json)
+- [Toaster](/components/toaster): Ink-block toast notifications with a draining pixel timer, called from anywhere with toast(). [Source JSON](/r/toaster.json)
+- [Status dot](/components/status-dot): An inline status indicator: a small dot with a label, a ping when live and a slow pulse when busy. [Source JSON](/r/status-dot.json)
+- [Pixel skeleton](/components/pixel-skeleton): A loading placeholder for text, blocks and avatars, drawn as a checker texture with a stepped pixel band sweeping across. [Source JSON](/r/pixel-skeleton.json)
+- [Shimmer text](/components/shimmer-text): Inline status text in a quiet grey with a stepped, dithered band of brighter text passing through it while work is in progress. [Source JSON](/r/shimmer-text.json)
+- [Alert](/components/alert): An inline callout with five tones, a leading icon, an action slot and an optional dismiss button. [Source JSON](/r/alert.json)
+- [Dither dialog](/components/dither-dialog): A modal dialog on the native dialog element with an ordered-dither backdrop that steps in through three densities and a square panel that snaps into place. [Source JSON](/r/dither-dialog.json)
+- [Empty State](/components/empty-state): A centred empty state with an icon tile, title, description, action slot, two sizes and a dashed bordered variant. [Source JSON](/r/empty-state.json)
+- [Hint](/components/hint): A tooltip that shows a solid mono label beside its trigger on hover or keyboard focus, with a stepped clip reveal and viewport flipping. [Source JSON](/r/hint.json)
+- [Pixel spinner](/components/pixel-spinner): A family of inline loading indicators drawn on a 3x3 pixel grid, animated with stepped CSS keyframes in six patterns. [Source JSON](/r/pixel-spinner.json)
+- [Progress](/components/progress): A plain progress bar with a label, readable value and four control sizes. [Source JSON](/r/progress.json)
+- [Skeleton](/components/skeleton): A loading placeholder in block, text and circle shapes with a reduced-motion-aware pulse. [Source JSON](/r/skeleton.json)
+- [Rolling number](/components/rolling-number): A formatted number whose digits roll to each new value like an odometer. [Source JSON](/r/rolling-number.json)
+- [Dot matrix](/components/dot-matrix): A dot-matrix display with a built-in 5×7 font and stepped scrolling for long messages. [Source JSON](/r/dot-matrix.json)
+- [Countdown](/components/countdown): A countdown to a target time with days, hours, minutes and seconds on rolling digit wheels, a hydration-safe placeholder and one shared wall-clock ticker. [Source JSON](/r/countdown.json)
+- [Pixel bars](/components/pixel-bars): A bar chart drawn as stacks of square cells that build up on view, with a hover and keyboard readout. [Source JSON](/r/pixel-bars.json)
+- [Pixel avatar](/components/pixel-avatar): A deterministic, symmetric pixel identicon drawn from any string, with optional image and an overlapping group. [Source JSON](/r/pixel-avatar.json)
+- [Secret field](/components/secret-field): A masked API key or token field that decodes on reveal, re-masks on a timer and copies without showing the value. [Source JSON](/r/secret-field.json)
+- [Badge](/components/badge): A compact status label, count or dot in five semantic tones. [Source JSON](/r/badge.json)
+- [Checklist](/components/checklist): A list of completed and outstanding tasks with a progress bar, checkbox rows and optional links or actions. [Source JSON](/r/checklist.json)
+- [Data list](/components/data-list): A description list with aligned labels, side-by-side or stacked layouts, dividers, and tabular or mono values. [Source JSON](/r/data-list.json)
+- [Diff view](/components/diff-view): A unified line-level text diff with old and new line numbers, a sign column, hatched removed lines and collapsible unchanged runs. [Source JSON](/r/diff-view.json)
+- [Feed](/components/feed): An activity list with avatars, event icons, unread markers and machine-readable timestamps. [Source JSON](/r/feed.json)
+- [Table](/components/table): A native HTML table with headers, numeric alignment, totals and horizontal scrolling. [Source JSON](/r/table.json)
+- [Timeline](/components/timeline): A vertical event history with toned markers, icon slots, mono timestamps and a pulsing current step. [Source JSON](/r/timeline.json)
+- [Page intro](/components/page-intro): Gallery typography with a width-stable binary heading reveal. [Source JSON](/r/page-intro.json)
+- [Decode text](/components/decode-text): Inline text that resolves out of glyph noise on view, hover or focus, with a stable width. [Source JSON](/r/decode-text.json)
+- [Typewriter](/components/typewriter): Inline text that types a phrase, holds, deletes back to the beginning it shares with the next and types that, behind a block caret. [Source JSON](/r/typewriter.json)
+- [Marker](/components/marker): Inline emphasis that draws a highlight, underline or strike through its words in discrete steps, across line breaks, on view, mount or hover. [Source JSON](/r/marker.json)
+- [Terminal](/components/terminal): A self-playing terminal session that types commands behind a block caret and lands output a row at a time, at its final height from the first frame. [Source JSON](/r/terminal.json)
+- [Ticker](/components/ticker): A constant-speed marquee that eases to a stop on hover and focus, drags with momentum, and steps out at the edges. [Source JSON](/r/ticker.json)
+- [Segment display](/components/segment-display): A seven-segment SVG readout for numbers, a few letters and a live clock, with ghost segments and a stepped colon blink. [Source JSON](/r/segment-display.json)
+- [Split flap](/components/split-flap): A split-flap text display: square ink cells that step through a character set, staggered left to right, whenever the value changes. [Source JSON](/r/split-flap.json)
+- [Pixel object](/components/pixel-object): A projected pixel sphere, custom point cloud or mask, with rotation, flicker patterns, shape morphing and considerate motion controls. [Source JSON](/r/pixel-object.json)
+- [Pixel image](/components/pixel-image): An image that resolves from coarse colour blocks to the real picture when it enters view. [Source JSON](/r/pixel-image.json)
+- [Compare](/components/compare): A before-and-after comparison with a draggable, clickable and keyboard-controlled divider. [Source JSON](/r/compare.json)
+- [Pixel wave](/components/pixel-wave): An audio meter of square-cell bars for listening, speaking and recording states, driven by a microphone stream, a supplied level or a simulation. [Source JSON](/r/pixel-wave.json)
+- [Avatar](/components/avatar): A circular avatar with image loading, initials fallback, four control sizes and an overlapping group. [Source JSON](/r/avatar.json)
+- [QR code](/components/qr-code): A QR code rendered as one SVG shape, encoded in the component with no dependency, in the page's text colour. [Source JSON](/r/qr-code.json)
+- [Cut glass](/components/cut-glass): Any SVG shape as cut crystal, with real light bending through it into rainbows on the page. The light follows the mouse, in light and dark. [Source JSON](/r/cut-glass.json)
+- [Dot field](/components/dot-field): A canvas dot grid that swells, tints and springs away from the pointer, with a slow ambient wave. [Source JSON](/r/dot-field.json)
+- [Dither field](/components/dither-field): A canvas background that renders a slow, soft light field through an ordered-dither matrix as crisp one-bit pixels, with children on top. [Source JSON](/r/dither-field.json)
+- [Pixel trail](/components/pixel-trail): A wrapper with an invisible grid whose cells light up under the pointer and switch off in stepped pixels, leaving a short blocky trail. [Source JSON](/r/pixel-trail.json)
+- [Dissolve](/components/dissolve): A wrapper that reveals or hides any content through a 4×4 ordered-dither mask, on view, on mount or on command. [Source JSON](/r/dissolve.json)
+- [Magnetic](/components/magnetic): A wrapper that pulls its children a little way toward a nearby pointer on a spring, with a deeper parallax layer, and springs them home on leave. [Source JSON](/r/magnetic.json)
+- [Binary rain](/components/binary-rain): A decorative canvas background of stepped, falling binary columns with a brand-green head and an ordered fade, with content layered on top. [Source JSON](/r/binary-rain.json)
+- [Pixel burst](/components/pixel-burst): A wrapper that throws a stepped burst of square ink and green pixels from the click point, or on demand through a ref. [Source JSON](/r/pixel-burst.json)
+- [Spotlight Card](/components/spotlight-card): A surface card with a pointer-tracked border glow and radial wash, plus title and description helpers. [Source JSON](/r/spotlight-card.json)
+- [Tilt card](/components/tilt-card): A raised card that tilts in 3D under the mouse with an optional glare, and stays flat for touch and reduced motion. [Source JSON](/r/tilt-card.json)
+- [Theme toggle](/components/theme-toggle): A toggle button that switches light and dark themes, follows the system until chosen and remembers the choice. [Source JSON](/r/theme-toggle.json)
+- [Footer controls](/components/footer-controls): Compact system, light and dark theme controls with a link to a real app-owned plain-text page for agents. [Source JSON](/r/footer-controls.json)
+- [WLKR theme](/components/theme): The WLKR design tokens: neutral and brand primitives, semantic light and dark roles, and the control, type, space, radius, elevation, motion, layout and chart scales, with shadcn/ui aliases. [Source JSON](/r/theme.json)
+- [WLKR StyleX tokens](/components/stylex): The WLKR tokens as typed StyleX constants, and the layout styles an app may pass to a component. Components written with StyleX depend on it; the app needs the StyleX compiler. [Source JSON](/r/stylex.json)
+- [WLKR typography](/components/typography): Opt-in exact gallery typography and layout, with semantic legacy token bridges. [Source JSON](/r/typography.json)
+
+## Charts
+
+Charts have their own page, one tab per chart type, with live examples, their code, the install line, props and accessibility notes.
+
+- [Heat grid](/charts/heat-grid#charts): An activity grid of days by week, shaded in four ink steps with the busiest days in brand green. [Source JSON](/r/heat-grid.json)
+- [Bar Chart](/charts/bar#charts): A responsive bar chart, upright or sideways, with single or grouped series, a hover and keyboard readout and a table for screen readers. [Source JSON](/r/bar-chart.json)
+- [Chart Card](/charts/parts#chart-card): A chart surface with a title row, optional controls, a coordinated legend and a footnote. [Source JSON](/r/chart-card.json)
+- [Chart Legend](/charts/parts#chart-legend): A wrapping series key that coordinates emphasis with a line or bar chart in the same card and can filter it. [Source JSON](/r/chart-legend.json)
+- [Donut Chart](/charts/donut#charts): An SVG donut chart with a centre readout, a legend with values and percentages, and hover and keyboard focus per segment. [Source JSON](/r/donut-chart.json)
+- [Gauge](/charts/gauge#charts): A half-arc SVG meter with a mono value, a label, range ends, four tones and three sizes. [Source JSON](/r/gauge.json)
+- [Line Chart](/charts/line#charts): A responsive SVG time series with one value axis, a point readout and a data table. [Source JSON](/r/line-chart.json)
+- [Ranked Bars](/charts/ranked-bars#charts): An ordered list, sorted by value, with a native meter and a tabular readout for every row. [Source JSON](/r/ranked-bars.json)
+- [Ring meter](/charts/ring-meter#charts): A radial progress meter drawn as discrete SVG segments, with a green leading tick, stepped fill transitions and a mono value in the centre. [Source JSON](/r/ring-meter.json)
+- [Sparkline](/charts/sparkline#charts): A small inline SVG trend line with an optional soft area and pointer or keyboard scrubbing. [Source JSON](/r/sparkline.json)
+- [Stacked bar](/charts/stacked-bar#charts): A part-to-whole bar in the chart palette with a value and percentage legend. [Source JSON](/r/stacked-bar.json)
+
+## Blocks
+
+Blocks install a whole page or section and the components it uses. Each block has a live preview at three screen sizes, its files and an install command.
+
+- [Dashboard](/blocks/dashboard#dashboard): An app dashboard with navigation, search, open view tabs, metrics, charts, activity and a side panel, from desktop to phone. [Source JSON](/r/dashboard.json)
+- [Login](/blocks/login#login): A centred sign-in page: email and password fields with validation, a submit button with its loading state, a forgot password link and a link to sign up. [Source JSON](/r/login.json)
+- [Sidebar shell](/blocks/sidebar#sidebar-shell): An app frame to build in: a grouped sidebar that hides on wide screens and opens as a sheet on a phone, a header with breadcrumbs, search and the account, and an empty page ready to fill. [Source JSON](/r/sidebar-shell.json)
+- [Signup](/blocks/signup#signup): A centred create-account form: name, email, a password with its rules ticked off as you type, a confirmation, inline errors, a loading state and a link to sign in. [Source JSON](/r/signup.json)
+
+## Documentation
+
+- [Introduction](/docs)
+- [Foundations](/system)
+- [Changelog](/docs/changelog)
+- [For agents](/docs/agents)
+- [All components](/components)
+- [All blocks](/blocks)
+- [All charts](/charts)
+- [Installation and application adoption](/installation)
+- [Registry catalog](/registry.json)
+- [Semantic light/dark tokens](/components/theme)
+- [Typography and layout](/components/typography)
+- [Typeset](/typeset): tune long-form text on a live article and copy CSS for the typography item; the page address carries the settings.
+- [Create](/create): choose an accent, gray, chart colours, radius and fonts on a live canvas of system components and blocks, then copy a theme block of --wlkr-* overrides to paste after the theme item; the page address carries the settings.
+
+Each component has its own page at /components/<name> with a live preview, install command, usage, API and source. FooterControls receives a real app-owned agentHref; this text file is that destination here. It is plain documentation, with no external AI server or agent execution.
+
+## Pixel drawing
+
+[Pixels](/pixels) is the focused drawing page. It reuses the gallery mask editor, ink, centred resize/crop, undo/redo, explicit Share and transparent SVG/PNG exports. React code opens on request. Transform offers horizontal/vertical flips and clockwise 90-degree rotation, preserving ink and size with one-step undo/redo. Open grid reads a local UTF-8 dot/hash file up to 4 KiB, keeping ink and one-step undo. Invalid, cancelled or stale reads leave artwork intact. Download grid saves exact dots/hash rows with one final newline in a size-based .txt file accepted by the Pixels CLI; ink stays in links or an explicit --ink flag. New canonical links use /pixels?mask=<token>#pixels; existing root v1/v2 links remain supported. No artwork is saved to a backend or browser storage.
+
+[Pixels CLI source](https://github.com/wlkr-si/prism/blob/main/web/scripts/pixels.mjs): Node 24+ without dependency installation. Run node scripts/pixels.mjs --grid ./mask.txt or --mask <canonical-token>; --format url, json or svg. URL/JSON preserve theme-relative null ink. SVG is a flat regular grid requiring explicit ink, separate from browser snapshot exports. It uses the same canonical codec, makes no network requests, reads no credentials and writes only stdout. See the source README for file bounds and usage.
+
+## Contrast CLI
+
+[Contrast CLI instructions](https://github.com/wlkr-si/prism/blob/main/web/README.md#contrast-cli): Node 24+ with no dependency installation. Run node scripts/contrast.mjs <foreground> <background> [--json] [--suggest]. Two opaque six-digit colours use the unchanged browser helpers. JSON keeps exact ratios and explicit AA/AAA normal/large booleans; human display rounds ratios only. Optional AA text choices use bounded 5% RGB mixes toward black/white with a fixed background. No network, credentials or file input/output.
