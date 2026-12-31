@@ -222,7 +222,9 @@ fn Live.hear(mut l: wlkr_ui.Live, move e: wlkr_ui.Event, mut cmds: ui.Cmds<wlkr_
 fn band(win: wlkr_ui.Window, f: wlkr_ui.Frame, w: ui.Scene<wlkr_ui.Event>) -> Option<(f32, f32)> {
     let .Some(view) = w.rect_of(wlkr_ui.page_id(win, f.tab)) else { return .None }
     let panel = w.rect_of(ui.key("window").child("panel")) ?? view
-    .Some((std.num.max(view.y, panel.y + f.theme.native.header_h), view.y + view.h))
+    let foot = view.y + view.h
+    if win.notice is .Some(_) && w.rect_of(notice_id()) is .Some(n) { foot = std.num.min(foot, n.y) }
+    .Some((std.num.max(view.y, panel.y + f.theme.native.header_h), foot))
 }
 
 fn span(w: ui.Scene<wlkr_ui.Event>, id: ui.Id) -> Option<(f32, f32)> {
@@ -408,6 +410,7 @@ pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.Windo
     d.live.frame.meet(d.live.win, win)
     d.live.win = move win
     d.stale = false
+    d.drive.unpainted = true
     d.w.invalidate()
     d.tell_tab()
     if d.sh.is_open() {
@@ -532,7 +535,7 @@ pub fn Desk.turn<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.P
     if std.mem.take(mut d.live.shuts) { d.grant([.Close]) }
     for words in std.mem.take(mut d.live.frame.texts.leaving) { d.grant([.Copy(words.clone())]) }
     d.end_drag()
-    if !d.drive.aims() && !(d.aside && d.playing) {
+    if !d.drive.aims() && !d.drive.held_news && !(d.aside && d.playing) {
         for c in d.errands.hear(ui.WindowHost.now_ns(), d.clock()) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() }) }
     }
     d.hear_bar()
@@ -582,6 +585,7 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen,
         if !d.fit_wraps() && !laid { break drawn }
         fits = false
     }
+    d.drive.unpainted = false
     let active = d.w.wants_frame()
     if d.stay is .Once {
         if !d.unseen { let _ = d.sh.present_offscreen(mut d.w, kind, active) }

@@ -82,12 +82,15 @@ void wlkr_ui_hide(uint64_t host) {
         bool full = (window.styleMask & NSWindowStyleMaskFullScreen) != 0;
         hides = true;
         if (!full && !leaving) return hide_now(host);
-        if (!leaving) leaving = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidExitFullScreenNotification object:window queue:nil usingBlock:^(NSNotification *note) {
+        if (leaving) return;
+        leaving = [NSNotificationCenter.defaultCenter addObserverForName:nil object:window queue:nil usingBlock:^(NSNotification *note) {
+            bool left = [note.name isEqualToString:NSWindowDidExitFullScreenNotification];
+            if (!left && ![note.name isEqualToString:@"BloodUiWindowDidFailToExitFullScreenNotification"]) return;
             [NSNotificationCenter.defaultCenter removeObserver:leaving];
             leaving = nil;
-            if (hides) hide_now(host);
+            if (left && hides) hide_now(host);
         }];
-        if (full) [window toggleFullScreen:nil];
+        [window toggleFullScreen:nil];
     }
 }
 

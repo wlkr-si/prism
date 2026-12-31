@@ -62,6 +62,8 @@ pub struct Drive {
     fed: u64 = 0
     heeded: u64 = 0
     menu: bool = false
+    unpainted: bool = false
+    held_news: bool = false
 }
 
 @derive(Copy, Eq)
@@ -678,6 +680,7 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
         d.drive.now += FRAME_NS
         return .Frame(d.drive.now)
     }
+    if d.drive.since == 0 { d.drive.since = ui.WindowHost.now_ns() }
     if !waits && d.live.win.waiting && !(d.order.verb is .Open) && ui.WindowHost.now_ns() < d.drive.since + PATIENT_NS { return .Rest }
     if ended && d.drive.tries < MOST_TRIES && d.choose(.None) {
         d.drive.tries += 1
@@ -685,6 +688,11 @@ fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
         return .Rest
     }
     if ended { return if d.reads_menu() { .Rest } else { .Done } }
+    d.drive.held_news = d.drive.unpainted
+    if d.drive.unpainted {
+        d.drive.now += FRAME_NS
+        return .Frame(d.drive.now)
+    }
     let step = d.order.steps[d.drive.at].clone()
     d.drive.held = step is .Wait(_)
     try {
