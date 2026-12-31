@@ -35,13 +35,16 @@ pub fn grow(l: wlkr_ui.Live, p: wlkr_check.Plan, mut seen: Set<str>, mut out: Ve
     if parts.is_empty() { return }
     let tuned = p.steps.any({ s => s.starts_with("knob:") })
     if !seen.insert("${p.size} ${p.steps[0]} $tuned $place") { return }
+    let listed: Vec<wlkr_ui.Part> = if l.win.over is .Some(o) { o.parts.clone() } else if tab.page is .Some(page) { page.parts.clone() } else { [] }
     let hover: Vec<str> = []
     for s in parts {
+        let still = listed.any({ x => x.key == s.key && x.holds is .Reader { .. } | .Editor { locked: true, .. } })
         hover.push("move:${s.key}")
         hover.push("wait:40")
         match s.takes {
             .Nothing => {}
             .Press => out.push(more(p, ["press:${s.key}", "wait:40"]))
+            .Text | .Raw if still => out.push(more(p, ["press:${s.key}", "wait:40"]))
             .Text | .Raw => out.push(more(p, ["press:${s.key}", "type:Page jq", "wait:40"]))
         }
     }

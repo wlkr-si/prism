@@ -244,14 +244,14 @@ fn Guide.own() -> wlkr_ui.Guide {
         steps: [
             note("press:NAME", "Scroll to it if needed and click its centre. On a part that takes text, that puts the cursor there. NAME is a key or, for press, move and slide, the words on it.")
             note("key:CHORD", "Press keys, such as cmd+k, down, shift+tab, return, escape, cmd+2 or pagedown.")
-            note("type:TEXT", "Type into the focused field. A real line break in TEXT is the Return key.")
+            note("type:TEXT", "Type into the focused field. In an editor a real line break or tab in TEXT goes into the text. In a note, a one-line field and anywhere else they are the Return and Tab keys, so what follows a tab goes into the next part.")
             note("set:KEY=VALUE", "Change a setting by its row key.")
             note("wheel:POINTS", "Scroll the middle of the page. Positive goes down.")
             note("move:NAME", "Scroll to it if needed and rest the pointer on it.")
             note("size:WxH", "Resize the window.")
             note("system:light or system:dark", "Act as if macOS changed its appearance. Not with --live.")
             note("wait:MS", "Let time pass. As the last step it catches the screen midway.")
-            note("waitfor:WORDS", "Wait until those words are on screen, for 30 seconds at most. Capitals do not matter.")
+            note("waitfor:WORDS", "Wait until those words are on the page, scrolled into view or not, for 30 seconds at most. Each one has its own 30 seconds. Capitals do not matter. With a menu, search or sheet open it looks only in there.")
             note("slide:NAME=X,Y", "Press a part that can be dragged, move that many points right and down, and let go.")
             note("folder:PATH", "Answer the app when it asks for a folder. Without this step it hears that nobody chose one.")
         ]
@@ -277,7 +277,7 @@ fn Guide.own() -> wlkr_ui.Guide {
             refusal(3, "no_such_option", "That setting has no such option.")
             refusal(4, "covered", "Something lies over it.")
             refusal(4, "not_pressable", "It is on screen and does not take a press.")
-            refusal(4, "read_only", "That row only shows something.")
+            refusal(4, "read_only", "That row, page or locked editor takes no typing.")
             refusal(4, "not_seen", "The words waited for did not appear in time.")
             refusal(4, "not_asked", "The app has not asked for a folder.")
             refusal(4, "no_field", "No field is focused to type into.")
@@ -382,7 +382,13 @@ pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.
     match kind {
         "press" => .Press(move rest)
         "move" => .Move(move rest)
-        "type" => .Type(move rest)
+        "type" => {
+            for c in rest.chars() {
+                let ch: u32 = c
+                if (ch < 32 && ch != '\t' && ch != '\n' && ch != '\r') || ch == 127 || (ch >= 0xF700 && ch <= 0xF8FF) { fail wrong(2, "bad_value", "The text to type holds character number $ch, which nobody can type.") }
+            }
+            .Type(unix_lines(rest))
+        }
         "waitfor" => .See(move rest)
         "folder" => .Folder(move rest)
         "slide" => {
@@ -586,7 +592,34 @@ fn Desk.takes(d: wlkr_ui.Desk, id: ui.Id) -> wlkr_ui.Takes {
 
 fn Desk.sees(d: wlkr_ui.Desk, words: str) -> bool {
     let want = std.text.lower(words)
-    for n in d.screen() { if std.text.lower(n.text).contains(want) || std.text.lower(n.value).contains(want) { return true } }
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = d.w.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let open = d.open_layer()
+    for n in nodes {
+        if !open.is_none() && !within(d.w, ui.Id { bits: n.id }, open) { continue }
+        if std.text.lower(label_of(bytes, n.label_at, n.label_len)).contains(want) || std.text.lower(label_of(bytes, n.value_at, n.value_len)).contains(want) { return true }
+    }
+    false
+}
+
+priv fn Desk.open_layer(d: wlkr_ui.Desk) -> ui.Id {
+    let name = if d.live.frame.query is .Some(_) { "palette" } else if d.live.frame.menu is .Some(_) { "menu" } else if d.live.win.over is .Some(_) { "over" } else { return ui.NO_KEY }
+    ui.key("window").child(name)
+}
+
+priv fn Desk.writes_tabs(d: wlkr_ui.Desk) -> bool fails { wlkr_ui.Fault } {
+    let texts = d.live.frame.texts
+    for spots in [d.live.frame.over.clone(), d.live.frame.parts.clone()] {
+        for s in spots {
+            if s.id != d.w.focused() { continue }
+            if texts.reading(s.key) is .Some(_) { fail wrong(4, "read_only", "\"${s.key}\" is only for reading.") }
+            let .Some(i) = texts.sheet(s.key) else { return false }
+            if texts.sheets[i].sheet.locked { fail wrong(4, "read_only", "\"${s.key}\" is locked.") }
+            return !texts.sheets[i].sheet.grows
+        }
+    }
     false
 }
 
@@ -693,9 +726,15 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
         .Key { key, mods } => d.drive.inputs.push(.Key { key, mods })
         .Type(text) => {
             if d.w.field_route(d.w.focused()) is .None && !(d.takes(d.w.focused()) is .Raw) { fail wrong(4, "no_field", "No field is focused, so \"$text\" has nowhere to go. Press one first.") }
-            for c in text.chars() {
+            let tabs = d.writes_tabs()?
+            let cut = if tabs { text.len() } else { std.num.min(text.find("\n") ?? text.len(), text.find("\t") ?? text.len()) + 1 }
+            for c in text[0..std.num.min(cut, text.len())].chars() {
                 let ch: u32 = c
-                d.drive.inputs.push(.Key { key: if ch == 32 { .Space } else if ch == '\n' { .Enter } else { .Char { ch } } })
+                d.drive.inputs.push(.Key { key: if ch == 32 { .Space } else if ch == '\n' { .Enter } else if ch == '\t' && !tabs { .Tab } else { .Char { ch } } })
+            }
+            if cut < text.len() {
+                d.order.steps[d.drive.at] = .Type(text[cut..].clone())
+                return false
             }
         }
         .See(words) => {
@@ -704,7 +743,7 @@ fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.Wi
             d.drive.looking = !d.sees(words)
             if d.drive.looking && now > d.drive.since + LOOKING_NS {
                 d.drive.looking = false
-                fail wrong(4, "not_seen", "\"$words\" did not appear within ${LOOKING_NS / 1_000_000_000} seconds.")
+                fail wrong(4, "not_seen", "\"$words\" did not appear${if d.open_layer().is_none() { "" } else { " in what is open over the page" }} within ${LOOKING_NS / 1_000_000_000} seconds.")
             }
             return !d.drive.looking
         }

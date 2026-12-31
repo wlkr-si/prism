@@ -240,13 +240,15 @@ tools/demo shot out.png --size 1200x900 system:dark
 tools/demo status --json key:cmd+k type:theme         # what is going on
 tools/demo status set:appearance=dark press:login
 tools/demo shot chores.png press:tab.chores press:add type:"Water the plant" key:return
-tools/demo status --live waitfor:"9 times"            # until the words are on screen
+tools/demo status --live waitfor:"9 times"            # until the words are on the page
 tools/demo help                                       # every step, name and exit code
 ```
 
 `press:`, `move:` and `slide:` take a key or the words on the thing, such as `press:Save` or `move:"Add a chore"`. A key always wins. Capitals do not matter, all the words come before a start that ends with a whole word, and the window looks at the moment it takes the step. When several fit, the refusal is `several` and names their keys.
 
-`waitfor:WORDS` waits until those words are on screen, 30 seconds at most. `slide:NAME=X,Y` drags a part of an app's own page that many points. `folder:PATH` answers an app that asks for a folder.
+`type:` writes a line break or a tab into an editor. In a note, a one-line field and anywhere else they are the Return and Tab keys, and what follows goes wherever the focus then is. If that takes no text, the command is refused and names what was left. A locked editor refuses too.
+
+`waitfor:WORDS` waits until those words are on the page, scrolled into view or not. Each one has 30 seconds of its own, and the refusal names the words that did not come. With a menu, search or sheet open it looks only in there. `slide:NAME=X,Y` drags a part of an app's own page that many points. `folder:PATH` answers an app that asks for a folder.
 
 Only `open` opens a window. Everything else draws offscreen, starts fresh each time and saves nothing but the picture. With `--json`, stdout holds JSON alone. Words always go to stderr.
 

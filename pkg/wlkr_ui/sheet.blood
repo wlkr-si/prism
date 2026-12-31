@@ -597,7 +597,7 @@ pub fn Sheet.composing(s: wlkr_ui.Sheet) -> bool { s.mark is .Some(_) }
 
 fn typed_letter(key: ui.KeyIn, mods: ui.Mods) -> Option<str> {
     if mods.cmd || mods.ctrl || mods.opt { return .None }
-    if key is .Char(ch) && ch >= 32 && ch != 127 { .Some(std.text.from_scalar(ch)) } else { .None }
+    if key is .Char(ch) && (ch >= 32 || ch == '\t') && ch != 127 { .Some(std.text.from_scalar(ch)) } else { .None }
 }
 
 fn Sheet.lets_go(s: wlkr_ui.Sheet, mods: ui.Mods) -> bool { s.grows && !mods.shift && !mods.opt }
