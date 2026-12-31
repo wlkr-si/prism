@@ -1,11 +1,11 @@
 import type { ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
 import type { Picture, Scene } from "@/lib/prism/pictures"
-import { color, media, radius, space } from "../../registry/wlkr/tokens.stylex"
+import { color, focus, media, radius, space } from "../../registry/wlkr/tokens.stylex"
 
 const heights = { large: 520, art: 460, row: 250, gallery: 260, cell: 180 }
 
-const local = { icon: "80px", drawn: "136px", pull: "-28px" }
+const local = { icon: "80px", drawn: "136px", pull: "-28px", sheet: "60rem" }
 
 const styles = stylex.create({
   row: { display: "flex", flexWrap: "wrap", alignItems: "flex-start", columnGap: space[4], rowGap: space[10], margin: 0, padding: 0, listStyle: "none" },
@@ -17,6 +17,20 @@ const styles = stylex.create({
   day: { display: { default: "block", ":is(.dark *)": "none" } },
   night: { display: { default: "none", ":is(.dark *)": "block" } },
   always: { display: "block" },
+  sheets: { display: "grid", gap: space[10], maxWidth: local.sheet, marginBlockStart: space[8] },
+  pair: { gridTemplateColumns: { default: "minmax(0, 1fr) minmax(0, 1fr)", [media.sidebarDown]: "minmax(0, 1fr)" }, columnGap: space[4], maxWidth: "none" },
+  sheet: {
+    display: "block",
+    overflow: "hidden",
+    borderRadius: radius.sm,
+    outlineWidth: { default: null, ":focus-visible": focus.width },
+    outlineStyle: { default: null, ":focus-visible": "solid" },
+    outlineColor: { default: null, ":focus-visible": color.focusRing },
+    outlineOffset: { default: null, ":focus-visible": focus.offset },
+  },
+  crop: (wide: string, phone: string) => ({ aspectRatio: { default: wide, [media.railDown]: phone } }),
+  from: (wide: string, phone: string) => ({ marginBlockStart: { default: wide, [media.railDown]: phone } }),
+  whole: { display: "block", width: { default: "100%", [media.railDown]: "200%" }, maxWidth: "none", height: "auto" },
   icon: { display: "flex", alignItems: "center", gap: space[4] },
   window: { flexShrink: 0, width: local.icon, height: local.icon, overflow: "hidden" },
   drawn: { width: local.drawn, maxWidth: "none", margin: local.pull, borderRadius: 0, backgroundColor: "transparent" },
@@ -25,6 +39,14 @@ const styles = stylex.create({
 
 function Shot({ picture, shown, icon = false }: { picture: Picture; shown: keyof Pick<typeof styles, "day" | "night" | "always">; icon?: boolean }) {
   return <img src={picture.src} width={picture.width} height={picture.height} alt={picture.alt} loading="lazy" decoding="async" {...stylex.props(styles.picture, icon && styles.drawn, styles[shown])} />
+}
+
+export function Sheets({ sheets }: { sheets: Picture[] }) {
+  return <div {...stylex.props(styles.sheets, sheets.length === 2 && styles.pair)}>
+    {sheets.map(({ src, width, height, alt, sheet }) => <a key={src} href={src} {...stylex.props(styles.sheet, styles.crop(`${width} / ${sheet!.wide}`, `${width / 2} / ${sheet!.phone}`))}>
+      <img src={src} width={width} height={height} alt={alt} loading="lazy" decoding="async" {...stylex.props(styles.whole, styles.from(`${(-100 * sheet!.top) / width}%`, `${(-200 * sheet!.top) / width}%`))} />
+    </a>)}
+  </div>
 }
 
 export function Icon({ scene: { day, night }, children }: { scene: Scene; children: ReactNode }) {

@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react"
 import * as stylex from "@stylexjs/stylex"
 import type { Block } from "@/components/docs/markdown"
 import { CopyText } from "@/components/prism/copy"
-import { Icon, Scenes } from "@/components/prism/pictures"
+import { Icon, Scenes, Sheets } from "@/components/prism/pictures"
 import { rich } from "@/components/prism/rich"
 import { Ramp, ramp } from "@/components/prism/specimens"
 import type { Section } from "@/lib/prism/outline"
@@ -36,14 +36,16 @@ const styles = stylex.create({
   numbers: { listStyle: "decimal" },
   gallery: { display: "grid", gap: space[10], margin: 0, padding: 0, listStyle: "none" },
   pre: {
-    position: "relative",
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "start",
     borderRadius: radius.xl,
     backgroundColor: color.surfaceSunken,
   },
   lines: {
     margin: 0,
     padding: space[5],
-    paddingInlineEnd: space[12],
+    paddingInlineEnd: space[2],
     overflowX: "auto",
     fontFamily: font.mono,
     fontSize: text.sm,
@@ -54,7 +56,7 @@ const styles = stylex.create({
     outlineStyle: { default: null, ":focus-visible": "solid" },
     outlineColor: { default: null, ":focus-visible": color.focusRing },
   },
-  copy: { position: "absolute", top: space[2], insetInlineEnd: space[2], borderRadius: radius.md, backgroundColor: color.surfaceSunken },
+  copy: { padding: space[2] },
   table: { display: { default: "table", [media.sidebarDown]: "block" }, width: "100%", borderCollapse: "collapse", fontSize: { default: text.md, [media.sidebarDown]: text.lg }, lineHeight: local.close },
   head: { display: { default: "table-header-group", [media.sidebarDown]: "none" } },
   body: { display: { default: "table-row-group", [media.sidebarDown]: "grid" }, gap: space[8] },
@@ -90,6 +92,10 @@ function gapFor(index: number) {
 function Paragraph({ source, name, index }: { source: string; name: string; index: number }) {
   const scenes = scenesIn(source, name)
   if (!scenes.length) return <p {...stylex.props(styles.text, styles.measure, gapFor(index))}>{rich(source)}</p>
+  if (scenes.every(({ day }) => day.sheet)) return <div {...stylex.props(gapFor(index))}>
+    <p {...stylex.props(styles.text, styles.measure)}>{rich(source)}</p>
+    <Sheets sheets={scenes.map(({ day }) => day)} />
+  </div>
   if (source.startsWith("[")) return <div {...stylex.props(gapFor(index))}>
     <Scenes scenes={scenes} size="large" />
     <p {...stylex.props(styles.caption, styles.measure)}>{rich(source)}</p>

@@ -87,12 +87,19 @@ const sizes: Record<string, [width: number, height: number]> = {
   "ways/sunlight-night.jpg": [1600, 1000],
 }
 
+const sheets: Record<string, Crop> = {
+  "sheets/day.jpg": { top: 14, wide: 1000, phone: 1000 },
+  "sheets/night.jpg": { top: 0, wide: 1000, phone: 1000 },
+  "sheets/ours.jpg": { top: 0, wide: 836, phone: 484 },
+}
+
 const own: Record<string, [width: number, height: number]> = {
   "/prism/window-light.png": [1720, 1320],
   "/prism/window-dark.png": [1720, 1320],
 }
 
-export type Picture = { src: string; width: number; height: number; alt: string }
+type Crop = { top: number; wide: number; phone: number }
+export type Picture = { src: string; width: number; height: number; alt: string; sheet?: Crop }
 export type Scene = { day: Picture; night?: Picture }
 
 export function pictureAt(url: string, alt: string): Picture | undefined {
@@ -104,7 +111,7 @@ export function pictureAt(url: string, alt: string): Picture | undefined {
   const file = url.slice(BOARD.length + 1).replace(/^(light\/.+)\.png$/, "$1.webp")
   if (!sizes[file]) throw new Error(`lib/prism/pictures.ts has no size for ${url}.`)
   const [width, height] = sizes[file]
-  return { src: `${BOARD}/${file}`, width, height, alt }
+  return { src: `${BOARD}/${file}`, width, height, alt, sheet: sheets[file] }
 }
 
 const links = /\[([^\]]+)\]\(([^)\s]+)\)/g
@@ -114,11 +121,10 @@ const isNight = /^(night|dark|by night)$/i
 export function scenesIn(text: string, name: string): Scene[] {
   const scenes: Scene[] = []
   for (const [, label, url] of text.matchAll(links)) {
-    const sheet = url.includes("/sheets/")
     const picture = pictureAt(url, isDay.test(label) || isNight.test(label) ? `${name}, by ${isDay.test(label) ? "day" : "night"}` : label)
     if (!picture) continue
     const last = scenes.at(-1)
-    if (!sheet && isNight.test(label) && last && !last.night) last.night = picture
+    if (!picture.sheet && isNight.test(label) && last && !last.night) last.night = picture
     else scenes.push({ day: picture })
   }
   return scenes
