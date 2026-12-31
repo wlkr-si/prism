@@ -1,0 +1,109 @@
+namespace prism_check
+
+const SHADES: u64 = 255
+const QUARTERS: u64 = 4
+
+fn hair() -> f32 { 1.0 / QUARTERS.to_f32() }
+
+priv fn faintest() -> f32 { 1.0 / SHADES.to_f32() }
+
+@derive(Copy)
+pub struct Shape {
+    pub node: u32
+    pub at: ui.Rect
+    pub clip: ui.Rect
+    pub radii: [f32; 4]
+    pub layer: u32
+    pub ring: bool
+    pub clips: bool
+}
+
+priv fn tone(base: Option<ui.Color>, hover: Option<ui.Color>, press: Option<ui.Color>, state: u8) -> Option<ui.Color> {
+    if (state & (ui.engine.PRESS | ui.engine.FOCUS)) != 0u8 && press is .Some(c) { return .Some(c) }
+    if state != 0u8 && hover is .Some(c) { return .Some(c) }
+    base
+}
+
+priv fn visible(ink: Option<ui.Color>) -> bool { if ink is .Some(c) { c.a > faintest() } else { false } }
+
+priv fn filled(st: ui.Style, button: bool, state: u8) -> bool {
+    if st.gradient is .Some(g) && (g.from.a > faintest() || g.to.a > faintest()) { return true }
+    match tone(st.bg, st.hover_bg, st.pressed_bg, state) {
+        .Some(c) => c.a > faintest()
+        .None => button
+    }
+}
+
+priv fn edged(st: ui.Style, state: u8) -> bool { st.border_w > 0.0 && visible(tone(st.border, st.hover_border, st.pressed_border, state)) }
+
+priv fn layer_of(w: ui.Scene<prism.Event>, i: u64) -> u32 {
+    loop (at: u32 = i.to_u32()) {
+        if w.slab.v.decl.style_of(at.to_u64()).overlay { break at + 1 }
+        let up = w.slab.v.decl.parent[at.to_u64()]
+        if up == ui.NO_NODE { break 0 }
+        continue(up)
+    }
+}
+
+priv fn pictured(w: ui.Scene<prism.Event>, i: u64) -> bool {
+    for image in w.slab.v.decl.images { if image.node.to_u64() == i { return true } }
+    false
+}
+
+pub fn settled(w: ui.Scene<prism.Event>) -> bool {
+    let n = w.slab.v.decl.len()
+    if n == 0 || w.slab.shown.id.len() < n { return false }
+    for i in 0..n { if w.slab.shown.id[i] != w.slab.v.decl.id[i] { return false } }
+    true
+}
+
+pub fn shapes(w: ui.Scene<prism.Event>) -> Vec<prism_check.Shape> {
+    let out: Vec<prism_check.Shape> = []
+    let n = w.slab.v.decl.len()
+    let only: Vec<bool> = []
+    for i in 0..n {
+        let kind = w.slab.v.decl.kind[i]
+        if kind is .Text | .Spacer | .Icon | .Surface(_) { continue }
+        if w.slab.shown.alpha[i] <= faintest() || pictured(w, i) { continue }
+        let at = w.slab.shown.presented[i]
+        if at.w < hair() || at.h < hair() { continue }
+        let st = w.slab.shown.style[i]
+        let state = if w.focus_visible() { w.slab.shown.state[i] } else { w.slab.shown.state[i] & (255u8 ^ ui.engine.FOCUS) }
+        let radii = ui.engine.resolve_corner_radii(st, at)
+        let half = std.num.min(at.w, at.h) / 2.0
+        for k in 0..4u64 { radii[k] = std.num.min(radii[k], half) }
+        let fill = filled(st, kind is .Button, state)
+        let edge = edged(st, state)
+        let clips = st.clip_children && radii[0] + radii[1] + radii[2] + radii[3] > 0.0
+        if !fill && !edge && !clips { continue }
+        only.push(!fill && !edge)
+        out.push(prism_check.Shape {
+            node: i.to_u32()
+            at
+            clip: w.slab.shown.clip[i]
+            radii
+            layer: layer_of(w, i)
+            ring: edge && !fill
+            clips
+        })
+    }
+    let marks: Vec<prism_check.Shape> = []
+    for x in w.slab.v.decl.paints {
+        let i = x.node.to_u64()
+        let fill = x.mark.fill.a > faintest()
+        if w.slab.shown.alpha[i] <= faintest() || (!fill && !(x.mark.border_w > 0.0 && x.mark.border_color.a > faintest())) { continue }
+        let base = w.slab.shown.presented[i]
+        let at = x.mark.at.offset(base.x, base.y)
+        if at.w < hair() || at.h < hair() { continue }
+        let round = std.num.min(x.mark.radius, std.num.min(at.w, at.h) / 2.0)
+        marks.push(prism_check.Shape {
+            node: x.node, at, clip: w.slab.shown.clip[i], radii: [round, round, round, round], layer: layer_of(w, i), ring: !fill, clips: false
+        })
+    }
+    let kept: Vec<prism_check.Shape> = []
+    for i in 0..out.len() {
+        if !only[i] || (i + 1 < out.len() && out[i + 1].node < w.slab.v.decl.end[out[i].node.to_u64()]) { kept.push(out[i]) }
+    }
+    for m in marks { kept.push(m) }
+    kept
+}

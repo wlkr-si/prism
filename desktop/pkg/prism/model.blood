@@ -1,0 +1,204 @@
+namespace prism
+
+pub struct Window {
+    pub name: str
+    pub version: str
+    pub icon: str
+    pub appearance: prism.Appearance = .System
+    pub tabs: Vec<prism.Tab>
+    pub size: prism.Size = prism.Size.usual()
+    pub aside: Option<prism.Aside> = .None
+    pub notice: Option<prism.Notice> = .None
+    pub over: Option<prism.Over> = .None
+    pub shortcuts: Vec<prism.Shortcut> = []
+    pub waiting: bool = false
+    pub lives_on: bool = false
+    pub figure: Option<prism.MenuFigure> = .None
+    pub door: str = ""
+    pub env: Vec<str> = []
+}
+
+pub struct Tab {
+    pub key: str
+    pub label: str
+    pub icon: str
+    pub sections: Vec<prism.Section> = []
+    pub page: Option<prism.Page> = .None
+    pub aside: Option<prism.Aside> = .None
+}
+
+pub struct Section {
+    pub title: str = ""
+    pub rows: Vec<prism.Row>
+}
+
+pub struct Row {
+    pub key: str
+    pub label: str
+    pub detail: str = ""
+    pub also: str = ""
+    pub control: prism.Control
+}
+
+pub enum Control {
+    Switch { on: bool }
+    Choice { at: str, of: Vec<prism.Item> }
+    Picker { at: str, of: Vec<prism.Item> }
+    Field { text: str, hint: str }
+    Keys { text: str }
+}
+
+pub struct Item {
+    pub key: str
+    pub label: str
+}
+
+pub struct Page {
+    pub parts: Vec<prism.Part>
+    pub wide: bool = false
+    pub fills: bool = false
+}
+
+pub struct Part {
+    pub key: str
+    pub label: str = ""
+    pub also: str = ""
+    pub group: str = ""
+    pub chosen: bool = false
+    pub document: str = ""
+    pub holds: prism.Holds = .Nothing
+}
+
+pub enum Holds {
+    Nothing
+    Editor { text: str, hint: str, locked: bool, grows: bool }
+    Reader { text: str }
+    Number { at: i64, least: i64, most: i64 }
+    Choice { at: str, of: Vec<prism.Item> }
+}
+
+pub struct Over {
+    pub key: str
+    pub label: str
+    pub under: str = ""
+    pub w: f32 = 0.0
+    pub parts: Vec<prism.Part>
+    pub first: str = ""
+}
+
+pub struct Notice {
+    pub text: str
+    pub actions: Vec<prism.Item> = []
+}
+
+pub struct Aside {
+    pub text: str
+    pub mood: Option<prism.Mood> = .None
+}
+
+pub struct MenuFigure {
+    pub picture: str
+    pub tip: str
+    pub menu: Vec<prism.MenuLine> = []
+}
+
+@derive(std.Json, Eq)
+pub struct MenuLine {
+    pub key: str
+    pub label: str = ""
+    pub ready: bool = false
+}
+
+@derive(Copy, Eq, Show)
+pub enum Mood { Calm, Busy, Overloaded, On, Off }
+
+@derive(Copy, Eq)
+pub struct Size {
+    pub w: f32
+    pub h: f32
+    pub min_w: f32
+    pub min_h: f32
+}
+
+pub struct Shortcut {
+    pub key: str
+    pub label: str
+    pub on: ui.KeyIn
+    pub mods: ui.Mods
+}
+
+@derive(Eq, Show)
+pub enum Value {
+    On(bool)
+    Pick(str)
+    Text(str)
+    Count(i64)
+    Pressed
+    Drag(prism.Drag)
+    Input(prism.Input)
+    Closed
+    Tab(str)
+    News(prism.News)
+    Life(prism.Life)
+    Menu
+}
+
+@derive(Copy, Eq, Show)
+pub enum Life { Shown, Hidden, Focused, Left }
+
+@derive(Copy, Eq, Show)
+pub enum Phase { Start, Move, End, Cancel }
+
+@derive(Copy, Eq, Show)
+pub struct Drag {
+    pub phase: prism.Phase
+    pub x: f32
+    pub y: f32
+    pub dx: f32
+    pub dy: f32
+    pub w: f32
+    pub h: f32
+}
+
+@derive(Eq, Show)
+pub struct Input {
+    pub kind: ui.InputKind
+    pub mods: ui.Mods
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+    pub at_ns: u64
+}
+
+@derive(Eq, Show)
+pub enum News {
+    Reply(str)
+    Ended { code: i64, out: str, err: str }
+    Due
+    Chosen(Option<str>)
+    Away
+    Late
+}
+
+pub enum Wish {
+    Send { tag: str, path: str, line: str, within_ms: u64 }
+    Run { tag: str, program: str, args: Vec<str>, within_ms: u64, stays: bool = false }
+    Wake { tag: str, after_ms: u64 }
+    Folder { tag: str }
+    Focus(str)
+    Reveal(str)
+    Tab(str)
+    Top
+    Back
+    Copy(str)
+    Open(str)
+    Show
+    Close
+    Quit
+}
+
+pub struct Change {
+    pub key: str
+    pub value: prism.Value
+}

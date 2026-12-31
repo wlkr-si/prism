@@ -1,0 +1,155 @@
+namespace prism
+
+pub struct Trend {
+    pub label: str
+    pub says: str = ""
+    pub points: Vec<Option<f32>>
+    pub floor: f32 = 0.0
+    pub top: f32 = 1.0
+}
+
+pub struct Figure {
+    pub key: str
+    pub label: str
+    pub value: str
+    pub note: str = ""
+    pub trend: Option<prism.Trend> = .None
+}
+
+@derive(Copy)
+struct Trend.Plot {
+    w: f32
+    h: f32
+    left: f32
+    edge: f32
+}
+
+const STROKES: u64 = 200
+
+priv fn Trend.value(x: prism.Trend, i: u64) -> Option<f32> {
+    if i >= x.points.len() { return .None }
+    let .Some(n) = x.points[i] else { return .None }
+    if std.f32.is_finite(n) { .Some(n) } else { .None }
+}
+
+priv fn Trend.spot(x: prism.Trend, g: prism.Trend.Plot, i: u64) -> Option<ui.canvas.Pt> {
+    let n = x.value(i)?
+    if !std.f32.is_finite(x.top - x.floor) { return .None }
+    let last = std.num.max(x.points.len(), 2) - 1
+    let share = if x.top > x.floor { std.num.clamp((n - x.floor) / (x.top - x.floor), 0.0, 1.0) } else { 1.0 / 2.0 }
+    let across = if x.points.len() == 1 { 1.0 } else { i.to_f32() / last.to_f32() }
+    .Some(ui.canvas.Pt.new(g.left + across * (g.w - g.left - g.edge), g.edge + (1.0 - share) * (g.h - 2.0 * g.edge)))
+}
+
+priv fn Trend.foot(x: prism.Trend, g: prism.Trend.Plot, i: u64) -> f32 {
+    let low: f32 = 0.0
+    for n in i.saturating_sub(1)..i + 2 { if x.spot(g, n) is .Some(q) { low = std.num.max(low, q.y) } }
+    low
+}
+
+priv fn Trend.slopes(x: prism.Trend, g: prism.Trend.Plot, hair: f32, wash: ui.Color) -> Vec<ui.engine.TriInst> {
+    let out: Vec<ui.engine.TriInst> = []
+    for i in 1..x.points.len() {
+        let .Some(a) = x.spot(g, i - 1) else { continue }
+        let .Some(b) = x.spot(g, i) else { continue }
+        let low = x.foot(g, i) + hair
+        out.push(ui.engine.tri_inst(a.x, a.y, b.x, b.y, a.x, low, wash, wash, wash, 1.0, ui.engine.NO_CLIP, 0))
+        out.push(ui.engine.tri_inst(b.x, b.y, b.x, low, a.x, low, wash, wash, wash, 1.0, ui.engine.NO_CLIP, 0))
+    }
+    out
+}
+
+priv fn Trend.seams(x: prism.Trend, g: prism.Trend.Plot, hair: f32) -> Vec<ui.Rect> {
+    let out: Vec<ui.Rect> = []
+    for i in 1..x.points.len() {
+        let .Some(a) = x.spot(g, i - 1) else { continue }
+        let .Some(b) = x.spot(g, i) else { continue }
+        let top = x.foot(g, i)
+        out.push(ui.Rect.new(a.x, top, b.x - a.x + (if x.value(i + 1) is .Some(_) { hair } else { 0.0 }), g.h - top))
+    }
+    out
+}
+
+pub fn trend(p: prism.Pen, key: str, x: prism.Trend, mut v: ui.View<prism.Event>) {
+    let t = p.theme
+    let s = t.prism
+    let round = s.chart_point_size + 2.0 * s.chart_ring_width
+    let g = Trend.Plot { w: p.room.w, h: t.native.trend_h, left: s.chart_line_width / 2.0, edge: round / 2.0 }
+    let wash = wash(p.under, s.content_primary.with_alpha(t.native.trend_alpha))
+    v.stack(key, ui.Box.fixed(g.w, g.h)) { mut v =>
+        for r in x.seams(g, s.control_border) { let _ = v.paint_rect(ui.PaintRect { at: r, fill: wash }) }
+        v.tris(x.slopes(g, s.control_border, wash))
+        let from: u64 = 0
+        while from < x.points.len() {
+            let past = std.num.min(from + STROKES, x.points.len())
+            v.canvas_static("line.$from", ui.Size.new(g.w, g.h)) { mut c =>
+                let stroke = ui.canvas.StrokeStyle { width: s.chart_line_width, ink: s.content_primary, caps: ui.CAP_ROUND }
+                for i in from..past {
+                    let .Some(b) = x.spot(g, i) else { continue }
+                    let before: Option<ui.canvas.Pt> = if i > 0 { x.spot(g, i - 1) } else { .None }
+                    if before is .Some(a) { c.line(a, b, stroke) } else if x.value(i + 1) is .None {
+                        c.line(ui.canvas.Pt.new(b.x - g.left, b.y), ui.canvas.Pt.new(b.x + g.left, b.y), stroke)
+                    }
+                }
+            }
+            v.decorative()
+            from = past
+        }
+        let last = x.points.len()
+        while last > 0 && x.value(last - 1) is .None { last -= 1 }
+        if last > 0 && x.spot(g, last - 1) is .Some(q) {
+            v.col("latest", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: q.x - g.edge, top: q.y - g.edge, right: 0.0, bottom: 0.0 } }) { mut v =>
+                let ring = v.style(ui.Style { bg: .Some(p.under), corners: .Circle, pad: ui.Insets.all(s.chart_ring_width) })
+                v.col("ring", ui.Box.fixed(round, round).with_style(ring)) { mut v =>
+                    let point = v.style(ui.Style { bg: .Some(s.content_primary), corners: .Circle })
+                    v.rect("point", ui.Box.fixed(s.chart_point_size, s.chart_point_size).with_style(point))
+                }
+            }
+            v.decorative()
+        }
+    }
+    v.describe_image(x.label)
+    v.describe(0, x.says)
+}
+
+pub fn meter(p: prism.Pen, key: str, label: str, share: f32, mut v: ui.View<prism.Event>) {
+    let s = p.theme.prism
+    let part = std.num.clamp(if std.f32.is_finite(share) { share } else { 0.0 }, 0.0, 1.0)
+    let track = v.style(ui.Style { bg: .Some(wash(p.under, s.fill_secondary)), corners: .Capsule })
+    v.row(key, ui.Box.fixed(p.room.w, s.space_1).with_style(track)) { mut v =>
+        if part > 0.0 {
+            let full = v.style(ui.Style { bg: .Some(s.action_primary), corners: .Capsule })
+            v.rect("part", ui.Box.fixed(std.num.max(part * p.room.w, s.space_1), s.space_1).with_style(full))
+        }
+    }
+    v.describe_image(label)
+    v.describe(0, "${(part * PERCENT.to_f32()).round().to_i64()}%")
+}
+
+const PERCENT: u64 = 100
+
+pub fn figure(p: prism.Pen, x: prism.Figure, mut v: ui.View<prism.Event>) {
+    let t = p.theme
+    let s = t.prism
+    let value = if x.value.is_empty() { "–" } else { x.value.clone() }
+    v.col(x.key, ui.Box { w: .Fixed { pt: p.room.w }, gap: s.space_0_5 }) { mut v =>
+        line(p, "name", x.label, words(REGULAR, s.text_sm, t.soft(p.under)), mut v)
+        v.decorative()
+        v.row("reading", ui.Box { align: .Baseline, gap: s.space_2 }) { mut v =>
+            let wide = std.num.min(std.f32.ceil(v.measure_text(value, font(BIG_FIGURES, s.text_2xl))) + s.control_border, p.room.w)
+            let ink = v.style(ui.Style { font: font(BIG_FIGURES, s.text_2xl), color: .Some(s.content_primary) })
+            v.text_box("value", value, .Fixed { pt: wide }, .Hug, ink)
+            v.decorative()
+            if !x.note.is_empty() && p.room.w - wide > s.space_10 {
+                line(p, "note", x.note, ui.Style { font: font(REGULAR, s.text_sm), color: .Some(t.soft(p.under)) }, mut v)
+                v.decorative()
+            }
+        }
+        if x.trend is .Some(drawn) {
+            v.spacer("gap", .Fill, .Fixed { pt: s.space_1 })
+            trend(p, "${x.key}.trend", drawn, mut v)
+        }
+    }
+    v.describe_label(x.label)
+    v.describe(0, if x.note.is_empty() { value } else { "$value, ${x.note}" })
+}

@@ -1,0 +1,2 @@
+#!/bin/bash
+PRISM_DEMO=corners exec "$(dirname "$0")/demo" "${@:-check}"

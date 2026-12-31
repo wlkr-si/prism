@@ -1,0 +1,253 @@
+namespace prism_check
+
+@derive(std.Json)
+pub struct Share {
+    pub report: prism_check.Report
+    pub nestings: Vec<str>
+}
+
+@derive(std.Json)
+pub struct Report {
+    pub ok: bool
+    pub states: u64
+    pub frames: u64
+    pub nestings: u64
+    pub skipped: u64
+    pub corners: Vec<prism_check.Broken>
+    pub unnamed: Vec<prism_check.Unnamed>
+    pub undrawn: Vec<prism_check.Unnamed>
+    pub clashes: Vec<prism_check.Unnamed>
+    pub failed: Vec<str>
+}
+
+struct Found {
+    frames: u64 = 0
+    skipped: u64 = 0
+    nestings: Set<str>
+    corners: Map<str, prism_check.Broken>
+    unnamed: Map<str, prism_check.Unnamed>
+    undrawn: Map<str, prism_check.Unnamed>
+    clashes: Map<str, prism_check.Unnamed>
+    grown: Set<str>
+    failed: Vec<str> = []
+}
+
+fn Found.none() -> prism_check.Found { Found { nestings: Set.new(), corners: Map.new(), unnamed: Map.new(), undrawn: Map.new(), clashes: Map.new(), grown: Set.new() } }
+
+priv fn command(p: prism_check.Plan, steps: u64) -> str {
+    let out = if p.size.is_empty() { "shot out.png" } else { "shot out.png --size ${p.size}" }
+    for i in 0..std.num.min(steps, p.steps.len()) {
+        let s = p.steps[i]
+        out.push(if s.contains(" ") { " '$s'" } else { " $s" })
+    }
+    out
+}
+
+priv fn watch(desk: prism.Desk, p: prism_check.Plan, mut found: Found) {
+    if desk.stale || !settled(desk.w) { return }
+    found.frames += 1
+    let names = Names.read(desk.live)
+    let steps = command(p, desk.drive.at)
+    corners(shapes(desk.w), names, desk.w, steps, mut found.nestings, mut found.corners)
+    presses(desk.w, desk.live, names, steps, mut found.unnamed)
+    undrawn(desk.live, steps, mut found.undrawn)
+    clashes(desk.live, steps, mut found.clashes)
+}
+
+priv fn skips(desk: prism.Desk, p: prism_check.Plan) -> bool {
+    let .Some(f) = desk.fault.clone() else { return false }
+    f.code == "not_pressable" && desk.drive.at > 0 && p.steps[desk.drive.at - 1].starts_with("aim:")
+}
+
+priv fn round(mut desk: prism.Desk, mut p: prism_check.Plan) {
+    let ring: u64 = 0
+    for s in prism.stops(desk.live.win, desk.live.frame) { if s.tabs { ring += 1 } }
+    for _i in 0..=ring {
+        desk.order.steps.push(.Key { key: .Tab, mods: ui.Mods {} })
+        p.steps.push("key:tab")
+    }
+    p.round = false
+    desk.running = true
+}
+
+priv fn listed(all: Map<str, prism_check.Unnamed>) -> Vec<prism_check.Unnamed> {
+    let out: Vec<prism_check.Unnamed> = []
+    for key in all.keys_view() { if all.get_cloned(key) is .Some(u) { out.push(move u) } }
+    out
+}
+
+fn report(found: Found, states: u64) -> prism_check.Report {
+    let broken: Vec<prism_check.Broken> = []
+    for key in found.corners.keys_view() { if found.corners.get_cloned(key) is .Some(b) { broken.push(move b) } }
+    let unnamed = listed(found.unnamed)
+    let undrawn = listed(found.undrawn)
+    let clashes = listed(found.clashes)
+    prism_check.Report {
+        ok: broken.is_empty() && unnamed.is_empty() && undrawn.is_empty() && clashes.is_empty() && found.failed.is_empty()
+        states
+        frames: found.frames
+        nestings: found.nestings.len()
+        skipped: found.skipped
+        corners: move broken
+        unnamed: move unnamed
+        undrawn: move undrawn
+        clashes: move clashes
+        failed: found.failed.clone()
+    }
+}
+
+fn print(r: prism_check.Report, json: bool) needs { std.sys.Stdio } {
+    let out = ""
+    if json {
+        out.push(std.json.encode(r))
+        out.push("\n")
+    } else {
+        for b in r.corners { out.push("corner: ${b.said()}\n    ${b.steps}\n") }
+        for u in r.unnamed { out.push("no name: ${u.what} takes a press and is not in prism.stops.\n    ${u.steps}\n") }
+        for u in r.undrawn { out.push("not drawn: ${u.what} is in the description and nothing is drawn under that key.\n    ${u.steps}\n") }
+        for u in r.clashes { out.push("same name: ${u.what} is the name of two things. Give each its own.\n    ${u.steps}\n") }
+        for f in r.failed { out.push("failed: $f\n") }
+        out.push("${r.states} runs, ${r.frames} frames, ${r.nestings} corners inside corners: ${r.corners.len()} corners break the rule, ${r.unnamed.len()} presses have no name, ${r.undrawn.len()} names have nothing drawn, ${r.clashes.len()} names are given twice, ${r.failed.len()} runs failed, ${r.skipped} aims skipped\n")
+    }
+    std.sys.Stdio.write_out(std.bytes.of_str(out)) catch {
+        std.sys.IoError { .. } => std.sys.Stdio.eprintln("The answer could not be written to stdout.")
+    }
+}
+
+pub struct Walk {
+    pub desk: prism.Desk
+    knobs: prism_knobs.Knobs
+    plan: prism_check.Plan
+    plans: Vec<prism_check.Plan>
+    next: u64 = 0
+    before: u64 = 0
+    found: Found
+    json: bool
+    share: u64 = 0
+    refused: Option<u8> = .None
+}
+
+pub fn Walk.new(args: Vec<str>) -> prism_check.Walk needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Net, std.sys.Process, std.sys.Stdio } {
+    let first = prism_check.Plan { size: "", steps: [] }
+    let w = prism_check.Walk {
+        desk: prism.Desk.new(["status"], prism_knobs.tool())
+        knobs: prism_knobs.Knobs.new()
+        plan: first.clone()
+        plans: [move first]
+        found: Found.none()
+        json: args.contains("--json")
+    }
+    if args.contains("help") || args.contains("--help") {
+        std.sys.Stdio.eprintln("corners [--json] [--split]\n    --split shares the runs between processes, four at once. Use it when the app writes nothing they could fight over.\n    Draw every state of the window offscreen and check that corners nest, that everything pressable has a name and that every name is drawn, once.\n    Exit 0 all good, 1 something breaks the rule, 2 a wrong option.")
+        w.refused = .Some(0)
+        return move w
+    }
+    for arg in args {
+        if arg.starts_with(SHARE) { w.share = std.num.parse_u64(arg[SHARE.len()..]) ?? 0 } else if arg != "check" && arg != "--json" && arg != "--split" {
+            std.sys.Stdio.eprintln("corners does not take \"$arg\".")
+            w.refused = .Some(2)
+        }
+    }
+    if w.refused is .None && args.contains("--split") { w.refused = .Some(split(w.json)) }
+    move w
+}
+
+pub fn Walk.more(mut w: prism_check.Walk) -> bool needs { std.sys.Process } {
+    if w.refused.is_some() || w.next >= w.plans.len() { return false }
+    w.plan = w.plans[w.next].clone()
+    w.next += 1
+    let words: Vec<str> = ["status"]
+    if !w.plan.size.is_empty() {
+        words.push("--size")
+        words.push(w.plan.size.clone())
+    }
+    for s in w.plan.steps { words.push(s.clone()) }
+    w.desk = prism.Desk.new(words, prism_knobs.tool())
+    w.desk.tells = true
+    w.desk.unseen = true
+    w.knobs = prism_knobs.Knobs.new()
+    w.before = w.found.frames
+    true
+}
+
+pub fn Walk.play(mut w: prism_check.Walk, move fresh: Option<prism.Window>, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    let now = w.desk.drive.now
+    w.knobs.play_on(mut w.desk, move fresh, page)
+    if w.desk.drive.now != now { watch(w.desk, w.plan, mut w.found) }
+    if w.desk.running { return }
+    if skips(w.desk, w.plan) {
+        w.desk.fault = .None
+        w.desk.running = true
+        w.found.skipped += 1
+    } else if w.desk.fault is .None && w.plan.round { round(mut w.desk, mut w.plan) }
+}
+
+pub fn Walk.close(mut w: prism_check.Walk) needs { ui.WindowHost, prism.Mac, std.sys.Net } {
+    shared(w.desk.live.win, command(w.plan, w.plan.steps.len()), mut w.found.clashes)
+    if w.desk.fault is .Some(f) {
+        w.found.failed.push("${f.message} ${command(w.plan, w.desk.drive.at + 1)}")
+    } else if w.found.frames == w.before {
+        w.found.failed.push("No frame was read. ${command(w.plan, w.plan.steps.len())}")
+    } else if w.next == 1 {
+        for planned in shared_out(plans(w.desk.live.win), w.share) { w.plans.push(planned.clone()) }
+    } else { grow(w.desk.live, w.plan, mut w.found.grown, mut w.plans) }
+    w.desk.errands.close()
+    w.desk.sh.close()
+}
+
+pub fn Walk.finish(w: prism_check.Walk) -> u8 needs { std.sys.Stdio } {
+    if w.refused is .Some(exit) { return exit }
+    let r = report(w.found, w.plans.len() - 1)
+    if w.share > 0 {
+        let told = prism_check.Share { report: r.clone(), nestings: w.found.nestings.items() }
+        std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(told))) catch { std.sys.IoError { .. } => return 1 }
+    } else { print(r, w.json) }
+    if r.ok { 0 } else { 1 }
+}
+
+@inline
+pub fn main<S: std.Storable>(
+    fresh: || -> S from {},
+    describe: |S| -> prism.Window from {},
+    change: |mut S, move prism.Change| -> (),
+) -> u8 needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    let w = prism_check.Walk.new(std.os.args())
+    let app: Vec<S> = []
+    while w.more() {
+        app.clear()
+        app.push(fresh())
+        while w.desk.running {
+            for c in move w.desk.due() { if !(c.value is .Tab(_) | .Life(_) | .Menu) { change(mut app[0], move c) } }
+            let win: Option<prism.Window> = if w.desk.stale { .Some(describe(app[0])) } else { .None }
+            w.play(move win, |_p, mut _v| {})
+        }
+        w.close()
+    }
+    w.finish()
+}
+
+@inline
+pub fn run<S: std.Storable>(
+    fresh: || -> S from {},
+    describe: |S| -> prism.Window from {},
+    change: |mut S, move prism.Change, mut Vec<prism.Wish>| -> (),
+    draw: |S, prism.Pen, mut ui.View<prism.Event>| -> (),
+) -> u8 needs { ui.WindowHost, prism.Mac, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
+    let w = prism_check.Walk.new(std.os.args())
+    let app: Vec<S> = []
+    while w.more() {
+        app.clear()
+        app.push(fresh())
+        while w.desk.running {
+            for c in move w.desk.due() {
+                let wishes: Vec<prism.Wish> = []
+                change(mut app[0], move c, mut wishes)
+                w.desk.grant(move wishes)
+            }
+            let win: Option<prism.Window> = if w.desk.stale { .Some(describe(app[0])) } else { .None }
+            w.play(move win, |p, mut v| draw(app[0], p, mut v))
+        }
+        w.close()
+    }
+    w.finish()
+}

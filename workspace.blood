@@ -1,0 +1,4 @@
+Workspace {
+    toolchain: "0.0.28"
+    members: ["desktop/pkg/prism", "desktop/pkg/prism_knobs", "desktop/pkg/prism_check", "desktop/demo"]
+}

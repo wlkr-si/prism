@@ -1,0 +1,46 @@
+namespace prism_knobs
+
+pub struct Part {
+    pub name: str
+    pub id: ui.Id
+}
+
+pub fn parts(l: prism.Live) -> Vec<prism_knobs.Part> {
+    let out: Vec<prism_knobs.Part> = []
+    for s in prism.places(l.win, l.frame) { out.push(prism_knobs.Part { name: s.name.clone(), id: s.id }) }
+    let stops = prism.stops(l.win, l.frame)
+    for i in 0..stops.len() - l.frame.extra.len() { out.push(prism_knobs.Part { name: stops[i].name.clone(), id: stops[i].id }) }
+    out
+}
+
+pub fn uses(l: prism.Live, p: prism_knobs.Part, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> Vec<u64> {
+    let found = uses_all(l, [p.clone()], page)
+    found[0].clone()
+}
+
+pub fn uses_all(l: prism.Live, asked: Vec<prism_knobs.Part>, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> Vec<Vec<u64>> {
+    let stage = prism_knobs.Stage.new(l)
+    stage.study(l, asked, false, page)
+    let every = [i for i in 0..asked.len()]
+    let told: Vec<prism_knobs.Told> = []
+    let out: Vec<Vec<u64>> = [[] for _i in 0..asked.len()]
+    for at in 0..count() {
+        let pass: prism_knobs.Pass = if moves(l.frame.theme, at) { .Moving } else { .Every }
+        let left = every.clone()
+        for turn in 0..stage.most([at]) {
+            if left.is_empty() { break }
+            let changed = stage.changed([at], turn, left, pass, 0, stage.poses.len(), mut told, page)
+            for i in changed { out[i].push(at) }
+            left = [i for i in left if !changed.contains(i)]
+        }
+    }
+    out
+}
+
+pub fn uses_screen(l: prism.Live, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> Vec<u64> {
+    let s = Survey.new("", l, page)
+    while !s.work(std.u64.MAX, page) {}
+    s.used()
+}
+
+priv fn moves(t: prism.Theme, at: u64) -> bool { is_time(at) || worth(t, at) is .Curve(_) }

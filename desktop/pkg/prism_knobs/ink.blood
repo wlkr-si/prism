@@ -1,0 +1,61 @@
+namespace prism_knobs
+
+@derive(Copy, Eq)
+pub struct Ink {
+    pub l: f32
+    pub c: f32
+    pub h: f32
+    pub a: f32
+}
+
+const TURN: u64 = 360
+const PARTS: i64 = 10_000_000_000
+const HALVINGS: u64 = 14
+const TO_CONES: [i64; 9] = [4122214708, 5363325363, 514459929, 2119034982, 6806995451, 1073969566, 883024619, 2817188376, 6299787005]
+const TO_LAB: [i64; 9] = [2104542553, 7936177850, -40720468, 19779984951, -24285922050, 4505937099, 259040371, 7827717662, -8086757660]
+const FROM_LAB: [i64; 9] = [10000000000, 3963377774, 2158037573, 10000000000, -1055613458, -638541728, 10000000000, -894841775, -12914855480]
+const FROM_CONES: [i64; 9] = [40767416621, -33077115913, 2309699292, -12684380046, 26097574011, -3413193965, -41960863, -7034186147, 17076147010]
+
+priv fn mixed(m: [i64; 9], row: u64, x: f64, y: f64, z: f64) -> f64 {
+    (m[row * 3].to_f64() * x + m[row * 3 + 1].to_f64() * y + m[row * 3 + 2].to_f64() * z) / PARTS.to_f64()
+}
+
+priv fn through(m: [i64; 9], x: f64, y: f64, z: f64) -> (f64, f64, f64) { (mixed(m, 0, x, y, z), mixed(m, 1, x, y, z), mixed(m, 2, x, y, z)) }
+
+priv fn cube(x: f64) -> f64 { x * x * x }
+
+priv fn light_of(l: f32, c: f32, h: f32) -> (f64, f64, f64) {
+    let way = h.to_f64() / TURN.to_f64() * std.f64.TAU
+    let (x, y, z) = through(FROM_LAB, l.to_f64(), c.to_f64() * std.f64.cos(way), c.to_f64() * std.f64.sin(way))
+    through(FROM_CONES, cube(x), cube(y), cube(z))
+}
+
+priv fn holds(l: f32, c: f32, h: f32) -> bool {
+    let slack = 1.0 / (MILLIS * PERCENT).to_f64()
+    let (r, g, b) = light_of(l, c, h)
+    std.f64.min(r, std.f64.min(g, b)) >= -slack && std.f64.max(r, std.f64.max(g, b)) <= 1.0 + slack
+}
+
+pub fn most_chroma(l: f32, h: f32) -> f32 {
+    let from: f32 = 0.0
+    let to: f32 = 1.0 / 2.0
+    for _i in 0..HALVINGS {
+        let mid = (from + to) / 2.0
+        if holds(l, mid, h) { from = mid } else { to = mid }
+    }
+    from
+}
+
+pub fn Ink.of(c: ui.Color) -> prism_knobs.Ink {
+    let (x, y, z) = through(TO_CONES, c.r.to_f64(), c.g.to_f64(), c.b.to_f64())
+    let (l, a, b) = through(TO_LAB, std.f64.cbrt(x), std.f64.cbrt(y), std.f64.cbrt(z))
+    let chroma = std.f64.hypot(a, b).to_f32()
+    let grey = chroma < 1.0 / MILLIS.to_f32()
+    let way = (std.f64.atan2(b, a) / std.f64.TAU * TURN.to_f64()).to_f32()
+    prism_knobs.Ink { l: std.num.clamp(l.to_f32(), 0.0, 1.0), c: if grey { 0.0 } else { chroma }, h: if grey { 0.0 } else { std.f32.rem_euclid(way, TURN.to_f32()) }, a: c.a }
+}
+
+pub fn Ink.colour(i: prism_knobs.Ink) -> ui.Color {
+    let (r, g, b) = light_of(i.l, std.num.min(i.c, most_chroma(i.l, i.h)), i.h)
+    ui.Color.from_rgb(joined(r.to_f32(), g.to_f32(), b.to_f32()), i.a)
+}

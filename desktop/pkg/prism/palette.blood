@@ -1,0 +1,102 @@
+namespace prism
+
+priv fn card_id() -> ui.Id { ui.key("window").child("palette").child("place").child("card") }
+
+fn query_id() -> ui.Id { card_id().child("ask").child("query") }
+
+fn result_list() -> ui.Id { card_id().child("results") }
+
+fn result_id(i: u64) -> ui.Id { result_list().child("items").index(i) }
+
+fn palette(w: prism.Window, f: prism.Frame, mut v: ui.View<prism.Event>) {
+    let .Some(query) = f.query else { return }
+    let t = f.theme
+    let p = t.prism
+    let hits = results(w, query)
+    layer("palette", "Close search", t.scrim(), .Close, f, mut v) { mut v =>
+        v.key(.Enter, ui.Mods {}, .Land(f.aim))
+        v.key(.Tab, ui.Mods {}, .Aim(1))
+        v.key(.Tab, ui.Mods { shift: true }, .Aim(-1))
+        chords(w, mut v)
+        v.col("place", ui.Box { align: .Center, pad: ui.Insets { left: 0.0, top: t.native.palette_top, right: 0.0, bottom: 0.0 } }) { mut v =>
+            let sheet = v.style(card(t))
+            v.col("card", ui.Box { w: .Fixed { pt: t.native.palette_w }, style: sheet }) { mut v =>
+                ask(query, t, mut v)
+                let line = v.style(ui.Style { bg: .Some(wash(p.surface_overlay, p.border_subtle)) })
+                v.rect("edge", ui.Box { h: .Fixed { pt: p.control_border }, style: line })
+                v.decorative()
+                if hits.len() == 0 { nothing(query, w, t, mut v) } else { list(w, hits, f, mut v) }
+            }
+        }
+    }
+}
+
+priv fn ask(query: str, t: prism.Theme, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    let quiet = t.quiet(p.surface_overlay)
+    v.row("ask", ui.Box { h: .Fixed { pt: p.space_12 }, align: .Center, gap: p.control_gap_lg, pad: ui.Insets.xy(p.space_4, 0.0) }) { mut v =>
+        v.system_symbol("glass", "magnifyingglass", p.control_icon_md, p.control_icon_sm, 0, .Color { color: quiet })
+        v.decorative()
+        let clear: Option<ui.Color> = .Some(ui.Color.clear())
+        let style = v.style(ui.Style {
+            bg: clear
+            hover_bg: clear
+            pressed_bg: clear
+            pad: ui.Insets.zero()
+            font: font(MEDIUM, p.text_md)
+            color: .Some(if query.len() == 0 { quiet } else { p.content_primary })
+            caret_ink: .Some(p.focus_ring)
+        })
+        v.field("query", "Search", query, ui.FieldSpec { h: .Fixed { pt: p.control_h_md }, style }, |move typed| prism.Event.Query(typed))
+        v.on_key(.Up, ui.Mods {}, .Aim(-1))
+        v.on_key(.Down, ui.Mods {}, .Aim(1))
+    }
+}
+
+priv fn nothing(query: str, w: prism.Window, t: prism.Theme, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    v.row("nothing", ui.Box { h: .Fixed { pt: p.control_h_lg + 2.0 * p.space_1 }, align: .Center, pad: ui.Insets.xy(p.space_4, 0.0) }) { mut v =>
+        let style = v.style(words(REGULAR, p.text_md, t.soft(p.surface_overlay)))
+        let pages = w.tabs.any({ x => x.page.is_some() })
+        v.text_box("words", if pages { "Nothing matches “${query}”" } else { "No settings match “${query}”" }, .Fill, .Hug, style)
+        v.describe_live_polite()
+    }
+}
+
+priv fn list(w: prism.Window, hits: Vec<prism.Hit>, f: prism.Frame, mut v: ui.View<prism.Event>) {
+    let p = f.theme.prism
+    let shown = std.num.min(hits.len().to_f32(), f.theme.native.palette_rows)
+    v.scroll("results", ui.Box { h: .Fixed { pt: shown * p.control_h_lg + 2.0 * p.space_1 } }) { mut v =>
+        v.col("items", ui.Box { pad: ui.Insets.all(p.space_1) }) { mut v =>
+            for i in 0..hits.len() { result(w.tabs[hits[i].tab], hits[i], i, hits.len(), f, mut v) }
+        }
+    }
+}
+
+priv fn result(tab: prism.Tab, hit: prism.Hit, i: u64, count: u64, f: prism.Frame, mut v: ui.View<prism.Event>) {
+    let t = f.theme
+    let p = t.prism
+    let aimed = i == f.aim
+    let under = if aimed { wash(p.surface_overlay, p.fill_hover) } else { p.surface_overlay }
+    let style = v.style(ui.Style { bg: .Some(under), radius: nested(p.radius_lg, p.space_1, p.radius_md), pad: ui.Insets.xy(p.control_px_lg, 0.0) })
+    v.row_ix(i, ui.Box { h: .Fixed { pt: p.control_h_lg }, align: .Center, gap: p.control_gap_lg, style }) { mut v =>
+        v.on_click(.Land(i))
+        let said = hit.label(tab)
+        let name = match said { .None => tab.label.clone(), .Some(own) => "${own}, ${tab.label}" }
+        v.describe_label(name)
+        v.describe(if aimed { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "${i + 1} of ${count}")
+        let ink = if aimed { p.content_primary } else { t.soft(under) }
+        v.system_symbol("icon", tab.icon, p.control_icon_md, p.control_icon_sm, 0, .Color { color: ink })
+        v.decorative()
+        let label = v.style(words(MEDIUM, p.text_md, ink))
+        match said {
+            .None => v.text_box("label", tab.label, .Fill, .Hug, label)
+            .Some(own) => {
+                v.text_box("label", own, .Fill, .Hug, label)
+                let place = v.style(words(REGULAR, p.text_sm, t.quiet(under)))
+                v.text("tab", tab.label, place)
+            }
+        }
+    }
+    v.on_input_masked(ui.InputMask.of(.Move)) { move _ => if aimed { .Pass } else { .Send(.Over(i)) } }
+}

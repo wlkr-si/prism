@@ -1,0 +1,93 @@
+namespace prism
+
+priv fn plain(move key: str, move label: str, move control: prism.Control) -> prism.Row {
+    prism.Row { key: move key, label: move label, control: move control }
+}
+
+pub fn Row.switch(move key: str, move label: str, on: bool) -> prism.Row { plain(move key, move label, .Switch { on }) }
+
+pub fn Row.choice(move key: str, move label: str, at: str, move of: Vec<prism.Item>) -> prism.Row {
+    plain(move key, move label, .Choice { at: at.clone(), of: move of })
+}
+
+pub fn Row.picker(move key: str, move label: str, at: str, move of: Vec<prism.Item>) -> prism.Row {
+    plain(move key, move label, .Picker { at: at.clone(), of: move of })
+}
+
+pub fn Row.field(move key: str, move label: str, text: str) -> prism.Row {
+    plain(move key, move label, .Field { text: text.clone(), hint: "Not set" })
+}
+
+pub fn Row.keys(move key: str, move label: str, move text: str) -> prism.Row { plain(move key, move label, .Keys { text: move text }) }
+
+pub fn Row.with_detail(move r: prism.Row, move detail: str) -> prism.Row { prism.Row { detail: move detail, ..r } }
+
+pub fn Row.with_also(move r: prism.Row, move also: str) -> prism.Row { prism.Row { also: move also, ..r } }
+
+pub fn Row.with_hint(move r: prism.Row, move hint: str) -> prism.Row {
+    let text = if r.control is .Field { text, .. } { text.clone() } else { return move r }
+    prism.Row { control: .Field { text: move text, hint: move hint }, ..r }
+}
+
+pub fn Item.new(move key: str, move label: str) -> prism.Item { prism.Item { key: move key, label: move label } }
+
+pub fn Tab.own(move key: str, move label: str, move icon: str, move page: prism.Page) -> prism.Tab {
+    prism.Tab { key: move key, label: move label, icon: move icon, page: .Some(move page) }
+}
+
+pub fn Part.new(move key: str, move label: str) -> prism.Part { prism.Part { key: move key, label: move label } }
+
+pub fn Part.with_also(move p: prism.Part, move also: str) -> prism.Part { prism.Part { also: move also, ..p } }
+
+pub fn Part.in_group(move p: prism.Part, move group: str, chosen: bool) -> prism.Part { prism.Part { group: move group, chosen, ..p } }
+
+pub fn Part.editor(move key: str, move label: str, text: str) -> prism.Part {
+    prism.Part { key: move key, label: move label, holds: .Editor { text: text.clone(), hint: "", locked: false, grows: false } }
+}
+
+pub fn Part.note(move key: str, move label: str, text: str) -> prism.Part {
+    prism.Part { key: move key, label: move label, holds: .Editor { text: text.clone(), hint: "", locked: false, grows: true } }
+}
+
+pub fn Part.with_hint(move p: prism.Part, move hint: str) -> prism.Part {
+    let .Editor { text, locked, grows, .. } = p.holds else { return move p }
+    let holds: prism.Holds = .Editor { text: text.clone(), hint: move hint, locked, grows }
+    prism.Part { holds: move holds, ..p }
+}
+
+pub fn Part.locked(move p: prism.Part, on: bool) -> prism.Part {
+    let .Editor { text, hint, grows, .. } = p.holds else { return move p }
+    let holds: prism.Holds = .Editor { text: text.clone(), hint: hint.clone(), locked: on, grows }
+    prism.Part { holds: move holds, ..p }
+}
+
+pub fn Part.of_document(move p: prism.Part, move document: str) -> prism.Part { prism.Part { document: move document, ..p } }
+
+pub fn Part.reader(move key: str, move label: str, markdown: str) -> prism.Part {
+    prism.Part { key: move key, label: move label, holds: .Reader { text: markdown.clone() } }
+}
+
+pub fn Part.number(move key: str, move label: str, at: i64, least: i64, most: i64) -> prism.Part {
+    prism.Part { key: move key, label: move label, holds: .Number { at, least, most } }
+}
+
+pub fn Part.choice(move key: str, move label: str, at: str, move of: Vec<prism.Item>) -> prism.Part {
+    prism.Part { key: move key, label: move label, holds: .Choice { at: at.clone(), of: move of } }
+}
+
+pub fn Shortcut.cmd(move key: str, move label: str, ch: u32) -> prism.Shortcut {
+    prism.Shortcut { key: move key, label: move label, on: .Char { ch }, mods: ui.Mods { cmd: true } }
+}
+
+pub fn Size.usual() -> prism.Size {
+    let n = prism.Native {}
+    prism.Size { w: n.window_w, h: n.window_h, min_w: n.window_min_w, min_h: n.window_min_h }
+}
+
+pub fn Appearance.read(key: str) -> prism.Appearance {
+    match key {
+        "light" => .Light
+        "dark" => .Dark
+        _ => .System
+    }
+}

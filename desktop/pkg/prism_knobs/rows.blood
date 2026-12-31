@@ -1,0 +1,216 @@
+namespace prism_knobs
+
+const STRIPES: u64 = 16
+
+fn row_w(p: prism.Values) -> f32 { p.layout_panel_w - 2.0 * p.space_2 }
+
+priv fn ring(lit: bool, p: prism.Values, mut v: ui.View<prism.Event>) {
+    if !lit { return }
+    let style = v.style(ui.Style { radius: p.radius_md, border_w: p.focus_width, border: .Some(p.focus_ring) })
+    v.rect("ring", ui.Box { w: .Fill, h: .Fill, style })
+}
+
+priv fn keys(k: prism_knobs.Knobs, line: prism_knobs.Line, focus: bool, mut v: ui.View<prism.Event>) {
+    if !focus && k.panel.at != .Some(line) { return }
+    let word = line_key(k, line)
+    let shift = ui.Mods { shift: true }
+    v.on_key(.Up, ui.Mods {}, asks("go:-1"))
+    v.on_key(.Down, ui.Mods {}, asks("go:1"))
+    v.on_key(.Left, ui.Mods {}, asks("nudge:$word:-1"))
+    v.on_key(.Right, ui.Mods {}, asks("nudge:$word:1"))
+    v.on_key(.Left, shift, asks("nudge:$word:-10"))
+    v.on_key(.Right, shift, asks("nudge:$word:10"))
+    if k.held.is_some() { v.on_key(.Escape, ui.Mods {}, asks("pull:$word:cancel")) }
+}
+
+fn family_row(k: prism_knobs.Knobs, l: prism.Live, t: prism.Theme, head: u64, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    let key = line_key(k, .Head(head))
+    let id = v.scope_id().child(key)
+    let open = !k.panel.shut.contains(head)
+    let title = k.panel.title(head)
+    let awake = prism.glow(mut v, t, "${key}.awake", v.is_hovered(id))
+    let bg = prism.washed(t.rail(), p.fill_hover, awake)
+    let under = if awake == 0.0 { t.rail() } else { bg }
+    let style = v.style(ui.Style { bg: .Some(bg), radius: p.radius_md })
+    v.stack(key, ui.Box { h: .Fixed { pt: p.control_h_md }, style }) { mut v =>
+        v.on_click(asks("open:$key"))
+        v.describe_label(title)
+        v.describe(if open { ui.EXPANDED } else { 0 }, if open { "" } else { "folded" })
+        keys(k, .Head(head), l.frame.focus == id, mut v)
+        v.row("words", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: p.space_2, pad: ui.Insets.xy(p.space_2, 0.0) }) { mut v =>
+            let words = v.style(prism.words(prism.SEMIBOLD, p.text_sm, p.content_primary))
+            v.text_box("title", title, .Fill, .Hug, words)
+            v.decorative()
+            let ink = if open { ui.Color.mix_srgb(t.rail(), t.quiet(under), awake) } else { t.quiet(under) }
+            v.system_symbol("fold", if open { "chevron.down" } else { "chevron.right" }, p.control_icon_md, p.space_2_5, 2, .Color { color: ink })
+            v.decorative()
+        }
+        ring(l.frame.focus == id, p, mut v)
+    }
+}
+
+priv fn pulled(word: str, e: ui.DragEvent, inset: f32, slop: f32) -> str {
+    let wide = std.num.max(e.rect.w - 2.0 * inset, slop)
+    let still = e.dx.abs() < slop
+    match e.kind {
+        .Start => "pull:$word:start"
+        .Move => if still { "pull:$word:rest" } else { "pull:$word:move:${e.dx / wide}" }
+        .End => "pull:$word:end:${e.dx / wide}:${std.num.clamp((e.x - e.rect.x - inset) / wide, 0.0, 1.0)}"
+        .Cancel => "pull:$word:cancel"
+    }
+}
+
+fn dial_row(k: prism_knobs.Knobs, l: prism.Live, t: prism.Theme, d: prism_knobs.Dial, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    let dark = t.dark
+    let key = k.word(d)
+    let id = v.scope_id().child(key)
+    let now = k.read(dark, d.at)
+    let shade = now is .Colour(_) && d.part > 0
+    let whole = d.part == 0
+    let curve = now is .Curve(_) && whole
+    let held = k.held is .Some(h) && h.dial == d
+    let lit = l.frame.focus == id
+    let open = whole && k.panel.spread == .Some(d.at)
+    let awake = prism.glow(mut v, t, "${key}.awake", held || (k.held.is_none() && v.is_hovered(id)))
+    let span = k.span(dark, d)
+    let share = if k.held is .Some(h) && held { h.seen } else { span.share(k.value(dark, d)) }
+    let pace = motion.Spring { duration: if held { 0.0 } else { p.duration_fast }, bounce: 0.0 }
+    let slid = v.spring("${key}.at", share, motion.Token { enter: pace, exit: pace })
+    let at = if held { share } else { slid }
+    let style = v.style(ui.Style { bg: .Some(prism.washed(t.rail(), p.fill_subtle, if shade { 0.0 } else { awake })), radius: p.radius_md })
+    v.stack(key, ui.Box { h: .Fixed { pt: if shade { p.space_10 } else { p.control_h_md } }, style }) { mut v =>
+        let inset = if shade { p.space_2 } else { 0.0 }
+        let opens = whole && !(now is .Number(_))
+        if !whole || opens { v.on_click(asks("open:$key")) }
+        if !curve { v.on_drag(|e| .Some(asks(pulled(key, e, inset, if opens { p.space_1 } else { p.space_0_5 })))) }
+        v.on_right_click(asks("knob:${name(d.at)}=was"))
+        let was = k.was(dark, d.at)
+        let changed = whole && now != was
+        let told = k.told(dark, d)
+        v.describe_label(if whole { spelled(d.at) } else { "${spelled(d.at)} ${part_word(now, d.part)}" })
+        if !curve { v.describe_range(k.value(dark, d), span.from, span.to, true, true) }
+        v.describe(if open { ui.EXPANDED } else { 0 }, if changed { "$told, was ${said(d.at, was)}" } else { told })
+        keys(k, .Dial(d), lit, mut v)
+        if shade { shade_face(k, t, d, told, at, awake, mut v) } else { number_face(t, d, now, told, at, awake, held, changed, mut v) }
+        ring(lit, p, mut v)
+    }
+}
+
+priv fn number_face(t: prism.Theme, d: prism_knobs.Dial, now: prism.Worth, told: str, at: f32, awake: f32, held: bool, changed: bool, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    let wide = row_w(p)
+    let whole = d.part == 0
+    let bare = now is .Number(_) || !whole
+    let curve = now is .Curve(_) && whole
+    let rest = if bare { prism.wash(t.rail(), if t.dark { p.fill_hover } else { p.fill_subtle }) } else { t.rail() }
+    let full = prism.wash(rest, if t.dark { p.fill_active } else { p.fill_hover })
+    let fill = ui.Color.mix_srgb(rest, if held { prism.wash(full, p.fill_hover) } else { full }, awake)
+    let name = if whole { spelled(d.at) } else { part_word(now, d.part) }
+    let face = prism.font(prism.REGULAR, p.text_sm)
+    if !curve && (bare || awake > 0.0) {
+        let body = v.style(ui.Style { bg: .Some(fill), radius: p.radius_md })
+        v.rect("fill", ui.Box { w: .Fixed { pt: at * wide }, h: .Fill, style: body })
+        v.decorative()
+    }
+    if !curve && awake > 0.0 {
+        let left = std.num.clamp(at * wide - p.space_1 - p.space_0_5, p.space_1, wide - p.space_1 - p.space_0_5)
+        let from = p.space_2 + v.measure_text(name, face) + p.space_1 + (if changed { p.space_1_5 + p.space_1 } else { 0.0 })
+        let end = wide - p.space_2 - v.measure_text(told, face) - p.space_1 - (if bare { 0.0 } else { p.control_icon_md + p.space_2 })
+        let strong = if left < from || left > end { p.disabled_opacity / 2.0 } else { 1.0 }
+        v.col("handle.place", ui.Box { w: .Fill, h: .Fill, justify: .Center, pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.decorative()
+            let grip = v.style(ui.Style { bg: .Some(ui.Color.mix_srgb(fill, p.content_primary, awake * strong)), corners: .Capsule })
+            v.rect("handle", ui.Box.fixed(p.space_0_5, p.space_4).with_style(grip))
+        }
+    }
+    if changed {
+        let after = p.space_2 + v.measure_text(name, face) + p.space_1_5
+        v.col("dot.place", ui.Box { w: .Fill, h: .Fill, justify: .Center, pad: ui.Insets { left: after, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            v.decorative()
+            let dot = v.style(ui.Style { bg: .Some(p.focus_ring), corners: .Circle })
+            v.rect("dot", ui.Box.fixed(p.space_1, p.space_1).with_style(dot))
+        }
+    }
+    v.row("words", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: p.space_2, pad: ui.Insets.xy(p.space_2, 0.0) }) { mut v =>
+        let soft = v.style(prism.words(prism.REGULAR, p.text_sm, ui.Color.mix_srgb(t.soft(fill), p.content_primary, awake)))
+        v.text_box("name", name, .Fill, .Hug, soft)
+        v.decorative()
+        let strong = v.style(prism.words(prism.REGULAR, p.text_sm, p.content_primary))
+        v.text("value", told, strong)
+        v.decorative()
+        if whole { sample(t, now, mut v) }
+    }
+}
+
+priv fn sample(t: prism.Theme, now: prism.Worth, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    let side = p.control_icon_md
+    match now {
+        .Number(_) => {}
+        .Colour(c) => {
+            let gap = std.num.max(p.space_2, (p.control_h_md - side) / 2.0)
+            let chip = v.style(ui.Style { bg: .Some(prism.wash(t.rail(), c)), radius: prism.nested(p.radius_md, gap, p.radius_sm), border_w: p.control_border, border: .Some(prism.wash(prism.wash(t.rail(), c), p.border_subtle)) })
+            v.rect("swatch", ui.Box.fixed(side, side).with_style(chip))
+            v.decorative()
+        }
+        .Curve(e) => {
+            let c = corners_of(.Curve(e))
+            let ink = p.content_primary
+            let low = side - p.space_0_5
+            let tall = side - 2.0 * p.space_0_5
+            v.canvas_static("curve", ui.Size.new(side, side)) { mut g =>
+                let spot = [ui.canvas.Pt.new(p.space_0_5, low), ui.canvas.Pt.new(p.space_0_5 + c[0] * tall, low - c[1] * tall), ui.canvas.Pt.new(p.space_0_5 + c[2] * tall, low - c[3] * tall), ui.canvas.Pt.new(low, p.space_0_5)]
+                g.cubic_bezier(spot[0], spot[1], spot[2], spot[3], ui.canvas.StrokeStyle.plain(ink))
+            }
+            v.decorative()
+        }
+    }
+}
+
+priv fn shade_at(i: prism_knobs.Ink, part: u64, span: prism_knobs.Span, share: f32, t: prism.Theme) -> ui.Color {
+    let next = i.with(part, span.from + share * (span.to - span.from))
+    prism.wash(t.rail(), next.colour())
+}
+
+priv fn shade_face(k: prism_knobs.Knobs, t: prism.Theme, d: prism_knobs.Dial, told: str, at: f32, awake: f32, mut v: ui.View<prism.Event>) {
+    let p = t.prism
+    let wide = row_w(p) - 2.0 * p.space_2
+    let i = k.ink_of(t.dark, d.at)
+    let span = k.span(t.dark, d)
+    v.col("face", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: p.space_2, top: p.space_0_5, right: p.space_2, bottom: 0.0 } }) { mut v =>
+        v.row("words", ui.Box { h: .Fixed { pt: p.space_5 }, align: .Center, gap: p.space_2 }) { mut v =>
+            let soft = v.style(prism.words(prism.REGULAR, p.text_xs, ui.Color.mix_srgb(t.soft(t.rail()), p.content_primary, awake)))
+            v.text_box("name", part_word(.Colour(i.colour()), d.part), .Fill, .Hug, soft)
+            v.decorative()
+            let strong = v.style(prism.words(prism.REGULAR, p.text_xs, p.content_primary))
+            v.text("value", told, strong)
+            v.decorative()
+        }
+        v.stack("track", ui.Box { h: .Fixed { pt: p.space_4 } }) { mut v =>
+            v.col("place", ui.Box { w: .Fill, h: .Fill, justify: .Center }) { mut v =>
+                let round = v.style(ui.Style { radius: p.radius_sm, clip_children: true })
+                v.row("stripes", ui.Box { w: .Fill, h: .Fixed { pt: p.space_2 }, style: round }) { mut v =>
+                    v.decorative()
+                    let from = shade_at(i, d.part, span, 0.0, t)
+                    for n in 0..STRIPES {
+                        let to = shade_at(i, d.part, span, (n + 1).to_f32() / STRIPES.to_f32(), t)
+                        let style = v.style(ui.Style { gradient: .Some(ui.Gradient { from, to }) })
+                        v.col_ix(n, ui.Box { w: .Fixed { pt: wide / STRIPES.to_f32() }, h: .Fill, style }) { mut _v => }
+                        from = to
+                    }
+                }
+            }
+            let left = std.num.clamp(at * wide - p.space_1, -(p.space_0_5), wide - p.space_1 - p.space_0_5)
+            v.row("thumb.place", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: std.num.max(left, 0.0), top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.decorative()
+                let halo = v.style(ui.Style { bg: .Some(t.rail()), corners: .Capsule, pad: ui.Insets.all(p.space_0_5) })
+                v.row("halo", ui.Box { w: .Fixed { pt: p.space_2 }, h: .Fixed { pt: p.space_4 }, style: halo }) { mut v =>
+                    let grip = v.style(ui.Style { bg: .Some(p.content_primary), corners: .Capsule })
+                    v.rect("grip", ui.Box { w: .Fill, h: .Fill, style: grip })
+                }
+            }
+        }
+    }
+}

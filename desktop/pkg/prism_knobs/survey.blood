@@ -1,0 +1,70 @@
+namespace prism_knobs
+
+const SHARE: u64 = 12
+const PROBE: u64 = 10
+const CHUNK: u64 = 8
+
+pub struct Job {
+    pub group: Vec<u64>
+    pub turn: u64
+    pub pass: prism_knobs.Pass
+    pub from: u64 = 0
+}
+
+pub struct Survey {
+    pub screen: str
+    pub stage: prism_knobs.Stage
+    pub jobs: Vec<prism_knobs.Job>
+    pub found: Vec<bool>
+    pub told: Vec<prism_knobs.Told> = []
+    pub posed: bool = false
+}
+
+pub fn Survey.new(screen: str, l: prism.Live, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> prism_knobs.Survey {
+    let stage = prism_knobs.Stage.new(l)
+    stage.study(l, [prism_knobs.Part { name: "window", id: ui.key("window") }], true, page)
+    let jobs: Vec<prism_knobs.Job> = [prism_knobs.Job { group: [at], turn: 0, pass: .Rest } for at in 0..count() if !moves(l.frame.theme, at)]
+    prism_knobs.Survey { screen: screen.clone(), stage: move stage, jobs: move jobs, found: Vec.filled(count(), false) }
+}
+
+fn Survey.pose(mut s: prism_knobs.Survey) {
+    s.posed = true
+    let still: Vec<u64> = []
+    let timed: Vec<u64> = []
+    for at in 0..count() {
+        if moves(s.stage.theme, at) { timed.push(at) } else if !s.found[at] { still.push(at) }
+    }
+    for from in 0..(still.len() + SHARE - 1) / SHARE {
+        s.jobs.push(prism_knobs.Job { group: [still[i] for i in from * SHARE..std.num.min((from + 1) * SHARE, still.len())], turn: 0, pass: .Posed })
+    }
+    s.jobs.push(prism_knobs.Job { group: move timed, turn: 0, pass: .Moving })
+}
+
+pub fn Survey.used(s: prism_knobs.Survey) -> Vec<u64> { [at for at in 0..count() if s.found[at]] }
+
+pub fn Survey.work(mut s: prism_knobs.Survey, draws: u64, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> bool {
+    let from = s.stage.drawn
+    while s.stage.drawn - from < draws {
+        let .Some(job) = (try s.jobs.pop()).ok() else {
+            if s.posed { return true }
+            s.pose()
+            continue
+        }
+        let upto = job.from + CHUNK
+        let changed = s.stage.changed(job.group, job.turn, [0], job.pass, job.from, upto, mut s.told, page)
+        if changed.is_empty() {
+            if upto < s.stage.poses.len() {
+                s.jobs.push(prism_knobs.Job { group: job.group.clone(), turn: job.turn, pass: job.pass, from: upto })
+            } else if job.turn + 1 < s.stage.most(job.group) {
+                s.jobs.push(prism_knobs.Job { group: job.group.clone(), turn: job.turn + 1, pass: job.pass })
+            }
+        } else if job.group.len() == 1 {
+            s.found[job.group[0]] = true
+        } else {
+            let half = job.group.len() / 2
+            s.jobs.push(prism_knobs.Job { group: [job.group[i] for i in 0..half], turn: 0, pass: job.pass })
+            s.jobs.push(prism_knobs.Job { group: [job.group[i] for i in half..job.group.len()], turn: 0, pass: job.pass })
+        }
+    }
+    false
+}

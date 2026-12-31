@@ -1,0 +1,95 @@
+namespace prism
+
+const TURN: u64 = 13
+
+priv fn keys_of(parts: Vec<prism.Part>) -> Vec<str> { [p.key.clone() for p in parts] }
+
+priv fn takes(w: ui.Scene<prism.Event>, n: u64) -> prism.Takes {
+    let decl = w.slab.v.decl
+    for x in w.slab.v.fields { if x.id == decl.id[n] { return .Text } }
+    let types = ui.InputMask.of(.Key).with(.Text)
+    let presses = decl.msg[n].is_some()
+    for m in decl.marks {
+        if m.node.to_u64() != n { continue }
+        if (m.input_mask & types.bits()) != 0u16 { return .Raw }
+        if m.draggable || m.right_click.is_some() { presses = true }
+    }
+    if presses { .Press } else { .Nothing }
+}
+
+fn spots(w: ui.Scene<prism.Event>, root: ui.Id, keys: Vec<str>) -> Vec<prism.Named> {
+    let out: Vec<prism.Named> = [prism.Named { key: k.clone(), id: ui.NO_KEY, takes: .Nothing } for k in keys]
+    let decl = w.slab.v.decl
+    let .Some(from) = decl.find(root) else { return out }
+    let top = ui.Id.root()
+    let turned = std.u64.rotate_left(top.bits, TURN)
+    let wanted: Map<u64, u64> = Map.new()
+    for i in 0..keys.len() {
+        let own = turned ^ top.child(keys[i]).bits
+        if !wanted.contains(own) { wanted.insert(own, i) }
+    }
+    for n in from.to_u64() + 1..decl.end[from.to_u64()].to_u64() {
+        let up = decl.id[decl.parent[n].to_u64()]
+        let .Some(i) = wanted.lookup(std.u64.rotate_left(up.bits, TURN) ^ decl.id[n].bits) else { continue }
+        if !out[i].id.is_none() || up.child(keys[i]) != decl.id[n] { continue }
+        out[i].id = decl.id[n]
+        out[i].takes = takes(w, n)
+    }
+    for i in 0..out.len() {
+        if out[i].id.is_none() && spot_of(out, keys[i]) is .Some(first) { out[i] = move first }
+    }
+    out
+}
+
+fn Frame.find(mut f: prism.Frame, win: prism.Window, mut w: ui.Scene<prism.Event>) -> bool {
+    let was = f.held
+    f.held = w.focused()
+    f.parts = if win.tabs[f.tab].page is .Some(page) { spots(w, own_id(win, f.tab), keys_of(page.parts)) } else { [] }
+    f.over = if win.over is .Some(o) { spots(w, over_body(), keys_of(o.parts)) } else { [] }
+    let again = was != f.held && !f.texts.none()
+    let own = if win.over is .Some(_) { f.over } else { f.parts }
+    let down = ui.NO_KEY
+    for s in own { if s.id == w.pressed() { down = s.id } }
+    if down != f.pressed {
+        f.pressed = down
+        again = true
+    }
+    if win.over is .Some(_) && w.rect_of(over_body()) is .Some(r) && r.h != f.over_h {
+        f.over_h = r.h
+        return true
+    }
+    if win.notice is .Some(_) && w.rect_of(notice_id()) is .Some(r) && r.h != f.notice_h {
+        f.notice_h = r.h
+        again = true
+    }
+    if spot_of(f.parts, f.landed) is .Some(s) && w.rect_of(s.id) is .Some(r) && w.rect_of(own_id(win, f.tab)) is .Some(base) {
+        let at = ui.Rect.new(r.x - base.x, r.y - base.y, r.w, r.h)
+        if at != f.landed_at {
+            f.landed_at = at
+            again = true
+        }
+    }
+    if std.mem.take(mut f.leap) is .Some(to) {
+        let page = page_id(win, f.tab)
+        if w.scroll_range_of(page) is .Some(range) && w.eph.scroll_by(page, std.num.min(to, range.most) - w.scroll_of(page), range.most, w.now_ns) { again = true }
+    }
+    if std.mem.take(mut f.want) is .Some(want) && f.aim_at(win, want) { again = true }
+    again
+}
+
+priv fn Frame.aim_at(mut f: prism.Frame, win: prism.Window, want: prism.Want) -> bool {
+    let own = if win.over is .Some(_) { f.over } else { f.parts }
+    let id = match want {
+        .Part(key) => if spot_of(own, key) is .Some(s) { s.id } else { ui.NO_KEY }
+        .First => {
+            let first = if win.over is .Some(o) && spot_of(own, o.first) is .Some(s) { s.id } else { ui.NO_KEY }
+            for s in own { if first.is_none() && !(s.takes is .Nothing) { first = s.id } }
+            first
+        }
+    }
+    if id.is_none() { return false }
+    f.goal = id
+    f.near = id
+    f.ringless = !f.typed
+    true
+}

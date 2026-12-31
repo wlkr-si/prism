@@ -1,0 +1,249 @@
+namespace prism_check
+
+pub struct Plan {
+    pub size: str
+    pub steps: Vec<str>
+    pub round: bool = false
+}
+
+priv fn sizes(win: prism.Window) -> Vec<str> {
+    let s = win.size
+    [
+        "${s.min_w.to_u64()}x${s.min_h.to_u64()}"
+        "${s.w.to_u64()}x${s.h.to_u64()}"
+        "${std.num.max(s.min_w.to_u64(), 1200)}x${std.num.max(s.min_h.to_u64(), 900)}"
+    ]
+}
+
+priv fn more(p: prism_check.Plan, move then: Vec<str>) -> prism_check.Plan {
+    let out = prism_check.Plan { size: p.size.clone(), steps: p.steps.clone() }
+    for s in then { out.steps.push(s.clone()) }
+    out
+}
+
+pub fn grow(l: prism.Live, p: prism_check.Plan, mut seen: Set<str>, mut out: Vec<prism_check.Plan>) {
+    if p.steps.any({ s => s == "knobs:pick" }) || l.frame.query is .Some(_) || l.frame.menu is .Some(_) { return }
+    let tab = l.win.tabs[l.frame.tab]
+    let parts = [s.clone() for s in if l.win.over is .Some(_) { l.frame.over } else { l.frame.parts } if !s.id.is_none()]
+    let place = if l.win.over is .Some(o) { "over ${o.key}" } else { "tab ${tab.key}" }
+    if l.win.over is .None && l.win.notice is .Some(n) {
+        for a in n.actions {
+            place.push(" ${a.key}")
+            parts.push(prism.Named { key: a.key.clone(), id: ui.NO_KEY, takes: .Press })
+        }
+    }
+    if parts.is_empty() { return }
+    let tuned = p.steps.any({ s => s.starts_with("knob:") })
+    if !seen.insert("${p.size} ${p.steps[0]} $tuned $place") { return }
+    let listed: Vec<prism.Part> = if l.win.over is .Some(o) { o.parts.clone() } else if tab.page is .Some(page) { page.parts.clone() } else { [] }
+    let hover: Vec<str> = []
+    for s in parts {
+        let still = listed.any({ x => x.key == s.key && x.holds is .Reader { .. } | .Editor { locked: true, .. } })
+        hover.push("move:${s.key}")
+        hover.push("wait:40")
+        match s.takes {
+            .Nothing => {}
+            .Press => out.push(more(p, ["press:${s.key}", "wait:40"]))
+            .Text | .Raw if still => out.push(more(p, ["press:${s.key}", "wait:40"]))
+            .Text | .Raw => out.push(more(p, ["press:${s.key}", "type:Page jq", "wait:40"]))
+        }
+    }
+    out.push(more(p, move hover))
+    let tabbing = more(p, [])
+    tabbing.round = true
+    out.push(move tabbing)
+    if l.win.over is .Some(_) {
+        out.push(more(p, ["key:escape", "key:tab"]))
+        out.push(more(p, ["move:away", "press:away", "key:tab"]))
+    }
+}
+
+priv fn stops_of(win: prism.Window, tab: u64) -> Vec<prism.Stop> {
+    prism.stops(win, prism.Frame { theme: prism.Theme.of(false), tab })
+}
+
+priv fn plan(size: str, mode: str, first: Vec<str>, move then: Vec<str>) -> prism_check.Plan {
+    let steps: Vec<str> = ["system:$mode"]
+    for s in first { steps.push(s.clone()) }
+    for s in then { steps.push(s.clone()) }
+    prism_check.Plan { size: size.clone(), steps }
+}
+
+priv fn row_steps(r: prism.Row) -> Vec<str> {
+    let out: Vec<str> = []
+    let key = r.key
+    match r.control {
+        .Switch { .. } => {
+            out.push("press:$key")
+            out.push("wait:60")
+            out.push("press:$key")
+        }
+        .Choice { of, .. } => {
+            for item in of { out.push("press:$key.${item.key}") }
+            out.push("key:left")
+            out.push("key:right")
+        }
+        .Picker { of, .. } => {
+            out.push("press:$key")
+            for item in of { out.push("move:$key.${item.key}") }
+            for _i in 0..of.len() { out.push("key:down") }
+            for _i in 0..of.len() { out.push("key:up") }
+            out.push("key:escape")
+            out.push("press:$key")
+            out.push("move:away")
+            out.push("press:away")
+            out.push("key:tab")
+            out.push("press:$key")
+            if of.len() > 0 { out.push("press:$key.${of[of.len() - 1].key}") }
+        }
+        .Field { .. } => {
+            out.push("press:$key")
+            out.push("type:Page jq")
+            out.push("key:escape")
+        }
+        .Keys { .. } => {}
+    }
+    out
+}
+
+priv fn tab_plans(win: prism.Window, tab: u64, size: str, mode: str, mut out: Vec<prism_check.Plan>) {
+    let open: Vec<str> = ["press:tab.${win.tabs[tab].key}"]
+    if win.tabs[tab].page is .Some(_) { out.push(plan(size, mode, open, [])) }
+    let hover: Vec<str> = []
+    let focus: Vec<str> = []
+    for s in stops_of(win, tab) {
+        hover.push("move:${s.name}")
+        hover.push("wait:40")
+        if s.tabs { focus.push("key:tab") }
+    }
+    focus.push("key:tab")
+    out.push(plan(size, mode, open, move hover))
+    out.push(plan(size, mode, open, move focus))
+    out.push(plan(size, mode, open, ["wheel:200", "move:search", "wheel:100000", "move:search", "wheel:-100000"]))
+    for section in win.tabs[tab].sections {
+        for r in section.rows {
+            let then = row_steps(r)
+            if !then.is_empty() { out.push(plan(size, mode, open, move then)) }
+        }
+    }
+}
+
+priv fn found(win: prism.Window, query: str, step: str, most: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..std.num.min(prism.results(win, query).len(), most) { out.push("$step:result.${i + 1}") }
+    out
+}
+
+priv fn landing(win: prism.Window, label: str) -> Vec<str> {
+    let out: Vec<str> = ["type:$label"]
+    for s in found(win, label, "move", 1) { out.push(s.clone()) }
+    for s in ["key:return", "wait:200", "wait:2000"] { out.push(s.clone()) }
+    out
+}
+
+priv fn search_plans(win: prism.Window, size: str, mode: str, mut out: Vec<prism_check.Plan>) {
+    let open: Vec<str> = ["key:cmd+k"]
+    let rest = found(win, "", "move", 2)
+    for s in ["key:up", "key:up", "key:down", "key:down", "key:tab", "move:away", "press:away"] { rest.push(s.clone()) }
+    out.push(plan(size, mode, open, move rest))
+    out.push(plan(size, mode, open, ["type:zzzz", "key:escape"]))
+    for tab in win.tabs {
+        if tab.page is .Some(page) {
+            for x in page.parts {
+                if x.label.is_empty() { continue }
+                out.push(plan(size, mode, open, landing(win, x.label)))
+                break
+            }
+        }
+        if tab.sections.is_empty() || tab.sections[0].rows.is_empty() { continue }
+        out.push(plan(size, mode, open, landing(win, tab.sections[0].rows[0].label)))
+    }
+}
+
+priv fn curve() -> Option<str> {
+    let t = prism.Theme.of(false)
+    for at in 0..prism_knobs.count() { if prism_knobs.worth(t, at) is .Curve(_) { return .Some(prism_knobs.name(at)) } }
+    .None
+}
+
+priv fn aims(win: prism.Window, tab: u64) -> Vec<str> {
+    let f = prism.Frame { theme: prism.Theme.of(false), tab }
+    let out: Vec<str> = []
+    for s in prism.places(win, f) { out.push("aim:${s.name}") }
+    for s in prism.stops(win, f) { out.push("aim:${s.name}") }
+    if win.tabs[tab].page is .Some(page) { for x in page.parts { out.push("aim:${x.key}") } }
+    out
+}
+
+priv fn tuned() -> Vec<str> {
+    [
+        "knobs:open", "knob:radius_xs=1", "knob:radius_sm=5", "knob:radius_md=9", "knob:radius_lg=14", "knob:radius_xl=20"
+        "knob:space_0_5=3", "knob:space_1=6"
+    ]
+}
+
+priv fn knob_plans(win: prism.Window, size: str, mode: str, mut out: Vec<prism_check.Plan>) {
+    let open: Vec<str> = ["knobs:open"]
+    out.push(plan(size, mode, open, [
+        "move:knobs.pick", "move:knobs.filter", "move:knobs.space", "press:knobs.space", "press:knobs.space"
+        "move:knob.space_2", "hold:space_2=12", "key:escape", "drag:space_2=4", "move:knobs.undo", "press:knobs.undo"
+    ]))
+    let tabbing = plan(size, mode, open, [])
+    tabbing.round = true
+    out.push(move tabbing)
+    let bend = curve() ?? ""
+    out.push(plan(size, mode, open, [
+        "filter:surface_overlay", "press:knob.surface_overlay", "move:knob.surface_overlay.lightness"
+        "move:knob.surface_overlay.hue", "drag:surface_overlay.lightness=-6"
+    ]))
+    out.push(plan(size, mode, open, ["filter:$bend", "press:knob.$bend", "move:knob.$bend.x1", "drag:$bend.x1=8"]))
+    out.push(plan(size, mode, open, ["pick:page", "move:knobs.all", "press:knobs.all", "pick:search", "key:cmd+k", "move:away", "press:away"]))
+    for tab in 0..win.tabs.len() {
+        let then: Vec<str> = ["press:tab.${win.tabs[tab].key}", "knobs:pick"]
+        for a in aims(win, tab) { then.push(a.clone()) }
+        out.push(plan(size, mode, open, move then))
+    }
+    let picks: Vec<str> = ["key:cmd+k", "knobs:pick"]
+    picks.push("aim:search.card")
+    picks.push("aim:query")
+    for s in found(win, "", "aim", 1) { picks.push(s.clone()) }
+    picks.push("press:knobs.glass")
+    out.push(plan(size, mode, open, move picks))
+    for tab in 0..win.tabs.len() {
+        let first: Vec<str> = ["press:tab.${win.tabs[tab].key}"]
+        for s in tuned() { first.push(s.clone()) }
+        if win.tabs[tab].page is .Some(_) { out.push(plan(size, mode, first, [])) }
+        let press: Vec<str> = []
+        for section in win.tabs[tab].sections {
+            for r in section.rows {
+                if r.control is .Picker { of, .. } {
+                    press.push("press:${r.key}")
+                    for item in of { press.push("move:${r.key}.${item.key}") }
+                    press.push("key:escape")
+                    press.push("knobs:pick")
+                    press.push("aim:${r.key}")
+                    press.push("knobs:rest")
+                }
+                if r.control is .Choice { of, .. } { for item in of { press.push("press:${r.key}.${item.key}") } }
+                if r.control is .Switch { .. } || r.control is .Field { .. } { press.push("move:${r.key}") }
+            }
+        }
+        press.push("move:search")
+        press.push("key:cmd+k")
+        for s in found(win, "", "move", 1) { press.push(s.clone()) }
+        press.push("key:up")
+        out.push(plan(size, mode, first, move press))
+    }
+}
+
+pub fn plans(win: prism.Window) -> Vec<prism_check.Plan> {
+    let out: Vec<prism_check.Plan> = []
+    for size in sizes(win) {
+        for mode in ["light", "dark"] {
+            for tab in 0..win.tabs.len() { tab_plans(win, tab, size, mode, mut out) }
+            search_plans(win, size, mode, mut out)
+            knob_plans(win, size, mode, mut out)
+        }
+    }
+    out
+}

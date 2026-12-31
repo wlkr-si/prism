@@ -1,0 +1,278 @@
+namespace demo.bench
+
+pub struct State {
+    app: demo.State = demo.State {}
+    fill: str = "usual"
+    span: str = "day"
+    load: str = "asked"
+    cups: i64 = 3
+    first: str = ""
+    second: str = "Good with plants, bad with deadlines."
+    rule: str = RULE
+    title: str = "How to leave the house"
+    pressed: str = ""
+    locked: bool = false
+    open: bool = false
+    tier: str = "top"
+    remark: str = ""
+}
+
+const RULE: str = """
+# How to leave the house
+
+Check the kettle. Check it again.
+
+- Keys
+- The other keys
+- **Trousers**
+
+The `door` locks itself, which is why there is a second set of keys.
+"""
+
+const PAGE: str = """
+# The long way round
+
+Every map of the *garden* is wrong, and **this one** is wrong in a [new way](https://example.com/garden). It ~~was right~~ will be right by spring.
+
+## What to bring
+
+- A coat, with `pockets`
+- Something to say
+  - Something else to say, in case the first thing goes badly and there is a silence that has to be filled by somebody
+- [x] A torch
+- [ ] Batteries for the torch
+
+1. Open the gate.
+2. Close the gate.
+
+> Nobody is lost who has a sandwich.
+> They are only early.
+
+### What it costs
+
+| Thing | Price | Why |
+|---|---|---|
+| Gate | 40 | It squeaks, and the squeak is extra |
+| Map | Free | See above |
+
+```sh
+walk --slowly
+walk --back
+```
+
+---
+
+Ask at the [shed](https://example.com/shed) or write to <gate@example.com>.
+"""
+
+const LONG: str = "A line that goes on for much longer than anybody would expect a line to go on, with averyveryverylongunbreakablewordthatfitsnowhereatall in the middle of it"
+
+const HALF: u64 = 50
+const SWELL: u64 = 30
+const RIPPLE: u64 = 12
+const SLOW: u64 = 9
+
+fn State.long(s: State) -> bool { s.fill == "long" }
+
+fn State.none(s: State) -> bool { s.fill == "none" }
+
+fn State.words(s: State, usual: str) -> str { if s.none() { "" } else if s.long() { LONG } else { usual.clone() } }
+
+fn item(key: str, label: str) -> prism.Item { prism.Item.new(key.clone(), label.clone()) }
+
+fn State.parts(s: State) -> prism.Tab {
+    prism.Tab.own("parts", "Parts", "square.stack.3d.up", prism.Page { wide: true, parts: [
+        prism.Part.choice("fill", "What is in them", s.fill, [item("usual", "Usual"), item("long", "Long"), item("none", "Nothing")])
+        prism.Part.choice("span", "How far back", s.span, [item("hour", "1 hour"), item("day", "6 hours"), item("week", "24 hours")])
+        prism.Part.new("kettle", "Kettle")
+        prism.Part.new("naps", "Naps")
+        prism.Part.new("crumbs", "Crumbs")
+        prism.Part.new("quiet", "Quiet left")
+        prism.Part.number("cups", "Cups at once", s.cups, 1, 12)
+        prism.Part.choice("load", "When to mention it", s.load, [item("always", "Always"), item("asked", "When asked"), item("never", "Never")])
+        prism.Part.new("more", "More")
+        prism.Part.new("less", "Less")
+        prism.Part.new("copy-gate", "Where the gate is")
+        prism.Part.new("ask", "Ask the house")
+        prism.Part.note("blank", "First note", s.first).with_hint("Good for anything")
+        prism.Part.note("second", "Second note", s.words(s.second)).with_hint("Good for anything").locked(s.locked)
+        prism.Part.editor("rule", "The rule", s.words(s.rule)).with_hint("What to do, and when").locked(s.locked)
+        prism.Part.new("theirs", "Use theirs")
+        prism.Part.new("lock", "Lock")
+        prism.Part.reader("page", "The long way round", if s.none() { "" } else { PAGE })
+    ] })
+}
+
+fn State.write(s: State) -> prism.Tab {
+    prism.Tab.own("write", "Write", "square.and.pencil", prism.Page { fills: true, parts: [
+        prism.Part.new("title", "Title")
+        prism.Part.editor("words", "Text", s.words(s.rule)).with_hint("What to do, and when")
+        prism.Part.new("save", "Save")
+    ] })
+}
+
+pub fn describe(s: State) -> prism.Window {
+    let w = demo.describe(s.app)
+    w.tabs.push(s.parts())
+    w.tabs.push(s.write())
+    if s.open { w.over = .Some(prism.Over { key: "menu", label: "More", under: "more", parts: [
+        prism.Part.choice("tier", "Tier", s.tier, [item("top", "Top"), item("middle", "Middle"), item("low", "Low")])
+        prism.Part.note("remark", "Remark", s.remark).with_hint("Say something kind")
+        prism.Part.new("up", "Move up")
+        prism.Part.new("down", "Move down")
+    ] }) }
+    w
+}
+
+pub fn change(mut s: State, move c: prism.Change, mut out: Vec<prism.Wish>) {
+    match c.key {
+        "fill" => if c.value is .Pick(at) { s.fill = at.clone() }
+        "span" => if c.value is .Pick(at) { s.span = at.clone() }
+        "load" => if c.value is .Pick(at) { s.load = at.clone() }
+        "cups" => if c.value is .Count(n) { s.cups = n }
+        "blank" => if c.value is .Text(text) { s.first = text.clone() } else if c.value is .Pressed { s.first = s.first.trim() }
+        "second" => if c.value is .Text(text) { s.second = text.clone() }
+        "rule" | "words" => if c.value is .Text(text) { s.rule = text.clone() }
+        "title" => if c.value is .Text(text) { s.title = text.clone() }
+        "theirs" => s.rule = "Leave by the window.\n"
+        "lock" => s.locked = !s.locked
+        "page" => if c.value is .Pick(to) { out.push(.Open(to.clone())) }
+        "tier" => if c.value is .Pick(at) { s.tier = at.clone() }
+        "remark" => if c.value is .Text(text) { s.remark = text.clone() }
+        "more" => s.open = true
+        "menu" | "down" => s.open = false
+        "less" | "copy-gate" | "save" | "ask" => {}
+        _ => demo.change(mut s.app, move c, mut out)
+    }
+}
+
+fn State.wave(s: State, which: u64) -> Vec<Option<f32>> {
+    let out: Vec<Option<f32>> = []
+    if s.none() { return out }
+    let n: u64 = match s.span { "hour" => 12, "day" => 120, _ => 480 }
+    for i in 0..n {
+        let x = (i + which * 40).to_f32()
+        let y = (HALF.to_f32() + SWELL.to_f32() * std.f32.sin(x / SLOW.to_f32()) + RIPPLE.to_f32() * std.f32.sin(x / 2.0)) / (2.0 * HALF.to_f32())
+        let gone = (which == 1 && i > n / 3 && i < n / 2) || (which == 2 && (i < n / 6 || i == n / 6 + 2 || i > n * 9 / 10))
+        out.push(if gone { .None } else { .Some(y) })
+    }
+    out
+}
+
+fn State.figures(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
+    let q = p.theme.prism
+    let gap = q.space_6
+    let cols: u64 = if p.room.w >= q.layout_sidebar_w * 2.0 * 2.0 { 4 } else { 2 }
+    let pen = p.within(std.f32.floor((p.room.w - gap * (cols - 1).to_f32()) / cols.to_f32()))
+    let keys: [str; 4] = ["kettle", "naps", "crumbs", "quiet"]
+    let labels: [str; 4] = ["Kettle", "Naps", "Crumbs", "Quiet left"]
+    let values: [str; 4] = ["97%", "4.1", "75%", "79 min"]
+    let notes: [str; 4] = ["boiling", "peak 71", "48 of 64, going up quickly", "8%"]
+    let at: u64 = 0
+    v.col("figures", ui.Box { gap }) { mut v =>
+        while at < 4 {
+            v.row_at("row", at, ui.Box { gap }) { mut v =>
+                for i in at..at + cols {
+                    let line = prism.Trend { label: "${labels[i]} so far", says: values[i].clone(), points: s.wave(i) }
+                    prism.figure(pen, prism.Figure { key: keys[i].clone(), label: labels[i].clone(), value: if s.none() { "" } else { values[i].clone() }, note: s.words(notes[i]), trend: .Some(line) }, mut v)
+                }
+            }
+            at += cols
+        }
+    }
+}
+
+fn State.table(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
+    let q = p.theme.prism
+    let n = p.theme.native
+    let narrow: ui.Sizing = .Fixed { pt: q.space_16 }
+    let names: [str; 3] = ["Toast", "Jam, gypsy and peach", "Plates"]
+    let counts: [str; 3] = ["11.1", "8.8", ""]
+    let sizes: [str; 3] = ["1.1 kg", "888 g", "17 kg"]
+    let shares: [u64; 3] = [54, 2, 0]
+    let moods: [prism.Mood; 3] = [.Calm, .Busy, .Off]
+    v.col("table", ui.Box {}) { mut v =>
+        v.row("head", ui.Box { h: .Fixed { pt: q.control_h_md }, align: .Center, gap: q.space_4 }) { mut v =>
+            prism.head(p, "name", "Using the most", .Fill, false, mut v)
+            prism.head(p, "count", "Slices", narrow, true, mut v)
+            prism.head(p, "size", "Weight", narrow, true, mut v)
+        }
+        for i in 0..3 {
+            v.row_ix(i, ui.Box { h: .Fixed { pt: q.control_h_md }, align: .Center, gap: q.space_4 }) { mut v =>
+                v.row("who", ui.Box { align: .Center, gap: q.space_2 }) { mut v =>
+                    prism.dot(p.theme, moods[i], mut v)
+                    prism.cell(p, "name", s.words(names[i]), .Fill, false, mut v)
+                }
+                prism.meter(p.within(n.menu_min_w / 2.0), "share", "${names[i]}, share of the counter", if s.none() { 0.0 } else { shares[i].to_f32() / (2.0 * HALF.to_f32()) }, mut v)
+                prism.cell(p, "count", if s.none() { "" } else { counts[i] }, narrow, true, mut v)
+                prism.cell(p, "size", if s.none() { "" } else { sizes[i] }, narrow, true, mut v)
+            }
+        }
+    }
+}
+
+fn State.controls(p: prism.Pen, s: State, mut v: ui.View<prism.Event>) {
+    let q = p.theme.prism
+    v.row("controls", ui.Box { gap: q.space_4, align: .Center }) { mut v =>
+        prism.number(p, "cups", mut v)
+        prism.segmented(p, "load", mut v)
+    }
+    v.row("small", ui.Box { gap: q.space_4, align: .Center }) { mut v =>
+        prism.icon_button(p, "more", "More", "ellipsis", true, mut v)
+        prism.icon_button(p, "less", "Less", "minus.circle", false, mut v)
+        for mood in [prism.Mood.Calm, prism.Mood.Busy, prism.Mood.Overloaded, prism.Mood.On, prism.Mood.Off] { v.row("$mood", ui.Box { w: .Hug }) { mut v => prism.dot(p.theme, mood, mut v) } }
+        prism.copies(p.within(q.space_20 * 2.0), "copy-gate", if s.long() { LONG } else { "ssh gypsy" }, mut v)
+    }
+}
+
+pub fn draw(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
+    if p.at == "write" { return s.sheet(p, mut v) }
+    if p.at == "menu" { return State.menu(p, mut v) }
+    if p.at != "parts" { return demo.draw(s.app, p, mut v) }
+    let q = p.theme.prism
+    v.col("parts", ui.Box { gap: q.space_6 }) { mut v =>
+        v.row("top", ui.Box { align: .Center }) { mut v =>
+            prism.one_of(p, "fill", mut v)
+            v.spacer("push", .Fill, .Hug)
+            prism.one_of(p, "span", mut v)
+        }
+        prism.paragraph(p, "said", s.words("The kettle is busy and the jam is happy to wait. Put anything heavy on another counter, or come back when it has settled, because everything started here now makes the toast late as well."), mut v)
+        s.figures(p, mut v)
+        s.table(p, mut v)
+        State.controls(p, s, mut v)
+        prism.field(p, prism.Entry { key: "ask", label: "Ask the house", text: "", hint: "What does the day need?" }, mut v)
+        v.col("notes", ui.Box { gap: q.space_2 }) { mut v =>
+            prism.editor(p, "blank", mut v)
+            prism.editor(p, "second", mut v)
+        }
+        v.col("long", ui.Box { h: .Fixed { pt: q.layout_sidebar_w } }) { mut v => prism.editor(p, "rule", mut v) }
+        v.row("buttons", ui.Box { gap: q.space_2 }) { mut v =>
+            prism.button(p, "theirs", "Use theirs", .Secondary, true, mut v)
+            prism.button(p, "lock", if s.locked { "Unlock" } else { "Lock" }, .Quiet, true, mut v)
+        }
+        prism.reader(p, "page", mut v)
+    }
+}
+
+fn State.menu(p: prism.Pen, mut v: ui.View<prism.Event>) {
+    let q = p.theme.prism
+    v.col("menu", ui.Box {}) { mut v =>
+        v.col("tiers", ui.Box { pad: ui.Insets.xy(q.space_2, q.space_3) }) { mut v => prism.segmented(p.inset(q.space_2), "tier", mut v) }
+        prism.editor(p, "remark", mut v)
+        for (key, label, ready) in [("up", "Move up", false), ("down", "Move down", true)] {
+            prism.press_row(p, key, label, q.control_h_sm, ready, mut v) { mut v =>
+                prism.line(p, "words", label, prism.words(prism.REGULAR, q.text_sm, q.content_primary), mut v)
+                v.decorative()
+            }
+        }
+    }
+}
+
+fn State.sheet(s: State, p: prism.Pen, mut v: ui.View<prism.Event>) {
+    let q = p.theme.prism
+    v.col("write", ui.Box { h: .Fill, gap: q.space_3 }) { mut v =>
+        prism.field(p, prism.Entry { key: "title", label: "Title", text: s.title.clone(), hint: "Title" }, mut v)
+        prism.editor(p, "words", mut v)
+        v.row("buttons", ui.Box { gap: q.space_2 }) { mut v => prism.button(p, "save", "Save", .Primary, true, mut v) }
+    }
+}

@@ -1,0 +1,461 @@
+namespace prism_knobs
+
+const ROOM: u64 = 256
+const SECOND_NS: u64 = 1_000_000_000
+const MIDWAY_NS: u64 = 40_000_000
+const REST: u64 = 0
+
+@derive(Copy)
+priv struct Blank {}
+
+impl ui.engine.Backend for prism_knobs.Blank {
+    fn present(mut _sh: Self, _decl: ui.engine.Decl, _shown: ui.engine.Shown, _out: ui.engine.Projected, _kind: ui.engine.FrameKind) {}
+    fn access(mut _sh: Self, _a: ui.engine.Access) {}
+    fn fullscreen(mut _sh: Self) {}
+    fn projects_paint() -> bool { false }
+}
+
+pub struct Pose {
+    pub word: str
+    pub live: prism.Live
+    pub hover: ui.Id
+    pub lands: Option<u64> = .None
+    pub about: ui.Id = ui.NO_KEY
+    pub echo: Vec<ui.Id> = []
+}
+
+pub struct Seeker {
+    pub id: ui.Id
+    pub skip: Vec<ui.Id> = []
+    pub poses: Vec<u64> = []
+    pub near: bool = false
+}
+
+pub struct Stage {
+    pub v: ui.View<prism.Event>
+    pub theme: prism.Theme
+    pub now: u64
+    pub poses: Vec<prism_knobs.Pose> = []
+    pub seekers: Vec<prism_knobs.Seeker> = []
+    pub drawn: u64 = 0
+}
+
+priv fn sized(view: ui.Size) -> ui.Size {
+    let native = prism.Native {}
+    if view.w > 0.0 { view } else { ui.Size.new(native.window_w, native.window_h) }
+}
+
+priv fn step(mut w: ui.Scene<prism.Event>, live: prism.Live, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
+    w.invalidate()
+    let blank = prism_knobs.Blank {}
+    let _ = w.step_outline_with(live, mut blank, ui.OutlineText {}, |l, mut v| prism.draw(l, prism.Alone {}, page, mut v))
+}
+
+priv fn calm(l: prism.Live) -> prism.Live {
+    let out = l.clone()
+    out.frame.focus = ui.NO_KEY
+    out.frame.landed = ""
+    out.frame.pressed = ui.NO_KEY
+    out.frame.scrolled = false
+    out
+}
+
+priv fn row_at(w: prism.Window, tab: u64, key: str) -> Option<(u64, u64)> {
+    for s in 0..w.tabs[tab].sections.len() {
+        for r in 0..w.tabs[tab].sections[s].rows.len() {
+            if w.tabs[tab].sections[s].rows[r].key == key { return .Some((s, r)) }
+        }
+    }
+    .None
+}
+
+priv fn own_row(l: prism.Live, t: prism_knobs.Part) -> Option<(u64, u64)> {
+    let (s, r) = row_at(l.win, l.frame.tab, t.name)?
+    let id = prism.control_id(prism.row_id(l.win, l.frame.tab, s, r), l.win.tabs[l.frame.tab].sections[s].rows[r].control)
+    if id == t.id { .Some((s, r)) } else { .None }
+}
+
+priv fn other_than(of: Vec<prism.Item>, now: str, asked: str) -> str {
+    if now != asked { return asked.clone() }
+    for item in of { if item.key != asked { return item.key.clone() } }
+    asked.clone()
+}
+
+priv fn choose(mut l: prism.Live, s: u64, r: u64, asked: str) -> bool {
+    let tab = l.frame.tab
+    match l.win.tabs[tab].sections[s].rows[r].control.clone() {
+        .Choice { at, of } => l.win.tabs[tab].sections[s].rows[r].control = .Choice { at: other_than(of, at, asked), of: of.clone() }
+        .Picker { at, of } => l.win.tabs[tab].sections[s].rows[r].control = .Picker { at: other_than(of, at, asked), of: of.clone() }
+        _ => return false
+    }
+    true
+}
+
+priv fn aim(mut l: prism.Live, s: u64, r: u64, asked: str) -> bool {
+    let tab = l.frame.tab
+    let .Picker { of, .. } = l.win.tabs[tab].sections[s].rows[r].control.clone() else { return false }
+    for i in 0..of.len() {
+        if of[i].key == asked { l.frame.point = if l.frame.point == i { (i + 1) % of.len() } else { i } }
+    }
+    true
+}
+
+priv fn turned(mut l: prism.Live, s: u64, r: u64) -> bool {
+    let tab = l.frame.tab
+    let key = l.win.tabs[tab].sections[s].rows[r].key.clone()
+    match l.win.tabs[tab].sections[s].rows[r].control.clone() {
+        .Switch { on } => l.win.tabs[tab].sections[s].rows[r].control = .Switch { on: !on }
+        .Field { text, hint } => l.win.tabs[tab].sections[s].rows[r].control = .Field { text: if text.is_empty() { "x" } else { "" }, hint: hint.clone() }
+        .Picker { .. } => l.frame.menu = if l.frame.menu is .Some(_) { .None } else { .Some(key) }
+        _ => return false
+    }
+    true
+}
+
+fn Stage.new(l: prism.Live) -> prism_knobs.Stage {
+    let size = sized(l.frame.view)
+    prism_knobs.Stage { v: ui.View.new<prism.Event>(ROOM, size.w, size.h), theme: l.frame.theme.clone(), now: SECOND_NS }
+}
+
+fn Stage.pose(mut s: prism_knobs.Stage, word: str, move live: prism.Live, hover: ui.Id, about: ui.Id) -> u64 {
+    for i in 0..s.poses.len() { if s.poses[i].word == word { return i } }
+    s.poses.push(prism_knobs.Pose { word: word.clone(), live: move live, hover, about })
+    s.poses.len() - 1
+}
+
+fn Stage.both(mut s: prism_knobs.Stage, word: str, move live: prism.Live, t: ui.Id, pointed: bool, mut out: Vec<u64>) {
+    if pointed { out.push(s.pose("hover+$word", live.clone(), t, t)) }
+    out.push(s.pose(word, move live, ui.NO_KEY, t))
+}
+
+fn Stage.poses_of(mut s: prism_knobs.Stage, l: prism.Live, t: prism_knobs.Part, stops: Vec<ui.Id>, mut out: Vec<u64>) {
+    let name = t.name.clone()
+    let tab = l.frame.tab
+    let pointed = stops.contains(t.id)
+    if pointed {
+        out.push(s.pose("hover:$name", calm(l), t.id, t.id))
+        let focused = calm(l)
+        focused.frame.focus = t.id
+        out.push(s.pose("focus:$name", move focused, ui.NO_KEY, t.id))
+        if owned(l, name) {
+            let down = calm(l)
+            down.frame.pressed = t.id
+            out.push(s.pose("press:$name", move down, ui.NO_KEY, t.id))
+        }
+    }
+    let other = calm(l)
+    if owned(l, name) {
+        other.frame.landed = name.clone()
+        out.push(s.pose("land:$name", move other, ui.NO_KEY, t.id))
+    } else if own_row(l, t) is .Some((section, row)) {
+        if turned(mut other, section, row) { s.both("turn:$name", move other, t.id, pointed, mut out) }
+    } else if name == "header" {
+        other.frame.scrolled = true
+        out.push(s.pose("scrolled", move other, ui.NO_KEY, t.id))
+    } else if name.starts_with("tab.") {
+        for i in 0..l.win.tabs.len() {
+            if "tab.${l.win.tabs[i].key}" == name { other.frame.tab = if i == tab { (i + 1) % l.win.tabs.len() } else { i } }
+        }
+        s.both("open:$name", move other, t.id, pointed, mut out)
+    } else if name == "query" {
+        if l.frame.query is .Some(typed) {
+            other.frame.query = .Some(if typed.is_empty() { "x" } else { "" })
+            s.both("typed", move other, t.id, pointed, mut out)
+        }
+    } else if name.starts_with("result.") {
+        let i = (std.num.parse_u64(name["result.".len()..]) ?? 1) - 1
+        other.frame.aim = if other.frame.aim == i { i + 1 } else { i }
+        out.push(s.pose("aim:$name", move other, ui.NO_KEY, t.id))
+    } else if name.starts_with("row.") {
+        let key = name["row.".len()..].clone()
+        other.frame.landed = key.clone()
+        out.push(s.pose("land:$name", move other, ui.NO_KEY, t.id))
+        if row_at(l.win, tab, key) is .Some((section, row)) {
+            let hits = prism.results(l.win, l.win.tabs[tab].sections[section].rows[row].label)
+            for i in 0..hits.len() {
+                if !(hits[i].at is .Some((a, b)) && hits[i].tab == tab && a == section && b == row) { continue }
+                let asking = calm(l)
+                asking.frame.query = .Some(l.win.tabs[tab].sections[section].rows[row].label.clone())
+                asking.frame.aim = i
+                let at = s.pose("timer:$name", move asking, ui.NO_KEY, t.id)
+                s.poses[at].lands = .Some(i)
+                out.push(at)
+            }
+        }
+    } else {
+        let dot = name.find(".") ?? name.len()
+        if dot < name.len() && row_at(l.win, tab, name[0..dot]) is .Some((section, row)) {
+            let option = name[dot + 1..].clone()
+            if l.frame.menu is .Some(_) {
+                let aimed = calm(l)
+                if aim(mut aimed, section, row, option) { out.push(s.pose("aim:$name", move aimed, ui.NO_KEY, t.id)) }
+                let each = other.clone()
+                if aim(mut each, section, row, option) && choose(mut each, section, row, option) { out.push(s.pose("aim+choose:$name", move each, ui.NO_KEY, t.id)) }
+            }
+            if choose(mut other, section, row, option) { s.both("choose:$name", move other, t.id, pointed, mut out) }
+        }
+    }
+}
+
+priv fn owned(l: prism.Live, name: str) -> bool {
+    for s in l.frame.parts { if s.key == name { return true } }
+    for s in l.frame.over { if s.key == name { return true } }
+    false
+}
+
+priv fn kind_of(l: prism.Live, t: prism_knobs.Part) -> str {
+    let name = t.name
+    if owned(l, name) { return "part.$name" }
+    for lead in ["tab.", "result.", "row.", "heading."] { if name.starts_with(lead) { return lead.clone() } }
+    let dot = name.find(".") ?? name.len()
+    if (dot < name.len() || own_row(l, t).is_some()) && row_at(l.win, l.frame.tab, name[0..dot]) is .Some((s, r)) {
+        let control = match l.win.tabs[l.frame.tab].sections[s].rows[r].control {
+            .Switch { .. } => "switch"
+            .Choice { .. } => "choice"
+            .Picker { .. } => "picker"
+            .Field { .. } => "field"
+            .Keys { .. } => "keys"
+        }
+        return if dot < name.len() { "option.$control" } else { control.clone() }
+    }
+    name.clone()
+}
+
+fn Stage.study(mut s: prism_knobs.Stage, l: prism.Live, asked: Vec<prism_knobs.Part>, whole: bool, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
+    let beneath = l.clone()
+    beneath.frame.bare = true
+    let known = parts(l)
+    for p in parts(beneath) { known.push(p.clone()) }
+    let stops: Vec<ui.Id> = [x.id for x in prism.stops(l.win, l.frame)]
+    let _ = s.pose("rest", calm(l), ui.NO_KEY, ui.NO_KEY)
+    s.draw(REST, s.theme.clone(), page)
+    for p in asked {
+        let seeker = prism_knobs.Seeker { id: p.id, near: whole }
+        seeker.poses.push(REST)
+        let inside: Vec<prism_knobs.Part> = []
+        if !whole && own_row(l, p).is_none() && (p.name == "window" || p.name == "rail" || p.name == "page") {
+            for k in known { if k.id != p.id { seeker.skip.push(k.id) } }
+            inside.push(p.clone())
+        } else {
+            let kinds: Vec<str> = []
+            if !whole {
+                kinds.push(kind_of(l, p))
+                inside.push(p.clone())
+            }
+            for k in known {
+                let kind = kind_of(l, k)
+                if !kinds.contains(kind) && s.holds(p.id, k.id) {
+                    kinds.push(move kind)
+                    inside.push(k.clone())
+                }
+            }
+        }
+        for t in inside {
+            let out: Vec<u64> = []
+            s.poses_of(l, t, stops, mut out)
+            for at in out { if !seeker.poses.contains(at) { seeker.poses.push(at) } }
+        }
+        s.seekers.push(move seeker)
+    }
+    s.prune(page)
+}
+
+fn Stage.all(s: prism_knobs.Stage, at: u64) -> Vec<u64> {
+    let decl = s.v.decl
+    let out: Vec<u64> = []
+    for i in 0..decl.len() {
+        out.push(decl.id[i].bits)
+        node(mut out, decl, i, s.poses[at].live.frame)
+    }
+    out
+}
+
+priv fn printed(decl: ui.engine.Decl, i: u64, f: prism.Frame) -> Vec<u64> {
+    let out: Vec<u64> = []
+    node(mut out, decl, i, f)
+    out
+}
+
+fn Stage.echoes(mut s: prism_knobs.Stage, at: u64, before: Vec<Vec<u64>>, ids: Vec<ui.Id>) {
+    let decl = s.v.decl
+    let .Some(found) = decl.find(s.poses[at].about) else { return }
+    loop (i: u32 = decl.parent[found.to_u64()]) {
+        if i == ui.NO_NODE { break }
+        let now = printed(decl, i.to_u64(), s.poses[at].live.frame)
+        for n in 0..ids.len() {
+            if ids[n] == decl.id[i.to_u64()] && before[n] != now { s.poses[at].echo.push(ids[n]) }
+        }
+        continue(decl.parent[i.to_u64()])
+    }
+}
+
+fn Stage.prune(mut s: prism_knobs.Stage, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
+    s.draw(REST, s.theme, page)
+    let rest = s.all(REST)
+    let ids: Vec<ui.Id> = [x for x in s.v.decl.id]
+    let before: Vec<Vec<u64>> = [printed(s.v.decl, i, s.poses[REST].live.frame) for i in 0..s.v.decl.len()]
+    let idle: Vec<u64> = []
+    for at in 1..s.poses.len() {
+        if s.poses[at].lands.is_some() { continue }
+        s.draw(at, s.theme, page)
+        if s.all(at) == rest { idle.push(at) } else { s.echoes(at, before, ids) }
+    }
+    for i in 0..s.seekers.len() { s.seekers[i].poses = [at for at in s.seekers[i].poses if !idle.contains(at)] }
+}
+
+fn Stage.holds(s: prism_knobs.Stage, outer: ui.Id, inner: ui.Id) -> bool {
+    let decl = s.v.decl
+    let .Some(from) = decl.find(outer) else { return false }
+    let .Some(at) = decl.find(inner) else { return false }
+    at >= from && at < decl.end[from.to_u64()]
+}
+
+fn Stage.draw(mut s: prism_knobs.Stage, at: u64, theme: prism.Theme, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
+    s.v.springs = ui.engine.SpringBook {}
+    s.frame(at, theme, 0, page)
+}
+
+fn Stage.frame(mut s: prism_knobs.Stage, at: u64, theme: prism.Theme, later: u64, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
+    s.now += later
+    s.drawn += 1
+    s.poses[at].live.frame.theme = theme.clone()
+    s.v.begin_with_hover(s.poses[at].hover)
+    s.v.now_ns = s.now
+    prism.draw(s.poses[at].live, prism.Alone {}, page, mut s.v)
+}
+
+fn Stage.travel(mut s: prism_knobs.Stage, at: u64, theme: prism.Theme, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) {
+    s.draw(REST, theme, page)
+    s.frame(at, theme, SECOND_NS, page)
+    s.frame(at, theme, MIDWAY_NS, page)
+}
+
+fn Stage.timer(s: prism_knobs.Stage, at: u64, theme: prism.Theme, page: |prism.Pen, mut ui.View<prism.Event>| -> ()) -> Vec<u64> {
+    let live = s.poses[at].live.clone()
+    live.frame.theme = theme.clone()
+    let size = sized(live.frame.view)
+    let w = ui.Scene.open<prism.Event>(ROOM, size.w, size.h)
+    w.now_ns = SECOND_NS
+    step(mut w, live, page)
+    w.input_with(mut live, .Key { key: .Enter, mods: ui.Mods {} },
+        |l, mut v| prism.draw(l, prism.Alone {}, page, mut v),
+        |mut l, move e, move cmds| {
+            let _ = l.frame.on(l.win, move e, mut cmds)
+            move cmds
+        })
+    [(w.next_deadline_ns() ?? SECOND_NS) - SECOND_NS]
+}
+
+priv fn bits(x: f32) -> u64 { std.f32.to_bits(x).to_u64() }
+
+priv fn shade(mut out: Vec<u64>, c: ui.Color) {
+    out.push(bits(c.r))
+    out.push(bits(c.g))
+    out.push(bits(c.b))
+    out.push(bits(c.a))
+}
+
+priv fn length(mut out: Vec<u64>, x: ui.Sizing) {
+    match x {
+        .Fixed { pt } => out.push(bits(pt))
+        .Fill => out.push(std.u64.MAX)
+        .Hug => out.push(std.u64.MAX - 1)
+    }
+}
+
+priv fn node(mut out: Vec<u64>, decl: ui.engine.Decl, i: u64, f: prism.Frame) {
+    length(mut out, decl.w[i])
+    length(mut out, decl.h[i])
+    out.push(bits(decl.gap[i]))
+    out.push(bits(decl.min_w[i]))
+    out.push(bits(decl.max_w[i]))
+    out.push(bits(decl.min_h[i]))
+    out.push(bits(decl.max_h[i]))
+    out.push(bits(decl.pad[i].left))
+    out.push(bits(decl.pad[i].top))
+    out.push(bits(decl.pad[i].right))
+    out.push(bits(decl.pad[i].bottom))
+    out.push(decl.styles[decl.style[i].to_u64()].hash())
+    let from = decl.text_at[i].to_u64()
+    for b in from..from + decl.text_len[i].to_u64() { out.push(decl.bytes[b].to_u64()) }
+    if decl.text_len[i] > 0 {
+        out.push(decl.font[i].face.to_u64())
+        out.push(bits(decl.font[i].size_pt))
+    }
+    for x in decl.paints {
+        if x.node.to_u64() != i { continue }
+        for side in [x.mark.at.x, x.mark.at.y, x.mark.at.w, x.mark.at.h, x.mark.radius, x.mark.border_w] { out.push(bits(side)) }
+        shade(mut out, x.mark.fill)
+        shade(mut out, x.mark.border_color)
+    }
+    for icon in decl.icons {
+        if icon.node.to_u64() != i { continue }
+        out.push(icon.spec.weight.to_u64())
+        out.push(bits(icon.spec.pt_size))
+        if icon.spec.tint is .Color { color } { shade(mut out, color) }
+    }
+    for image in decl.images {
+        if image.node.to_u64() != i || !(image.image == f.mark_light || image.image == f.mark_dark) { continue }
+        let t = f.theme
+        shade(mut out, t.quiet(t.rail()))
+        out.push(bits(t.native.foot_mark_w))
+        out.push(bits(t.native.foot_mark_h))
+        out.push(bits(t.native.foot_mark_scale))
+    }
+}
+
+priv fn across_or_down(decl: ui.engine.Decl, i: u64, wide: bool) -> ui.Sizing { if wide { decl.w[i] } else { decl.h[i] } }
+
+priv fn filled(mut out: Vec<u64>, decl: ui.engine.Decl, at: u64, wide: bool) {
+    if !(across_or_down(decl, at, wide) is .Fill) { return }
+    let around: Vec<u64> = []
+    loop (i: u64 = at) {
+        if decl.parent[i] == ui.NO_NODE { break }
+        let up = decl.parent[i].to_u64()
+        for pad in [decl.pad[up], decl.styles[decl.style[up].to_u64()].pad] {
+            around.push(bits(if wide { pad.left } else { pad.top }))
+            around.push(bits(if wide { pad.right } else { pad.bottom }))
+        }
+        if across_or_down(decl, up, wide) is .Fixed { pt } {
+            around.push(bits(pt))
+            for x in around { out.push(x) }
+            break
+        }
+        continue(up)
+    }
+}
+
+priv fn backdrop(mut out: Vec<u64>, decl: ui.engine.Decl, at: u64) {
+    loop (i: u64 = at) {
+        if decl.styles[decl.style[i].to_u64()].bg is .Some(c) && c.a > 0.0 {
+            if i != at { shade(mut out, c) }
+            break
+        }
+        if decl.parent[i] == ui.NO_NODE { break }
+        continue(decl.parent[i].to_u64())
+    }
+}
+
+fn Stage.seen(s: prism_knobs.Stage, seeker: u64, at: u64) -> Vec<u64> {
+    let decl = s.v.decl
+    let out: Vec<u64> = []
+    let id = if s.seekers[seeker].near && at != REST { s.poses[at].about } else { s.seekers[seeker].id }
+    let .Some(root) = decl.find(id) else { return out }
+    let from = root.to_u64()
+    let end = decl.end[from].to_u64()
+    loop (i: u64 = from) {
+        if i >= end { break }
+        if i != from && s.seekers[seeker].skip.contains(decl.id[i]) { continue(decl.end[i].to_u64()) }
+        node(mut out, decl, i, s.poses[at].live.frame)
+        continue(i + 1)
+    }
+    for echo in s.poses[at].echo {
+        if decl.find(echo) is .Some(i) && (i < root || i.to_u64() >= end) { node(mut out, decl, i.to_u64(), s.poses[at].live.frame) }
+    }
+    if decl.styles[decl.style[from].to_u64()].bg is .Some(_) {
+        filled(mut out, decl, from, true)
+        filled(mut out, decl, from, false)
+    }
+    backdrop(mut out, decl, from)
+    out
+}
