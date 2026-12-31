@@ -1,0 +1,4 @@
+Workspace {
+    toolchain: "0.0.28"
+    members: ["pkg/wlkr_ui", "pkg/wlkr_knobs", "pkg/wlkr_check", "demo"]
+}

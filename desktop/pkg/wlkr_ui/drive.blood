@@ -1,0 +1,1118 @@
+namespace wlkr_ui
+
+@derive(Copy, Eq)
+pub enum Verb { Open, Close, Quit, Shot, Status, Help, Describe, Tool }
+
+pub enum Step {
+    Press(str)
+    Key { key: ui.KeyIn, mods: ui.Mods }
+    Type(str)
+    Set { key: str, value: str }
+    Wheel(f32)
+    Move(str)
+    Size { w: u32, h: u32 }
+    System(bool)
+    Wait(u64)
+    See(str)
+    Slide { name: str, dx: f32, dy: f32 }
+    Folder(str)
+    Ask(str)
+}
+
+pub struct Order {
+    pub verb: wlkr_ui.Verb
+    pub json: bool = false
+    pub out: str = ""
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub steps: Vec<wlkr_ui.Step> = []
+    pub live: bool = false
+    pub front: bool = false
+    pub offscreen: bool = false
+    pub quiet: bool = false
+    pub figure: bool = false
+    here: bool = false
+    folder: str = ""
+    temp: str = ""
+    slot: u64 = 0
+}
+
+pub enum Act {
+    Frame(u64)
+    Rest
+    Feed(ui.Input)
+    Done
+}
+
+pub struct Drive {
+    pub system: bool = false
+    pub again: bool = true
+    at: u64 = 0
+    now: u64 = 1_000_000_000
+    frames: u64 = 1
+    spent: u64 = 0
+    held: bool = false
+    tries: u64 = 0
+    inputs: Vec<ui.Input> = []
+    until: u64 = 0
+    since: u64 = 0
+    looking: bool = false
+    rest: wlkr_ui.Spot = wlkr_ui.Spot {}
+    down: bool = false
+    fed: u64 = 0
+    heeded: u64 = 0
+    menu: bool = false
+    unpainted: bool = false
+    held_news: bool = false
+}
+
+@derive(Copy, Eq)
+struct Spot {
+    x: f32 = -1.0
+    y: f32 = -1.0
+}
+
+fn spot(w: ui.Scene<wlkr_ui.Event>) -> wlkr_ui.Spot { wlkr_ui.Spot { x: w.eph.pointer_x, y: w.eph.pointer_y } }
+
+const FRAME_NS: u64 = 16_666_667
+const SETTLE_FRAMES: u64 = 600
+const MOST_TRIES: u64 = 8
+const STEP_NS: u64 = 12_000_000_000
+const PATIENT_NS: u64 = 10_000_000_000
+const LOOKING_NS: u64 = 30_000_000_000
+const SLIDES: u64 = 4
+
+@derive(std.Json)
+pub struct Note {
+    pub name: str
+    pub about: str
+}
+
+@derive(std.Json)
+pub struct Refusal {
+    pub exit: u8
+    pub code: str
+    pub about: str
+}
+
+pub struct Tool {
+    pub word: str = ""
+    pub kinds: Vec<str> = []
+    pub commands: Vec<wlkr_ui.Note> = []
+    pub steps: Vec<wlkr_ui.Note> = []
+    pub names: Vec<wlkr_ui.Note> = []
+    pub errors: Vec<wlkr_ui.Refusal> = []
+}
+
+@derive(std.Json)
+pub struct Answer {
+    pub out: str = ""
+    pub err: str = ""
+    pub exit: u8 = 0
+    @std.Json(omit_empty) pub picture: str = ""
+}
+
+@derive(std.Json)
+pub struct Guide {
+    pub ok: bool = true
+    pub commands: Vec<wlkr_ui.Note>
+    pub steps: Vec<wlkr_ui.Note>
+    pub names: Vec<wlkr_ui.Note>
+    pub errors: Vec<wlkr_ui.Refusal>
+}
+
+@derive(std.Json)
+pub struct Seen {
+    pub role: str
+    pub text: str
+    @std.Json(omit_empty) pub value: str
+    @std.Json(omit_empty) pub state: Vec<str>
+    @std.Json(omit_empty) pub name: str
+    pub x: i64
+    pub y: i64
+    pub w: i64
+    pub h: i64
+}
+
+@derive(std.Json)
+pub struct Shot {
+    pub ok: bool = true
+    pub picture: str
+    pub width: i64
+    pub height: i64
+    pub tab: str
+    pub dark: bool
+    pub screen: Vec<wlkr_ui.Seen>
+    pub names: Vec<str>
+    @std.Json(omit_empty) pub would: Vec<str>
+    @std.Json(omit_empty) pub note: str
+}
+
+@derive(std.Json)
+pub struct PartSeen {
+    pub key: str
+    pub role: str
+    pub label: str
+    @std.Json(omit_empty) pub value: str
+    @std.Json(omit_empty) pub state: Vec<str>
+    pub drawn: bool
+}
+
+@derive(std.Json)
+pub struct Setting {
+    pub key: str
+    pub kind: str
+    pub value: str
+    pub options: Vec<str>
+    pub label: str
+    pub detail: str
+    pub tab: str
+    pub section: str
+}
+
+@derive(std.Json)
+pub struct Opened {
+    pub kind: str
+    pub query: str
+    pub at: str
+    pub items: Vec<wlkr_ui.Note>
+}
+
+@derive(std.Json, Copy)
+pub struct Scroll {
+    pub at: i64
+    pub most: i64
+}
+
+@derive(std.Json)
+pub struct Status {
+    pub ok: bool = true
+    pub name: str
+    pub version: str
+    pub tab: str
+    pub appearance: str
+    pub dark: bool
+    pub focus: str
+    pub running: bool
+    pub open: bool
+    pub figure: Option<wlkr_ui.FigureSeen>
+    pub opened: wlkr_ui.Opened
+    pub scroll: wlkr_ui.Scroll
+    pub width: i64
+    pub height: i64
+    pub settings: Vec<wlkr_ui.Setting>
+    @std.Json(omit_empty) pub parts: Vec<wlkr_ui.PartSeen>
+    @std.Json(omit_empty) pub aside: str
+    @std.Json(omit_empty) pub notice: str
+    pub waiting: bool
+    @std.Json(omit_empty) pub would: Vec<str>
+    @std.Json(omit_empty) pub note: str
+}
+
+@derive(std.Json)
+pub struct Problem {
+    pub ok: bool = false
+    pub code: str
+    pub message: str
+    @std.Json(omit_empty) pub names: Vec<str>
+}
+
+fn note(name: str, about: str) -> wlkr_ui.Note { wlkr_ui.Note { name: name.clone(), about: about.clone() } }
+
+fn refusal(exit: u8, code: str, about: str) -> wlkr_ui.Refusal { wlkr_ui.Refusal { exit, code: code.clone(), about: about.clone() } }
+
+pub fn Guide.new(tool: wlkr_ui.Tool) -> wlkr_ui.Guide {
+    let g = wlkr_ui.Guide.own()
+    for n in tool.commands { g.commands.push(n.clone()) }
+    for n in tool.steps { g.steps.push(n.clone()) }
+    for n in tool.names { g.names.push(n.clone()) }
+    for e in tool.errors { g.errors.push(e.clone()) }
+    g
+}
+
+fn Guide.own() -> wlkr_ui.Guide {
+    wlkr_ui.Guide {
+        commands: [
+            note("open [--front] [--json]", "Open the window behind your work without taking focus. --front brings it forward. If it is open already, nothing else changes.")
+            note("open --offscreen [--json]", "Keep a session with no window until close, so commands with --live share one state. It runs until then, so start it in the background and wait for the line that says the session is open.")
+            note("open --quiet [--offscreen] [--json]", "Start an app that lives on with no window and no Dock icon, only what it has in the menu bar. If it is running already, nothing changes.")
+            note("close [--json]", "Close the open window, or end the offscreen session. An app that lives on hides its window and goes on.")
+            note("quit [--json]", "End the app or the offscreen session, whether or not its window is open.")
+            note("shot [OUT.png] [--live] [--figure] [--size WxH] [--json] STEPS...", "Take the steps, save the picture at 2x and list what is on screen. Offscreen and fresh each time, or in the open window with --live. --figure saves the app's picture in the menu bar.")
+            note("status [--live] [--size WxH] [--json] STEPS...", "Take the steps and tell the tab, focus, what is open, what the menu bar says and every setting. Offscreen, or in the app that is running with --live, which also tells whether its window is open.")
+            note("describe [--json]", "List the commands, steps, names and exit codes.")
+            note("help", "Say all this in words.")
+        ]
+        steps: [
+            note("press:NAME", "Scroll to it if needed and click its centre. On a part that takes text, that puts the cursor there. NAME is a key or, for press, move and slide, the words on it.")
+            note("key:CHORD", "Press keys, such as cmd+k, down, shift+tab, return, escape, cmd+2 or pagedown.")
+            note("type:TEXT", "Type into the focused field. In an editor a real line break or tab in TEXT goes into the text. In a note, a one-line field and anywhere else they are the Return and Tab keys, so what follows a tab goes into the next part.")
+            note("set:KEY=VALUE", "Change a setting by its row key.")
+            note("wheel:POINTS", "Scroll the middle of the page. Positive goes down.")
+            note("move:NAME", "Scroll to it if needed and rest the pointer on it.")
+            note("size:WxH", "Resize the window.")
+            note("system:light or system:dark", "Act as if macOS changed its appearance. Not with --live.")
+            note("wait:MS", "Let time pass. As the last step it catches the screen midway.")
+            note("waitfor:WORDS", "Wait until those words are on the page, scrolled into view or not, for 30 seconds at most. Each one has its own 30 seconds. Capitals do not matter. With a menu, search or sheet open it looks only in there.")
+            note("slide:NAME=X,Y", "Press a part that can be dragged, move that many points right and down, and let go.")
+            note("folder:PATH", "Answer the app when it asks for a folder. Without this step it hears that nobody chose one.")
+        ]
+        names: [
+            note("search", "The search button.")
+            note("tab.KEY", "A tab.")
+            note("ROW", "A switch, picker or field, by its row key.")
+            note("ROW.OPTION", "A segmented choice, or an option in an open menu.")
+            note("PART", "A part of an app's own page, of what is open over it, or an action of the notice at its foot, by the app's key. status --json lists them.")
+            note("figure.KEY", "A line of the menu under the app's picture in the menu bar. status --json lists them.")
+            note("query", "The field of an open search.")
+            note("result.N", "A result of an open search, counted from 1.")
+            note("WORDS", "What a screen reader calls it, such as press:Save, when no key is spelt like that. Capitals do not matter. All the words come first, then a start that ends with a whole word. Several that fit are refused with their keys, and so is anything covered or off limits.")
+            note("away", "The space around an open menu, search or sheet. A press there closes it.")
+        ]
+        errors: [
+            refusal(2, "bad_command", "The command or an option is wrong.")
+            refusal(2, "bad_step", "A step is not one of those listed.")
+            refusal(2, "bad_value", "A step's value cannot be read.")
+            refusal(3, "no_such_name", "Nothing on screen has that name.")
+            refusal(3, "several", "Those words fit more than one thing. The answer names their keys.")
+            refusal(3, "no_such_setting", "No setting has that key.")
+            refusal(3, "no_such_option", "That setting has no such option.")
+            refusal(4, "covered", "Something lies over it.")
+            refusal(4, "not_pressable", "It is on screen and does not take a press.")
+            refusal(4, "read_only", "That row, page or locked editor takes no typing.")
+            refusal(4, "not_seen", "The words waited for did not appear in time.")
+            refusal(4, "not_asked", "The app has not asked for a folder.")
+            refusal(4, "no_field", "No field is focused to type into.")
+            refusal(1, "no_resources", "The app is not inside its bundle.")
+            refusal(1, "missing_font", "A font is not in the bundle.")
+            refusal(1, "bad_font", "macOS cannot read a font.")
+            refusal(1, "missing_icon", "The icon is not in the bundle.")
+            refusal(1, "bad_icon", "The icon cannot be read.")
+            refusal(1, "bad_mark", "The WLKR.SI name cannot be drawn.")
+            refusal(1, "bad_figure", "The picture for the menu bar cannot be drawn.")
+            refusal(3, "no_figure", "The app has nothing in the menu bar.")
+            refusal(1, "no_window", "macOS did not open a window.")
+            refusal(1, "not_saved", "The picture could not be saved.")
+            refusal(5, "not_running", "The app is not running, so --live has nothing to reach.")
+            refusal(4, "busy", "Someone is in the middle of a press or a drag in the open window, or other commands are taking it up.")
+            refusal(4, "outdated", "The app on disk is newer than the open window. Reading it still works and steps do not.")
+            refusal(4, "already_open", "The window is open and an offscreen session was asked for, or the other way round.")
+            refusal(4, "not_live", "The step does not work with --live.")
+            refusal(1, "no_answer", "The open window did not answer in time, or closed first.")
+            refusal(1, "too_long", "The open window did not settle in time.")
+            refusal(1, "not_opened", "macOS did not open the app.")
+            refusal(1, "no_door", "The private folder for commands cannot be used.")
+            refusal(2, "bad_call", "Something other than this command line spoke to the open window.")
+        ]
+    }
+}
+
+fn wrong(exit: u8, code: str, message: str) -> wlkr_ui.Fault { wlkr_ui.Fault { exit, code: code.clone(), message: message.clone() } }
+
+fn size_of(text: str) -> (u32, u32) fails { wlkr_ui.Fault } {
+    let sides = text.split("x")
+    if sides.len() == 2 {
+        let w = std.num.parse_u64(sides[0]) ?? 0
+        let h = std.num.parse_u64(sides[1]) ?? 0
+        if w > 0 && h > 0 && w <= MOST_SIDE && h <= MOST_SIDE { return (w.to_u32(), h.to_u32()) }
+    }
+    fail wrong(2, "bad_value", "The size \"$text\" should be WxH in points, $MOST_SIDE at most each way.")
+}
+
+const MOST_SIDE: u64 = 4_096
+
+fn Order.fit(o: wlkr_ui.Order, win: wlkr_ui.Window) fails { wlkr_ui.Fault } {
+    let least = win.size
+    let asked: Vec<(f32, f32)> = if o.w > 0.0 { [(o.w, o.h)] } else { [] }
+    for s in o.steps { if s is .Size { w, h } { asked.push((w.to_f32(), h.to_f32())) } }
+    for (w, h) in asked {
+        if w < least.min_w || h < least.min_h {
+            fail wrong(2, "bad_value", "The size \"${w.to_u64()}x${h.to_u64()}\" should be WxH in points, from ${least.min_w.to_u64()}x${least.min_h.to_u64()} to ${MOST_SIDE}x$MOST_SIDE.")
+        }
+    }
+}
+
+fn chord_of(text: str) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
+    let parts = std.text.ascii_lower_str(text).split("+")
+    let mods = ui.Mods {}
+    for i in 0..parts.len() - 1 {
+        match parts[i] {
+            "cmd" => mods.cmd = true
+            "shift" => mods.shift = true
+            "opt" | "alt" => mods.opt = true
+            "ctrl" => mods.ctrl = true
+            _ => fail wrong(2, "bad_value", "The key \"$text\" starts with something other than cmd, shift, opt or ctrl.")
+        }
+    }
+    let last = parts[parts.len() - 1].clone()
+    let key: ui.KeyIn = match last {
+        "tab" => .Tab
+        "return" | "enter" => .Enter
+        "escape" | "esc" => .Escape
+        "backspace" => .Backspace
+        "delete" => .Delete
+        "space" => .Space
+        "home" => .Home
+        "end" => .End
+        "pageup" => .PageUp
+        "pagedown" => .PageDown
+        "left" => .Left
+        "right" => .Right
+        "up" => .Up
+        "down" => .Down
+        _ => {
+            let first: u32 = if last.is_empty() { 0 } else { std.text.decode_char(last, 0).c }
+            if last.is_empty() || std.text.from_scalar(first) != last {
+                fail wrong(2, "bad_value", "The key \"$last\" is not one character, or tab, return, escape, space, backspace, delete, home, end, pageup, pagedown, left, right, up or down.")
+            }
+            .Char { ch: if mods.shift && first >= 97 && first <= 122 { first - 32 } else { first } }
+        }
+    }
+    .Key { key, mods }
+}
+
+pub fn Step.read(text: str, tool: wlkr_ui.Tool) -> wlkr_ui.Step fails { wlkr_ui.Fault } {
+    let colon = text.find(":") ?? text.len()
+    let kind = text[0..colon]
+    let rest = if colon < text.len() { text[colon + 1..].clone() } else { "" }
+    if colon < text.len() && !rest.is_empty() && tool.kinds.contains(kind) { return .Ask(text.clone()) }
+    let known: Vec<str> = ["press", "key", "type", "set", "wheel", "move", "size", "system", "wait", "waitfor", "slide", "folder"]
+    if !known.contains(kind) || colon == text.len() {
+        fail wrong(2, "bad_step", "\"$text\" is not a step. Steps are press:NAME, key:CHORD, type:TEXT, set:KEY=VALUE, wheel:POINTS, move:NAME, size:WxH, system:light, system:dark, wait:MS, waitfor:WORDS, slide:NAME=X,Y and folder:PATH.")
+    }
+    if rest.is_empty() { fail wrong(2, "bad_value", "The step \"$text\" needs something after the colon.") }
+    match kind {
+        "press" => .Press(move rest)
+        "move" => .Move(move rest)
+        "type" => {
+            for c in rest.chars() {
+                let ch: u32 = c
+                if (ch < 32 && ch != '\t' && ch != '\n' && ch != '\r') || ch == 127 || (ch >= 0xF700 && ch <= 0xF8FF) { fail wrong(2, "bad_value", "The text to type holds character number $ch, which nobody can type.") }
+            }
+            .Type(unix_lines(rest))
+        }
+        "waitfor" => .See(move rest)
+        "folder" => .Folder(move rest)
+        "slide" => {
+            let equals = rest.find("=") ?? 0
+            let after = rest[std.num.min(equals + 1, rest.len())..].clone()
+            let sides = after.split(",")
+            let far: Vec<f32> = []
+            for s in sides { if (try std.num.parse_f64(s)) is .Ok(x) { far.push(x.to_f32()) } }
+            if equals == 0 || sides.len() != 2 || far.len() != 2 { fail wrong(2, "bad_value", "The step \"$text\" should be slide:NAME=X,Y in points.") }
+            .Slide { name: rest[0..equals].clone(), dx: far[0], dy: far[1] }
+        }
+        "key" => chord_of(rest)?
+        "size" => {
+            let (w, h) = size_of(rest)?
+            .Size { w, h }
+        }
+        "set" => {
+            let equals = rest.find("=") catch { NotFound {} => fail wrong(2, "bad_value", "The step \"$text\" should be set:KEY=VALUE.") }
+            let key = rest[0..equals].clone()
+            let value = rest[equals + 1..].clone()
+            .Set { key: move key, value: move value }
+        }
+        "wheel" => {
+            let points = std.num.parse_f64(rest) catch { std.Malformed { .. } => fail wrong(2, "bad_value", "The step \"$text\" should be a number of points.") }
+            .Wheel(points.to_f32())
+        }
+        "wait" => {
+            let ms = std.num.parse_u64(rest) ?? std.u64.MAX
+            if ms > 60_000 { fail wrong(2, "bad_value", "The step \"$text\" should be 0 to 60000 milliseconds.") }
+            .Wait(ms)
+        }
+        _ => {
+            if rest != "light" && rest != "dark" { fail wrong(2, "bad_value", "The step \"$text\" should be system:light or system:dark.") }
+            .System(rest == "dark")
+        }
+    }
+}
+
+pub fn Order.of(verb: wlkr_ui.Verb) -> wlkr_ui.Order { wlkr_ui.Order { verb } }
+
+pub fn Order.read(args: Vec<str>, tool: wlkr_ui.Tool) -> Result<wlkr_ui.Order, wlkr_ui.Fault> { try read_order(args, tool) }
+
+fn read_order(args: Vec<str>, tool: wlkr_ui.Tool) -> wlkr_ui.Order fails { wlkr_ui.Fault } {
+    let o = wlkr_ui.Order.of(.Open)
+    o.front = args.is_empty()
+    o.quiet = args.len() == 1 && args[0] == "--quiet"
+    o.here = o.front || o.quiet || (args.len() == 1 && args[0] == "--behind")
+    if o.here { return move o }
+    let word = args[0].clone()
+    o.verb = if !tool.word.is_empty() && word == tool.word { .Tool } else { match word {
+        "open" => .Open
+        "close" => .Close
+        "quit" => .Quit
+        "shot" => .Shot
+        "status" => .Status
+        "describe" => .Describe
+        "help" | "--help" | "-h" => .Help
+        _ => fail wrong(2, "bad_command", "\"$word\" is not a command. Commands are open, close, quit, shot, status, describe and help.")
+    } }
+    let offscreen = o.verb is .Shot | .Status | .Tool
+    let resize: Vec<wlkr_ui.Step> = []
+    let i: u64 = 1
+    while i < args.len() {
+        let arg = args[i].clone()
+        i += 1
+        if arg == "--json" && !(o.verb is .Help) {
+            o.json = true
+        } else if arg == "--size" && offscreen {
+            let (w, h) = size_of(args.get_cloned(i) ?? "")?
+            o.w = w.to_f32()
+            o.h = h.to_f32()
+            resize = [.Size { w, h }]
+            i += 1
+        } else if arg == "--live" && offscreen {
+            o.live = true
+        } else if arg == "--front" && o.verb is .Open && !o.offscreen && !o.quiet {
+            o.front = true
+        } else if arg == "--quiet" && o.verb is .Open && !o.front {
+            o.quiet = true
+        } else if arg == "--figure" && o.verb is .Shot {
+            o.figure = true
+        } else if arg == "--offscreen" && o.verb is .Open && !o.front {
+            o.offscreen = true
+        } else if o.verb is .Shot && o.out.is_empty() && o.steps.is_empty() && arg.ends_with(".png") && !arg.contains(":") {
+            o.out = move arg
+        } else if offscreen && !arg.starts_with("--") {
+            o.steps.push(Step.read(arg, tool)?)
+        } else {
+            fail wrong(2, "bad_command", "\"$word\" does not take \"$arg\".")
+        }
+    }
+    if !o.live { return move o }
+    for s in o.steps {
+        if s is .System(_) { fail wrong(4, "not_live", "The step system: does not work with --live. An open window follows this Mac, and an offscreen session takes this Mac to be light.") }
+        resize.push(s.clone())
+    }
+    o.steps = move resize
+    move o
+}
+
+fn Order.limit(o: wlkr_ui.Order) -> u64 {
+    let ns = STEP_NS
+    for s in o.steps {
+        ns += STEP_NS + (match s {
+            .Wait(ms) => ms * 1_000_000
+            .Type(text) => text.len() * 2 * FRAME_NS
+            .See(_) => LOOKING_NS
+            _ => 0
+        })
+    }
+    ns
+}
+
+pub fn Desk.play(mut d: wlkr_ui.Desk, inputs: Vec<ui.Input>) { for i in inputs { d.drive.inputs.push(i.clone()) } }
+
+fn names_of(stops: Vec<wlkr_ui.Stop>) -> Vec<str> { [s.name.clone() for s in stops] }
+
+fn find_stop(stops: Vec<wlkr_ui.Stop>, name: str) -> Option<ui.Id> {
+    for s in stops { if s.name == name { return .Some(s.id) } }
+    .None
+}
+
+fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> fails { wlkr_ui.Fault } {
+    let stops = wlkr_ui.stops(d.live.win, d.live.frame)
+    let id = find_stop(stops, name) ?? ui.NO_KEY
+    if id.is_none() {
+        if find_stop(wlkr_ui.under(d.live.win, mut d.live.frame), name) is .Some(_) {
+            fail wrong(4, "covered", "\"$name\" is covered by what is open. Close it with key:escape first.")
+        }
+        id = d.labelled(stops, name, presses)?
+    }
+    let off = d.w.a11y.node(id) is .Some(n) && (n.flags & ui.DISABLED) != 0
+    if off && presses { fail wrong(4, "not_pressable", "\"$name\" is off limits now.") }
+    if wlkr_ui.bring(d.live.win, d.live.frame, mut d.w, id) is .Moving {
+        d.drive.tries += 1
+        if d.drive.tries > MOST_TRIES { fail wrong(4, "not_pressable", "The page will not hold still with \"$name\" in view.") }
+        return .None
+    }
+    d.drive.tries = 0
+    let .Some(whole) = d.w.rect_of(id) else { fail wrong(4, "not_pressable", "\"$name\" is listed but not drawn.") }
+    let edge = d.live.frame.theme.prism.space_4
+    let around = id == away_id("menu") || id == away_id("palette") || id == away_id("over")
+    let r = if around { ui.Rect.new(whole.x, whole.bottom() - edge, edge, edge) } else { d.reached(id, whole) }
+    let x = r.x + r.w / 2.0
+    let y = r.y + r.h / 2.0
+    if off || (!presses && d.takes(id) is .Nothing) { return .Some(r) }
+    match d.w.pick(.Control, x, y) {
+        .Some(p) => {
+            if p.target.owner.key != id.bits { fail wrong(4, "covered", "Something else lies over the centre of \"$name\".") }
+        }
+        .None => fail wrong(4, "not_pressable", "Nothing takes a press at the centre of \"$name\".")
+    }
+    .Some(r)
+}
+
+priv fn Desk.labelled(d: wlkr_ui.Desk, stops: Vec<wlkr_ui.Stop>, label: str, presses: bool) -> ui.Id fails { wlkr_ui.Fault } {
+    let want = std.text.lower(label.trim())
+    let bytes = d.w.a11y.curr.name_bytes()
+    for whole in [true, false] {
+        let hits: Vec<wlkr_ui.Stop> = []
+        let off = false
+        for s in stops {
+            if want.is_empty() || s.name == "away" || hits.any({ x => x.id == s.id }) { continue }
+            let .Some(n) = d.w.a11y.node(s.id) else { continue }
+            let words = std.text.lower(label_of(bytes, n.label_at, n.label_len).trim())
+            if !(if whole { words == want } else { words.starts_with(want) && word_ends(words, want.len()) }) { continue }
+            if (n.flags & ui.DISABLED) != 0 { off = true } else if !presses || !(d.takes(s.id) is .Nothing) { hits.push(s.clone()) }
+        }
+        if hits.len() == 1 { return hits[0].id }
+        if hits.len() > 1 {
+            fail wlkr_ui.Fault { exit: 3, code: "several", message: "\"$label\" could be any of ${hits.len()} things here. Use a key.", names: names_of(hits) }
+        }
+        if off { fail wrong(4, "not_pressable", "\"$label\" is off limits now.") }
+    }
+    fail wlkr_ui.Fault { exit: 3, code: "no_such_name", message: "Nothing here is named \"$label\".", names: names_of(stops) }
+}
+
+priv fn word_ends(text: str, at: u64) -> bool {
+    if at >= text.len() { return true }
+    let c: u32 = std.text.decode_char(text, at).c
+    if c < 128 { return !std.text.is_ascii_alnum(c.to_u8()) }
+    c < 0xC0 || (c >= 0x2000 && c < 0x2C00) || (c >= 0x3000 && c < 0x3040)
+}
+
+priv fn Desk.reached(d: wlkr_ui.Desk, id: ui.Id, whole: ui.Rect) -> ui.Rect {
+    if !(d.takes(id) is .Raw) { return whole }
+    let page = holder(d.w, id)
+    let .Some((from, end)) = (if page == wlkr_ui.page_id(d.live.win, d.live.frame.tab) { band(d.live.win, d.live.frame, d.w) } else { span(d.w, page) }) else { return whole }
+    let top = std.num.max(whole.y, from)
+    let r = ui.Rect.new(whole.x, top, whole.w, ui.nonneg_f32(std.num.min(whole.bottom(), end) - top))
+    let edge = d.live.frame.theme.prism.space_1
+    for (x, y) in [(r.x + r.w / 2.0, r.y + r.h / 2.0), (r.right() - edge, r.y + r.h / 2.0), (r.right() - edge, r.y + edge), (r.right() - edge, r.bottom() - edge), (r.x + edge, r.bottom() - edge)] {
+        if d.w.pick(.Control, x, y) is .Some(p) && p.target.owner.key == id.bits { return ui.Rect.new(x, y, 0.0, 0.0) }
+    }
+    r
+}
+
+fn Desk.takes(d: wlkr_ui.Desk, id: ui.Id) -> wlkr_ui.Takes {
+    for s in d.live.frame.parts { if s.id == id { return s.takes } }
+    for s in d.live.frame.over { if s.id == id { return s.takes } }
+    .Press
+}
+
+fn Desk.sees(d: wlkr_ui.Desk, words: str) -> bool {
+    let want = std.text.lower(words)
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = d.w.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let open = d.open_layer()
+    for n in nodes {
+        if !open.is_none() && !within(d.w, ui.Id { bits: n.id }, open) { continue }
+        if std.text.lower(label_of(bytes, n.label_at, n.label_len)).contains(want) || std.text.lower(label_of(bytes, n.value_at, n.value_len)).contains(want) { return true }
+    }
+    false
+}
+
+priv fn Desk.open_layer(d: wlkr_ui.Desk) -> ui.Id {
+    let name = if d.live.frame.query is .Some(_) { "palette" } else if d.live.frame.menu is .Some(_) { "menu" } else if d.live.win.over is .Some(_) { "over" } else { return ui.NO_KEY }
+    ui.key("window").child(name)
+}
+
+priv fn Desk.writes_tabs(d: wlkr_ui.Desk) -> bool fails { wlkr_ui.Fault } {
+    let texts = d.live.frame.texts
+    for spots in [d.live.frame.over.clone(), d.live.frame.parts.clone()] {
+        for s in spots {
+            if s.id != d.w.focused() { continue }
+            if texts.reading(s.key) is .Some(_) { fail wrong(4, "read_only", "\"${s.key}\" is only for reading.") }
+            let .Some(i) = texts.sheet(s.key) else { return false }
+            if texts.sheets[i].sheet.locked { fail wrong(4, "read_only", "\"${s.key}\" is locked.") }
+            return !texts.sheets[i].sheet.grows
+        }
+    }
+    false
+}
+
+fn change_of(win: wlkr_ui.Window, key: str, value: str) -> wlkr_ui.Change fails { wlkr_ui.Fault } {
+    let keys: Vec<str> = []
+    for tab in win.tabs {
+        for section in tab.sections {
+            for row in section.rows {
+                if row.key != key {
+                    keys.push(row.key.clone())
+                    continue
+                }
+                let picked: wlkr_ui.Value = match row.control {
+                    .Switch(_) => {
+                        if value != "on" && value != "off" { fail wrong(2, "bad_value", "\"$key\" is a switch. Set it to on or off.") }
+                        .On(value == "on")
+                    }
+                    .Choice { of, .. } | .Picker { of, .. } => {
+                        let options = [o.key.clone() for o in of]
+                        if !options.contains(value) {
+                            fail wlkr_ui.Fault { exit: 3, code: "no_such_option", message: "\"$key\" has no option \"$value\".", names: move options }
+                        }
+                        .Pick(value.clone())
+                    }
+                    .Field { .. } => .Text(value.clone())
+                    .Keys(_) => fail wrong(4, "read_only", "\"$key\" only shows a shortcut.")
+                }
+                return wlkr_ui.Change { key: key.clone(), value: move picked }
+            }
+        }
+    }
+    fail wlkr_ui.Fault { exit: 3, code: "no_such_setting", message: "No setting has the key \"$key\".", names: move keys }
+}
+
+fn Drive.take_input(mut p: wlkr_ui.Drive) -> Option<ui.Input> {
+    let .Some(input) = p.inputs.get_cloned(p.fed) else { return .None }
+    p.fed += 1
+    if p.fed == p.inputs.len() {
+        p.inputs = []
+        p.fed = 0
+    }
+    p.frames = 1
+    p.spent = 0
+    .Some(input)
+}
+
+fn Drive.aims(p: wlkr_ui.Drive) -> bool { p.fed < p.inputs.len() && !(p.inputs[p.fed] is .Key { .. }) }
+
+fn Desk.next(mut d: wlkr_ui.Desk) -> wlkr_ui.Act needs { ui.WindowHost } {
+    if d.drive.take_input() is .Some(input) { return .Feed(input) }
+    let ended = d.drive.at == d.order.steps.len()
+    let waits = if ended { d.drive.held } else { d.order.steps[d.drive.at] is .Wait(_) }
+    let moving = !waits && d.drive.spent < SETTLE_FRAMES && (d.drive.again || d.w.wants_frame())
+    if d.drive.frames > 0 || moving || !d.live.asks.is_empty() {
+        if d.drive.frames > 0 { d.drive.frames -= 1 } else { d.drive.spent += 1 }
+        d.drive.now += FRAME_NS
+        return .Frame(d.drive.now)
+    }
+    if d.drive.since == 0 { d.drive.since = ui.WindowHost.now_ns() }
+    if !waits && d.live.win.waiting && !(d.order.verb is .Open) && ui.WindowHost.now_ns() < d.drive.since + PATIENT_NS { return .Rest }
+    if ended && d.drive.tries < MOST_TRIES && d.choose(.None) {
+        d.drive.tries += 1
+        d.drive.held = false
+        return .Rest
+    }
+    if ended { return if d.reads_menu() { .Rest } else { .Done } }
+    d.drive.held_news = d.drive.unpainted
+    if d.drive.unpainted {
+        d.drive.now += FRAME_NS
+        return .Frame(d.drive.now)
+    }
+    let step = d.order.steps[d.drive.at].clone()
+    d.drive.held = step is .Wait(_)
+    try {
+        let done = d.take_step(step)?
+        if d.drive.looking { return .Rest }
+        if done {
+            d.drive.at += 1
+            d.drive.since = ui.WindowHost.now_ns()
+        }
+        d.drive.frames = std.num.max(d.drive.frames, 1)
+        d.drive.spent = 0
+        .Frame(d.drive.now)
+    } catch {
+        e => {
+            d.fault = .Some(move e)
+            .Done
+        }
+    }
+}
+
+fn Desk.take_step(mut d: wlkr_ui.Desk, step: wlkr_ui.Step) -> bool needs { ui.WindowHost } fails { wlkr_ui.Fault } {
+    match step {
+        .Press(name) if name.starts_with("figure.") => {
+            d.drive.looking = !d.menu_fresh()
+            if d.drive.looking { return false }
+            d.press_line(name)?
+        }
+        .Press(name) | .Move(name) => {
+            let .Some(r) = d.place(name, step is .Press(_))? else { return false }
+            let x = r.x + r.w / 2.0
+            let y = r.y + r.h / 2.0
+            d.drive.inputs.push(.Move { x, y })
+            if step is .Press(_) {
+                d.drive.inputs.push(.Down { x, y })
+                d.drive.inputs.push(.Up { x, y })
+                d.drive.inputs.push(.Move { x: d.drive.rest.x, y: d.drive.rest.y })
+            }
+        }
+        .Key { key, mods } => d.drive.inputs.push(.Key { key, mods })
+        .Type(text) => {
+            if d.w.field_route(d.w.focused()) is .None && !(d.takes(d.w.focused()) is .Raw) { fail wrong(4, "no_field", "No field is focused, so \"$text\" has nowhere to go. Press one first.") }
+            let tabs = d.writes_tabs()?
+            let cut = if tabs { text.len() } else { std.num.min(text.find("\n") ?? text.len(), text.find("\t") ?? text.len()) + 1 }
+            for c in text[0..std.num.min(cut, text.len())].chars() {
+                let ch: u32 = c
+                d.drive.inputs.push(.Key { key: if ch == 32 { .Space } else if ch == '\n' { .Enter } else if ch == '\t' && !tabs { .Tab } else { .Char { ch } } })
+            }
+            if cut < text.len() {
+                d.order.steps[d.drive.at] = .Type(text[cut..].clone())
+                return false
+            }
+        }
+        .See(words) => {
+            let now = ui.WindowHost.now_ns()
+            if !d.drive.looking { d.drive.since = now }
+            d.drive.looking = !d.sees(words)
+            if d.drive.looking && now > d.drive.since + LOOKING_NS {
+                d.drive.looking = false
+                fail wrong(4, "not_seen", "\"$words\" did not appear${if d.open_layer().is_none() { "" } else { " in what is open over the page" }} within ${LOOKING_NS / 1_000_000_000} seconds.")
+            }
+            return !d.drive.looking
+        }
+        .Slide { name, dx, dy } => {
+            let .Some(r) = d.place(name, true)? else { return false }
+            let x = r.x + r.w / 2.0
+            let y = r.y + r.h / 2.0
+            d.drive.inputs.push(.Move { x, y })
+            d.drive.inputs.push(.Down { x, y })
+            for i in 1..=SLIDES { d.drive.inputs.push(.Move { x: x + dx * i.to_f32() / SLIDES.to_f32(), y: y + dy * i.to_f32() / SLIDES.to_f32() }) }
+            d.drive.inputs.push(.Up { x: x + dx, y: y + dy })
+            d.drive.inputs.push(.Move { x: d.drive.rest.x, y: d.drive.rest.y })
+        }
+        .Folder(path) => if !d.choose(.Some(path.clone())) { fail wrong(4, "not_asked", "The app has not asked for a folder, so \"$path\" answers nothing.") }
+        .Set { key, value } => {
+            let c = change_of(d.live.win, key, value)?
+            let cmds = ui.Cmds.new<wlkr_ui.Event>()
+            if d.live.frame.on(d.live.win, .Set(move c), mut cmds) is .Some(done) { d.live.changes.push(move done) }
+        }
+        .Wheel(dy) => {
+            let r = d.w.rect_of(wlkr_ui.page_id(d.live.win, d.live.frame.tab)) ?? ui.Rect.zero()
+            d.drive.inputs.push(.Wheel { x: r.x + r.w / 2.0, y: r.y + r.h / 2.0, dy, precise: true })
+        }
+        .Size { w, h } => {
+            let wide = w.to_f32() + d.live.frame.room
+            d.sh.set_logical_size(wide.to_u32(), h)
+            d.astray = true
+            d.drive.inputs.push(.Resize { width: wide, height: h.to_f32() })
+        }
+        .System(dark) => d.drive.system = dark
+        .Ask(text) => d.live.asks.push(text.clone())
+        .Wait(ms) => d.drive.frames = (ms * 1_000_000 + FRAME_NS - 1) / FRAME_NS
+    }
+    true
+}
+
+fn whole(x: f32) -> i64 { x.round().to_i64() }
+
+fn label_of(bytes: [u8], at: u32, len: u32) -> str {
+    let from = at.to_u64()
+    std.text.from_utf8_slice(bytes[from..from + len.to_u64()]) ?? ""
+}
+
+fn role_name(role: u8) -> str {
+    match role {
+        2 => "scroll area"
+        3 => "list"
+        4 => "list item"
+        5 => "heading"
+        6 => "text"
+        7 => "button"
+        8 => "field"
+        9 => "switch"
+        10 => "dialog"
+        12 => "choice"
+        13 => "picture"
+        _ => "group"
+    }
+}
+
+fn state_of(flags: u8, focused: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    if (flags & ui.CHECKED) != 0 { out.push("on") }
+    if (flags & ui.SELECTED) != 0 { out.push("selected") }
+    if (flags & ui.EXPANDED) != 0 { out.push("open") }
+    if (flags & ui.DISABLED) != 0 { out.push("off limits") }
+    if (flags & ui.READ_ONLY) != 0 { out.push("read only") }
+    if focused { out.push("focused") }
+    out
+}
+
+pub fn Desk.screen(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Seen> {
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = d.w.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let stops = wlkr_ui.stops(d.live.win, d.live.frame)
+    let left: Vec<f32> = []
+    let top: Vec<f32> = []
+    let clips: Vec<ui.Rect> = []
+    let vp = d.w.vp()
+    let out: Vec<wlkr_ui.Seen> = []
+    for i in 0..nodes.len() {
+        let n = nodes[i]
+        let up = loop (k: u64 = i) {
+            if k == 0 { break i }
+            if nodes[k - 1].id == n.parent { break k - 1 }
+            continue(k - 1)
+        }
+        left.push(n.x + if up == i { 0.0 } else { left[up] })
+        top.push(n.y + if up == i { 0.0 } else { top[up] })
+        let clip = if up == i { ui.Rect.new(0.0, 0.0, vp.w, vp.h) } else { clips[up] }
+        let own = ui.Rect.new(left[i], top[i], n.w, n.h)
+        let role = role_name(n.role)
+        clips.push(if role == "scroll area" { own } else { clip })
+        if own.x >= clip.right() || own.right() <= clip.x || own.y >= clip.bottom() || own.bottom() <= clip.y { continue }
+        let text = label_of(bytes, n.label_at, n.label_len)
+        let value = label_of(bytes, n.value_at, n.value_len)
+        let name = ""
+        for s in stops { if s.id.bits == n.id { name = s.name.clone() } }
+        if !name.is_empty() { role = d.live.frame.texts.role(name) ?? role }
+        let plain = role == "group" || role == "scroll area" || role == "list"
+        if name.is_empty() && text.is_empty() && value.is_empty() && plain { continue }
+        if role == "text" && up != i && !plain && label_of(bytes, nodes[up].label_at, nodes[up].label_len).contains(text) { continue }
+        out.push(wlkr_ui.Seen {
+            role
+            text: move text
+            value: move value
+            state: state_of(n.flags, n.id == d.w.focused().bits)
+            name: move name
+            x: whole(left[i])
+            y: whole(top[i])
+            w: whole(n.w)
+            h: whole(n.h)
+        })
+    }
+    out
+}
+
+pub fn settings(win: wlkr_ui.Window) -> Vec<wlkr_ui.Setting> {
+    let out: Vec<wlkr_ui.Setting> = []
+    for tab in win.tabs {
+        for section in tab.sections {
+            for row in section.rows {
+                let (kind, value, options): (str, str, Vec<str>) = match row.control {
+                    .Switch { on } => ("switch", if on { "on" } else { "off" }, ["on", "off"])
+                    .Choice { at, of } => ("choice", at.clone(), [o.key.clone() for o in of])
+                    .Picker { at, of } => ("picker", at.clone(), [o.key.clone() for o in of])
+                    .Field { text, .. } => ("field", text.clone(), [])
+                    .Keys { text } => ("keys", text.clone(), [])
+                }
+                out.push(wlkr_ui.Setting {
+                    key: row.key.clone()
+                    kind: move kind
+                    value: move value
+                    options: move options
+                    label: row.label.clone()
+                    detail: row.detail.clone()
+                    tab: tab.key.clone()
+                    section: section.title.clone()
+                })
+            }
+        }
+    }
+    out
+}
+
+fn Desk.parts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.PartSeen> {
+    let out: Vec<wlkr_ui.PartSeen> = []
+    let spots = d.live.frame.parts.clone()
+    if d.live.win.over is .Some(_) { spots = d.live.frame.over.clone() }
+    if d.live.win.notice is .Some(n) { for a in n.actions { spots.push(wlkr_ui.Named { key: a.key.clone(), id: notice_action(a.key), takes: .Press }) } }
+    let bytes = d.w.a11y.curr.name_bytes()
+    for s in spots {
+        let x = wlkr_ui.PartSeen { key: s.key.clone(), role: "", label: "", value: "", state: [], drawn: !s.id.is_none() }
+        if d.w.a11y.node(s.id) is .Some(n) {
+            x.role = d.live.frame.texts.role(s.key) ?? role_name(n.role.raw())
+            x.label = label_of(bytes, n.label_at, n.label_len)
+            x.value = label_of(bytes, n.value_at, n.value_len)
+            x.state = state_of(n.flags, s.id == d.w.focused())
+        }
+        out.push(move x)
+    }
+    out
+}
+
+fn Desk.opened(d: wlkr_ui.Desk) -> wlkr_ui.Opened {
+    let f = d.live.frame
+    let (kind, query, at, lead): (str, str, u64, str) = match (f.query, f.menu) {
+        (.Some(q), _) => ("search", q.clone(), f.aim, "result.")
+        (.None, .Some(m)) => ("menu", m.clone(), f.point, "$m.")
+        (.None, .None) => {
+            let .Some(o) = d.live.win.over else { return wlkr_ui.Opened { kind: "", query: "", at: "", items: [] } }
+            let at = ""
+            for s in f.over { if s.id == d.w.focused() { at = s.key.clone() } }
+            return wlkr_ui.Opened { kind: "over", query: o.key.clone(), at: move at, items: [note(x.key, x.label) for x in d.parts()] }
+        }
+    }
+    let items: Vec<wlkr_ui.Note> = []
+    for s in wlkr_ui.stops(d.live.win, f) {
+        if !s.name.starts_with(lead) { continue }
+        let label = if d.w.a11y.node(s.id) is .Some(n) { label_of(d.w.a11y.curr.name_bytes(), n.label_at, n.label_len) } else { "" }
+        items.push(note(s.name, label))
+    }
+    let name = if at < items.len() { items[at].name.clone() } else { "" }
+    wlkr_ui.Opened { kind: move kind, query: move query, at: move name, items: move items }
+}
+
+pub fn Desk.status(d: wlkr_ui.Desk) -> wlkr_ui.Status {
+    let win = d.live.win
+    let f = d.live.frame
+    let page = wlkr_ui.page_id(win, f.tab)
+    let focus = ""
+    for s in wlkr_ui.stops(win, f) { if s.id == d.w.focused() { focus = s.name.clone() } }
+    let most = if d.w.scroll_range_of(page) is .Some(r) { r.most } else { 0.0 }
+    wlkr_ui.Status {
+        name: win.name.clone()
+        version: win.version.clone()
+        tab: win.tabs[f.tab].key.clone()
+        appearance: match win.appearance { .Light => "light", .Dark => "dark", .System => "system" }
+        dark: f.theme.dark
+        focus: move focus
+        running: !(d.stay is .Once)
+        open: !(d.stay is .Once) && d.shows()
+        figure: if win.figure is .Some(f) { .Some(wlkr_ui.FigureSeen { tip: f.tip.clone(), menu: f.menu.clone() }) } else { .None }
+        opened: d.opened()
+        scroll: wlkr_ui.Scroll { at: whole(d.w.eph.scroll_at(page, d.w.now_ns).x), most: whole(most) }
+        width: whole(d.w.vp().w - f.room)
+        height: whole(d.w.vp().h)
+        settings: wlkr_ui.settings(win)
+        parts: d.parts()
+        aside: if win.tabs[f.tab].aside is .Some(a) { a.text.clone() } else if win.aside is .Some(a) { a.text.clone() } else { "" }
+        notice: if win.notice is .Some(n) { n.text.clone() } else { "" }
+        waiting: win.waiting
+        would: d.would.clone()
+        note: d.note.clone()
+    }
+}
+
+pub fn Answer.say(mut a: wlkr_ui.Answer, line: str) {
+    a.err.push(line)
+    a.err.push("\n")
+}
+
+pub fn Answer.tell<T: std.Json>(mut a: wlkr_ui.Answer, value: T) {
+    a.out.push(std.json.encode(value))
+    a.out.push("\n")
+}
+
+fn Answer.guide(mut a: wlkr_ui.Answer, g: wlkr_ui.Guide) {
+    a.say("Only open opens a window. Everything else runs offscreen, or in the open window with --live. Words go to stderr and --json goes to stdout.")
+    a.say("\nCommands")
+    for n in g.commands { a.say("  ${n.name}\n      ${n.about}") }
+    a.say("\nSteps, taken in order")
+    for n in g.steps { a.say("  ${n.name}\n      ${n.about}") }
+    a.say("\nNames")
+    for n in g.names { a.say("  ${n.name}\n      ${n.about}") }
+    a.say("\nExit codes")
+    a.say("  0 done")
+    for e in g.errors { a.say("  ${e.exit} ${e.code}: ${e.about}") }
+}
+
+fn Answer.screen(mut a: wlkr_ui.Answer, s: wlkr_ui.Shot) {
+    a.say("${s.picture} ${s.width}x${s.height} ${s.tab} ${if s.dark { "dark" } else { "light" }}")
+    for n in s.screen {
+        let line = "${n.role} \"${n.text}\""
+        if !n.value.is_empty() { line.push(" = ${n.value}") }
+        if !n.state.is_empty() { line.push(" (${std.text.join(n.state, ", ")})") }
+        if !n.name.is_empty() { line.push(" [${n.name}]") }
+        a.say("${line} at ${n.x},${n.y} ${n.w}x${n.h}")
+    }
+    for x in s.would { a.say("would $x") }
+    if !s.note.is_empty() { a.say(s.note) }
+}
+
+fn Answer.status(mut a: wlkr_ui.Answer, s: wlkr_ui.Status) {
+    a.say("${s.name} ${s.version}, ${s.tab} tab, ${s.appearance} appearance, ${if s.dark { "dark" } else { "light" }}")
+    a.say("focus ${if s.focus.is_empty() { "nowhere" } else { s.focus }}, scrolled ${s.scroll.at} of ${s.scroll.most}, ${s.width}x${s.height}")
+    if s.running && !s.open { a.say("running with no window") }
+    if s.figure is .Some(f) {
+        a.say("in the menu bar \"${f.tip}\"")
+        for l in f.menu { a.say(if l.label.is_empty() { "  --" } else if l.ready { "  figure.${l.key} ${l.label}" } else { "  ${l.label}" }) }
+    }
+    if !s.opened.kind.is_empty() {
+        a.say("${s.opened.kind} open on \"${s.opened.query}\"")
+        for n in s.opened.items { a.say("  ${n.name} ${n.about}${if n.name == s.opened.at { " (selected)" } else { "" }}") }
+    }
+    if !s.aside.is_empty() { a.say("beside the title \"${s.aside}\"") }
+    if !s.notice.is_empty() { a.say("notice \"${s.notice}\"") }
+    if s.waiting { a.say("still waiting for something") }
+    for x in s.parts {
+        let line = "${x.key}: ${x.role} \"${x.label}\""
+        if !x.value.is_empty() { line.push(" = ${x.value}") }
+        if !x.state.is_empty() { line.push(" (${std.text.join(x.state, ", ")})") }
+        if !x.drawn { line.push(" listed and not drawn") }
+        a.say(line)
+    }
+    for x in s.would { a.say("would $x") }
+    for x in s.settings {
+        let line = "${x.key} = ${x.value}"
+        if !x.options.is_empty() { line.push(" of ${std.text.join(x.options, ", ")}") }
+        a.say("${line} (${x.tab}: ${x.label})")
+    }
+}
+
+fn not_saved(path: str) -> wlkr_ui.Fault { wrong(1, "not_saved", "The picture could not be saved to $path.") }
+
+pub fn Desk.shoot(mut d: wlkr_ui.Desk) -> wlkr_ui.Shot needs { ui.WindowHost, std.sys.Env, std.sys.Fs } fails { wlkr_ui.Fault } {
+    let path = if d.order.out.is_empty() {
+        let temp = if d.order.temp.is_empty() { std.sys.Env.var("TMPDIR") ?? "/tmp" } else { d.order.temp.clone() }
+        std.path.join(temp, "${std.text.ascii_lower_str(d.live.win.name).replace(" ", "-")}-shot.png")
+    } else { std.path.join(d.order.folder, d.order.out) }
+    let to = if d.stay is .Once { path.clone() } else { shot_file(d.door.path, d.order.slot) }
+    if d.order.figure {
+        let .Some(f) = d.live.win.figure else { fail wrong(3, "no_figure", "This app has nothing in the menu bar.") }
+        let art = f.drawn(figure_side() * 2)?
+        try { std.sys.Fs.write(to, image.png_encode(art)?)? } catch { _ => fail not_saved(path) }
+    } else if !d.sh.screenshot(to) { fail not_saved(path) }
+    let names = names_of(wlkr_ui.stops(d.live.win, d.live.frame))
+    for n in d.menu_names() { names.push(n.clone()) }
+    let note = if d.put_away { "The window is hidden. This is how it would look." } else { "" }
+    if !d.note.is_empty() { note = if note.is_empty() { d.note.clone() } else { "$note ${d.note}" } }
+    wlkr_ui.Shot {
+        picture: move path
+        width: if d.order.figure { figure_side().to_i64() } else { whole(d.w.vp().w) }
+        height: if d.order.figure { figure_side().to_i64() } else { whole(d.w.vp().h) }
+        tab: d.live.win.tabs[d.live.frame.tab].key.clone()
+        dark: d.live.frame.theme.dark
+        screen: d.screen()
+        names: move names
+        would: d.would.clone()
+        note: move note
+    }
+}
+
+pub fn Desk.answer(mut d: wlkr_ui.Desk) -> wlkr_ui.Answer needs { ui.WindowHost, std.sys.Env, std.sys.Fs } {
+    if d.said.clone() is .Some(said) { return move said }
+    let a = wlkr_ui.Answer {}
+    let json = d.order.json
+    if d.fault.is_none() {
+        match d.order.verb {
+            .Open => if d.awaits { a.opening(d.opening(d.moved), json) }
+            .Close | .Quit => a.closing(wlkr_ui.Closing { changed: d.moved || d.ends(), running: !d.ends() }, json)
+            .Tool => {}
+            .Help => a.guide(wlkr_ui.Guide.new(d.tool))
+            .Describe => if json { a.tell(wlkr_ui.Guide.new(d.tool)) } else { a.guide(wlkr_ui.Guide.new(d.tool)) }
+            .Status => if json { a.tell(d.status()) } else { a.status(d.status()) }
+            .Shot => {
+                try {
+                    let shot = d.shoot()?
+                    a.picture = shot.picture.clone()
+                    if json { a.tell(shot) } else { a.screen(shot) }
+                } catch { e => d.fault = .Some(move e) }
+            }
+        }
+    }
+    let .Some(f) = d.fault.clone() else { return move a }
+    a.say(f.message)
+    if !f.names.is_empty() { a.say("There is ${std.text.join(f.names, ", ")}.") }
+    if json { a.tell(wlkr_ui.Problem { code: f.code.clone(), message: f.message.clone(), names: f.names.clone() }) }
+    a.exit = f.exit
+    move a
+}
+
+pub fn Desk.finish(mut d: wlkr_ui.Desk, move a: wlkr_ui.Answer) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
+    d.unperch()
+    d.errands.close()
+    d.door.close()
+    d.sh.close()
+    let last = d.said.clone() ?? a
+    last.print()
+    last.exit
+}
+
+fn Answer.print(a: wlkr_ui.Answer) needs { std.sys.Stdio } {
+    if !a.err.is_empty() { std.sys.Stdio.eprintln(a.err.trim_end()) }
+    if !a.out.is_empty() {
+        std.sys.Stdio.write_out(std.bytes.of_str(a.out)) catch {
+            std.sys.IoError { .. } => std.sys.Stdio.eprintln("The answer could not be written to stdout.")
+        }
+    }
+}

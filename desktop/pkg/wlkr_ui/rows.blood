@@ -1,0 +1,93 @@
+namespace wlkr_ui
+
+priv fn plain(move key: str, move label: str, move control: wlkr_ui.Control) -> wlkr_ui.Row {
+    wlkr_ui.Row { key: move key, label: move label, control: move control }
+}
+
+pub fn Row.switch(move key: str, move label: str, on: bool) -> wlkr_ui.Row { plain(move key, move label, .Switch { on }) }
+
+pub fn Row.choice(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>) -> wlkr_ui.Row {
+    plain(move key, move label, .Choice { at: at.clone(), of: move of })
+}
+
+pub fn Row.picker(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>) -> wlkr_ui.Row {
+    plain(move key, move label, .Picker { at: at.clone(), of: move of })
+}
+
+pub fn Row.field(move key: str, move label: str, text: str) -> wlkr_ui.Row {
+    plain(move key, move label, .Field { text: text.clone(), hint: "Not set" })
+}
+
+pub fn Row.keys(move key: str, move label: str, move text: str) -> wlkr_ui.Row { plain(move key, move label, .Keys { text: move text }) }
+
+pub fn Row.with_detail(move r: wlkr_ui.Row, move detail: str) -> wlkr_ui.Row { wlkr_ui.Row { detail: move detail, ..r } }
+
+pub fn Row.with_also(move r: wlkr_ui.Row, move also: str) -> wlkr_ui.Row { wlkr_ui.Row { also: move also, ..r } }
+
+pub fn Row.with_hint(move r: wlkr_ui.Row, move hint: str) -> wlkr_ui.Row {
+    let text = if r.control is .Field { text, .. } { text.clone() } else { return move r }
+    wlkr_ui.Row { control: .Field { text: move text, hint: move hint }, ..r }
+}
+
+pub fn Item.new(move key: str, move label: str) -> wlkr_ui.Item { wlkr_ui.Item { key: move key, label: move label } }
+
+pub fn Tab.own(move key: str, move label: str, move icon: str, move page: wlkr_ui.Page) -> wlkr_ui.Tab {
+    wlkr_ui.Tab { key: move key, label: move label, icon: move icon, page: .Some(move page) }
+}
+
+pub fn Part.new(move key: str, move label: str) -> wlkr_ui.Part { wlkr_ui.Part { key: move key, label: move label } }
+
+pub fn Part.with_also(move p: wlkr_ui.Part, move also: str) -> wlkr_ui.Part { wlkr_ui.Part { also: move also, ..p } }
+
+pub fn Part.in_group(move p: wlkr_ui.Part, move group: str, chosen: bool) -> wlkr_ui.Part { wlkr_ui.Part { group: move group, chosen, ..p } }
+
+pub fn Part.editor(move key: str, move label: str, text: str) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Editor { text: text.clone(), hint: "", locked: false, grows: false } }
+}
+
+pub fn Part.note(move key: str, move label: str, text: str) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Editor { text: text.clone(), hint: "", locked: false, grows: true } }
+}
+
+pub fn Part.with_hint(move p: wlkr_ui.Part, move hint: str) -> wlkr_ui.Part {
+    let .Editor { text, locked, grows, .. } = p.holds else { return move p }
+    let holds: wlkr_ui.Holds = .Editor { text: text.clone(), hint: move hint, locked, grows }
+    wlkr_ui.Part { holds: move holds, ..p }
+}
+
+pub fn Part.locked(move p: wlkr_ui.Part, on: bool) -> wlkr_ui.Part {
+    let .Editor { text, hint, grows, .. } = p.holds else { return move p }
+    let holds: wlkr_ui.Holds = .Editor { text: text.clone(), hint: hint.clone(), locked: on, grows }
+    wlkr_ui.Part { holds: move holds, ..p }
+}
+
+pub fn Part.of_document(move p: wlkr_ui.Part, move document: str) -> wlkr_ui.Part { wlkr_ui.Part { document: move document, ..p } }
+
+pub fn Part.reader(move key: str, move label: str, markdown: str) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Reader { text: markdown.clone() } }
+}
+
+pub fn Part.number(move key: str, move label: str, at: i64, least: i64, most: i64) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Number { at, least, most } }
+}
+
+pub fn Part.choice(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Choice { at: at.clone(), of: move of } }
+}
+
+pub fn Shortcut.cmd(move key: str, move label: str, ch: u32) -> wlkr_ui.Shortcut {
+    wlkr_ui.Shortcut { key: move key, label: move label, on: .Char { ch }, mods: ui.Mods { cmd: true } }
+}
+
+pub fn Size.usual() -> wlkr_ui.Size {
+    let n = wlkr_ui.Native {}
+    wlkr_ui.Size { w: n.window_w, h: n.window_h, min_w: n.window_min_w, min_h: n.window_min_h }
+}
+
+pub fn Appearance.read(key: str) -> wlkr_ui.Appearance {
+    match key {
+        "light" => .Light
+        "dark" => .Dark
+        _ => .System
+    }
+}

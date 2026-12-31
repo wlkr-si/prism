@@ -1,0 +1,20 @@
+Package {
+    name: "wlkr_ui"
+    version: "0.0.0"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.tokens", source: .Blood, caps: [] }
+        Dep { name: "md", source: .Blood, caps: [] }
+        Dep { name: "motion", source: .Blood, caps: [] }
+        Dep { name: "image", source: .Blood, caps: [] }
+        Dep { name: "svg", source: .Blood, caps: [] }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["wlkr_ui_*"]
+        macos: Link {
+            c_sources: ["mac/system.m", "mac/errands.m", "mac/figure.m"]
+            c_flags: ["-fobjc-arc"]
+            frameworks: ["AppKit"]
+        }
+    } }
+}

@@ -1,0 +1,46 @@
+namespace wlkr_knobs
+
+pub struct Part {
+    pub name: str
+    pub id: ui.Id
+}
+
+pub fn parts(l: wlkr_ui.Live) -> Vec<wlkr_knobs.Part> {
+    let out: Vec<wlkr_knobs.Part> = []
+    for s in wlkr_ui.places(l.win, l.frame) { out.push(wlkr_knobs.Part { name: s.name.clone(), id: s.id }) }
+    let stops = wlkr_ui.stops(l.win, l.frame)
+    for i in 0..stops.len() - l.frame.extra.len() { out.push(wlkr_knobs.Part { name: stops[i].name.clone(), id: stops[i].id }) }
+    out
+}
+
+pub fn uses(l: wlkr_ui.Live, p: wlkr_knobs.Part, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<u64> {
+    let found = uses_all(l, [p.clone()], page)
+    found[0].clone()
+}
+
+pub fn uses_all(l: wlkr_ui.Live, asked: Vec<wlkr_knobs.Part>, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<Vec<u64>> {
+    let stage = wlkr_knobs.Stage.new(l)
+    stage.study(l, asked, false, page)
+    let every = [i for i in 0..asked.len()]
+    let told: Vec<wlkr_knobs.Told> = []
+    let out: Vec<Vec<u64>> = [[] for _i in 0..asked.len()]
+    for at in 0..count() {
+        let pass: wlkr_knobs.Pass = if moves(l.frame.theme, at) { .Moving } else { .Every }
+        let left = every.clone()
+        for turn in 0..stage.most([at]) {
+            if left.is_empty() { break }
+            let changed = stage.changed([at], turn, left, pass, 0, stage.poses.len(), mut told, page)
+            for i in changed { out[i].push(at) }
+            left = [i for i in left if !changed.contains(i)]
+        }
+    }
+    out
+}
+
+pub fn uses_screen(l: wlkr_ui.Live, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> Vec<u64> {
+    let s = Survey.new("", l, page)
+    while !s.work(std.u64.MAX, page) {}
+    s.used()
+}
+
+priv fn moves(t: wlkr_ui.Theme, at: u64) -> bool { is_time(at) || worth(t, at) is .Curve(_) }

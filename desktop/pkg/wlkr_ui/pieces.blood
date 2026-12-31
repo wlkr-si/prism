@@ -1,0 +1,189 @@
+namespace wlkr_ui
+
+pub fn line(p: wlkr_ui.Pen, name: str, text: str, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) { one_line(p, name, text, .Fill, style, mut v) }
+
+priv fn one_line(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) {
+    let look = v.style(style)
+    v.text_box(name, text, w, .Fixed { pt: std.f32.ceil(style.font.size_pt * p.theme.native.line_box) }, look)
+}
+
+pub fn prose(p: wlkr_ui.Pen, size: f32, ink: ui.Color) -> ui.Style { prose_in(p.theme, size, ink) }
+
+fn prose_in(t: wlkr_ui.Theme, size: f32, ink: ui.Color) -> ui.Style {
+    ui.Style { font: ui.Font { line_height: std.f32.round(size * t.native.leading), ..font(REGULAR, size) }, color: .Some(ink) }
+}
+
+pub fn paragraph(p: wlkr_ui.Pen, name: str, text: str, mut v: ui.View<wlkr_ui.Event>) { wraps(p, name, text, .Fill, prose(p, p.theme.prism.text_md, p.theme.soft(p.under)), mut v) }
+
+pub fn wraps(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, style: ui.Style, mut v: ui.View<wlkr_ui.Event>) { wraps_in(p.f, name, text, w, style, mut v) }
+
+pub fn icon_button(p: wlkr_ui.Pen, key: str, label: str, symbol: str, ready: bool, mut v: ui.View<wlkr_ui.Event>) {
+    let s = p.theme.prism
+    let lit = p.lit(key, v)
+    tile(p, key, label, symbol, ready, lit, p.round(s.radius_md), say(key, .Pressed), mut v)
+}
+
+priv fn tile(p: wlkr_ui.Pen, key: str, label: str, symbol: str, ready: bool, lit: bool, round: f32, does: wlkr_ui.Event, mut v: ui.View<wlkr_ui.Event>) {
+    let t = p.theme
+    let s = t.prism
+    let id = v.scope_id().child(key)
+    let awake = glow(mut v, t, "$key.awake", ready && v.is_hovered(id))
+    let down = glow(mut v, t, "$key.down", ready && p.f.pressed == id)
+    let style = v.style(ui.Style {
+        bg: .Some(washed(p.under, s.fill_hover, awake))
+        radius: round
+        scale: 1.0 - down * (1.0 - s.press_scale)
+    })
+    v.row(key, ui.Box { w: .Fixed { pt: s.control_h_sm }, h: .Fixed { pt: s.control_h_sm }, align: .Center, justify: .Center, style }) { mut v =>
+        ring(p, lit, s.control_h_sm, s.control_h_sm, round, mut v)
+        if ready { v.on_click(does.clone()) }
+        v.describe_label(label)
+        v.describe(if ready { ui.SELECTABLE } else if p.f.held == id { 0 } else { ui.DISABLED }, "")
+        v.system_symbol("symbol", symbol, s.control_icon_sm, s.control_icon_xs, 1, .Color { color: if ready { ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake) } else { t.faded(p.under) } })
+        v.decorative()
+    }
+}
+
+pub fn number(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
+    let .Some(i) = p.part(key) else { return }
+    let .Number { at, least, most } = p.parts[i].holds else { return }
+    let t = p.theme
+    let s = t.prism
+    let label = p.parts[i].label
+    let id = v.scope_id().child(key)
+    let lit = p.lights(key, id) || p.lights("$key.less", id.child("$key.less")) || p.lights("$key.more", id.child("$key.more"))
+    let face = font(MEDIUM, s.text_md)
+    let middle = std.f32.ceil(std.num.max(v.measure_text("$least", face), v.measure_text("$most", face))) + 2.0 * s.space_1
+    let wide = middle + 2.0 * s.control_h_sm
+    let round = p.round(s.radius_md)
+    let under = wash(p.under, s.fill_subtle)
+    let style = v.style(ui.Style { bg: .Some(under), radius: round })
+    v.row(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: s.control_h_sm }, align: .Center, style }) { mut v =>
+        ring(p, lit, wide, s.control_h_sm, round, mut v)
+        let inner = p.on(under)
+        tile(inner, "$key.less", "$label, one less", "minus", at > least, false, round, say(key, .Count(at - 1)), mut v)
+        counts(key, at, least, most, mut v)
+        let ink = v.style(ui.Style { text_align: .Some(.Center), ..words(MEDIUM, s.text_md, s.content_primary) })
+        v.text_box("at", "$at", .Fixed { pt: middle }, .Hug, ink)
+        v.decorative()
+        tile(inner, "$key.more", "$label, one more", "plus", at < most, false, round, say(key, .Count(at + 1)), mut v)
+        counts(key, at, least, most, mut v)
+    }
+    counts(key, at, least, most, mut v)
+    v.describe_label(label)
+    v.describe(0, "$at")
+}
+
+priv fn counts(key: str, at: i64, least: i64, most: i64, mut v: ui.View<wlkr_ui.Event>) {
+    v.on_input_masked(ui.InputMask.of(.Down).with(.Key)) { move e =>
+        let to: Option<i64> = match e.kind {
+            .Key { key: pressed, .. } => match pressed {
+                .Up | .Right => .Some(at + 1)
+                .Down | .Left => .Some(at - 1)
+                .Home => .Some(least)
+                .End => .Some(most)
+                _ => .None
+            }
+            _ => .None
+        }
+        match to {
+            .Some(n) if n != at && n >= least && n <= most => .Send(say(key, .Count(n)))
+            .Some(_) => .Take
+            .None => .Pass
+        }
+    }
+}
+
+fn Pen.on(p: wlkr_ui.Pen, under: ui.Color) -> wlkr_ui.Pen {
+    wlkr_ui.Pen { at: p.at.clone(), theme: p.theme.clone(), under, room: p.room, outer: p.outer, gap: p.gap, bleed: p.bleed, f: p.f, parts: p.parts }
+}
+
+priv fn Pen.lit_in(p: wlkr_ui.Pen, key: str, of: Vec<wlkr_ui.Item>, track: ui.Id) -> bool {
+    for item in of { if p.lights(key, track.child("$key.${item.key}")) { return true } }
+    false
+}
+
+pub fn segmented(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
+    let .Some(i) = p.part(key) else { return }
+    let .Choice { at, of } = p.parts[i].holds else { return }
+    let t = p.theme
+    let s = t.prism
+    let whole = options_width(of, t, mut v)
+    let wide = std.num.min(whole, p.room.w)
+    let each: ui.Sizing = if whole > p.room.w { .Fill } else { .Hug }
+    let lit = p.lit_in(key, of, v.scope_id().child(key))
+    let round = p.round(s.radius_md)
+    let under = wash(p.under, s.fill_subtle)
+    let track = v.style(ui.Style { bg: .Some(under), radius: round, pad: ui.Insets.all(s.space_0_5) })
+    v.row(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: s.control_h_sm }, gap: s.space_0_5, style: track }) { mut v =>
+        ring(p, lit, wide, s.control_h_sm, round, mut v)
+        for n in 0..of.len() { option(key, "$key.${of[n].key}", of, n, of[n].key == at, each, round, under, t, mut v) }
+    }
+    v.describe_label(p.parts[i].label)
+    v.describe(0, at)
+}
+
+pub fn one_of(p: wlkr_ui.Pen, key: str, mut v: ui.View<wlkr_ui.Event>) {
+    let .Some(i) = p.part(key) else { return }
+    let .Choice { at, of } = p.parts[i].holds else { return }
+    let t = p.theme
+    let s = t.prism
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: s.control_h_sm }, gap: s.space_4 }) { mut v =>
+        for n in 0..of.len() {
+            let name = "$key.${of[n].key}"
+            let on = of[n].key == at
+            let shown = glow(mut v, t, "$name.on", on)
+            let awake = glow(mut v, t, "$name.awake", v.is_hovered(v.scope_id().child(name)))
+            let lit = p.lights(key, v.scope_id().child(name))
+            let wide = std.f32.ceil(v.measure_text(of[n].label, font(MEDIUM, s.text_md))) + s.control_border
+            v.row(name, ui.Box { w: .Fixed { pt: wide }, h: .Fill, align: .Center }) { mut v =>
+                ring(p, lit, wide, s.control_h_sm, s.radius_md, mut v)
+                v.on_click(pick(key, of[n]))
+                v.describe_radio(on)
+                v.describe_label(of[n].label)
+                if n > 0 { v.on_key(.Left, ui.Mods {}, pick(key, of[n - 1])) }
+                if n + 1 < of.len() { v.on_key(.Right, ui.Mods {}, pick(key, of[n + 1])) }
+                let ink = v.style(words(MEDIUM, s.text_md, ui.Color.mix_srgb(t.soft(p.under), s.content_primary, std.num.max(awake, shown))))
+                v.text("label", of[n].label, ink)
+                v.decorative()
+            }
+        }
+    }
+    v.describe_label(p.parts[i].label)
+    v.describe(0, at)
+}
+
+pub fn copies(p: wlkr_ui.Pen, key: str, text: str, mut v: ui.View<wlkr_ui.Event>) {
+    let t = p.theme
+    let s = t.prism
+    let id = v.scope_id().child(key)
+    let lit = p.lit(key, v)
+    let done = p.f.copied == key
+    let awake = glow(mut v, t, "$key.awake", v.is_hovered(id))
+    let wide = std.num.min(std.f32.ceil(std.num.max(v.measure_text(text, font(MONO, s.text_sm)), v.measure_text(COPIED, font(REGULAR, s.text_sm)))) + s.control_border, p.room.w)
+    v.row(key, ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: s.control_h_sm }, align: .Center }) { mut v =>
+        ring(p, lit, wide, s.control_h_sm, s.radius_md, mut v)
+        v.on_click(.Copy(wlkr_ui.Change { key: key.clone(), value: .Text(text.clone()) }))
+        v.describe_label("Copy $text")
+        v.describe(ui.SELECTABLE, if done { COPIED } else { "" })
+        if done { line(p, "done", COPIED, words(REGULAR, s.text_sm, s.content_primary), mut v) } else {
+            line(p, "words", text, words(MONO, s.text_sm, ui.Color.mix_srgb(t.soft(p.under), s.content_primary, awake)), mut v)
+        }
+        v.decorative()
+    }
+}
+
+const COPIED: str = "Copied"
+
+pub fn head(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, end: bool, mut v: ui.View<wlkr_ui.Event>) {
+    let s = p.theme.prism
+    one_line(p, name, text, w, ui.Style { text_align: .Some(if end { .Right } else { .Left }), ..words(MEDIUM, s.text_sm, p.theme.soft(p.under)) }, mut v)
+}
+
+pub fn cell(p: wlkr_ui.Pen, name: str, text: str, w: ui.Sizing, end: bool, mut v: ui.View<wlkr_ui.Event>) {
+    let s = p.theme.prism
+    let none = text.is_empty()
+    let ink = if none { p.theme.soft(p.under) } else { s.content_primary }
+    let style = ui.Style { text_align: .Some(if end { .Right } else { .Left }), ..words(if end { FIGURES } else { REGULAR }, s.text_md, ink) }
+    one_line(p, name, if none { "–" } else { text }, w, style, mut v)
+}

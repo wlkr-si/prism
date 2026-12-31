@@ -1,0 +1,160 @@
+namespace wlkr_knobs
+
+const PERCENT: u64 = 100
+const MILLIS: u64 = 1_000
+const MOST: u64 = 10_000
+
+fn rounded(x: f32) -> f32 { (x * MILLIS.to_f32()).round() / MILLIS.to_f32() }
+
+pub fn tidy(w: wlkr_ui.Worth) -> wlkr_ui.Worth {
+    match w {
+        .Colour(c) => .Colour(ui.Color.from_rgb(packed(c), rounded(c.a)))
+        .Number(x) => .Number(rounded(x))
+        .Curve(.Bezier { x1, y1, x2, y2 }) => .Curve(.Bezier { x1: rounded(x1), y1: rounded(y1), x2: rounded(x2), y2: rounded(y2) })
+        .Curve(_) => w
+    }
+}
+
+pub fn spelled(at: u64) -> str {
+    let word = name(at)
+    if home(at) is .Native { return word }
+    let out = ""
+    for i in 0..word.len() {
+        let inner = i > 0 && i + 1 < word.len() && std.text.is_ascii_digit(word.byte(i - 1)) && std.text.is_ascii_digit(word.byte(i + 1))
+        out.push(if word.byte(i) == 95 && !inner { "-" } else { word[i..i + 1] })
+    }
+    out
+}
+
+fn trimmed(x: f32) -> str {
+    let thousandths = (x * MILLIS.to_f32()).round().to_i64()
+    let size = if thousandths < 0 { 0 - thousandths } else { thousandths }
+    let out = if thousandths < 0 { "-" } else { "" }
+    out.push("${size / 1000}")
+    let rest = size % 1000
+    if rest == 0 { return out }
+    let digits = "${1000 + rest}"[1..].clone()
+    while digits.ends_with("0") { digits = digits[0..digits.len() - 1].clone() }
+    out.push(".${digits}")
+    out
+}
+
+pub fn is_time(at: u64) -> bool { name(at).starts_with("duration_") || name(at).ends_with("_s") }
+
+fn is_grade(at: u64) -> bool { name(at).starts_with("weight_") }
+
+fn is_share(at: u64) -> bool { name(at).ends_with("_scale") || name(at).ends_with("_opacity") }
+
+fn is_bare(at: u64) -> bool { is_grade(at) || is_share(at) || name(at).ends_with("_rows") }
+
+fn channel(x: f32) -> u32 { ui.linear_to_srgb_u8(x).to_u32() }
+
+fn joined(r: f32, g: f32, b: f32) -> u32 { (channel(r) << 16) | (channel(g) << 8) | channel(b) }
+
+fn packed(c: ui.Color) -> u32 { joined(c.r, c.g, c.b) }
+
+pub fn hex(c: ui.Color) -> str {
+    let all = packed(c)
+    let out = "#"
+    for i in 0..6u32 {
+        let digit = (all >> (20 - 4 * i)) & 15
+        out.push(std.text.from_scalar(if digit < 10 { 48 + digit } else { 87 + digit }))
+    }
+    out
+}
+
+pub fn said(at: u64, w: wlkr_ui.Worth) -> str {
+    match w {
+        .Colour(c) => if c.a == 1.0 { hex(c) } else { "${hex(c)}/${trimmed(c.a * PERCENT.to_f32())}%" }
+        .Number(x) => if is_time(at) { "${trimmed(x * MILLIS.to_f32())}ms" } else { trimmed(x) }
+        .Curve(.Bezier { x1, y1, x2, y2 }) => "${trimmed(x1)},${trimmed(y1)},${trimmed(x2)},${trimmed(y2)}"
+        .Curve(_) => "linear"
+    }
+}
+
+priv fn number(text: str) -> Option<f32> {
+    let x = std.num.parse_f64(text) catch { std.Malformed { .. } => return .None }
+    if std.f32.is_finite(x.to_f32()) { .Some(x.to_f32()) } else { .None }
+}
+
+priv fn colour(text: str) -> Option<ui.Color> {
+    let cut = text.find("/") ?? text.len()
+    let code = text[0..cut].clone()
+    if code.len() != 7 || !code.starts_with("#") { return .None }
+    let all: u32 = 0
+    for i in 1..7u64 {
+        let b = std.text.ascii_lower_str(code).byte(i).to_u32()
+        let digit = if b >= 48 && b <= 57 { b - 48 } else if b >= 97 && b <= 102 { b - 87 } else { return .None }
+        all = (all << 4) | digit
+    }
+    if cut == text.len() { return .Some(ui.Color.from_rgb(all, 1.0)) }
+    let part = text[cut + 1..].clone()
+    if !part.ends_with("%") { return .None }
+    let .Some(percent) = number(part[0..part.len() - 1]) else { return .None }
+    if percent < 0.0 || percent > PERCENT.to_f32() { return .None }
+    .Some(ui.Color.from_rgb(all, percent / PERCENT.to_f32()))
+}
+
+priv fn without(text: str, unit: str) -> str { if text.ends_with(unit) { text[0..text.len() - unit.len()].clone() } else { text.clone() } }
+
+pub fn heard(at: u64, text: str, kind: wlkr_ui.Worth) -> Option<wlkr_ui.Worth> {
+    match kind {
+        .Colour(_) => {
+            let .Some(c) = colour(text) else { return .None }
+            .Some(.Colour(c))
+        }
+        .Number(_) => {
+            let whole = is_time(at) && (text.ends_with("ms") || !text.ends_with("s"))
+            let unit = if !is_time(at) { "px" } else if whole { "ms" } else { "s" }
+            let .Some(x) = number(without(text, unit)) else { return .None }
+            if x < 0.0 || x > MOST.to_f32() { return .None }
+            .Some(.Number(if whole { x / MILLIS.to_f32() } else { x }))
+        }
+        .Curve(_) => {
+            let points: Vec<f32> = []
+            for part in text.split(",") {
+                let .Some(x) = number(part.trim()) else { return .None }
+                points.push(x)
+            }
+            if points.len() != 4 || points[0] < 0.0 || points[0] > 1.0 || points[2] < 0.0 || points[2] > 1.0 || points[1].abs() > MOST.to_f32() || points[3].abs() > MOST.to_f32() { return .None }
+            .Some(.Curve(.Bezier { x1: points[0], y1: points[1], x2: points[2], y2: points[3] }))
+        }
+    }
+}
+
+priv fn css(at: u64, w: wlkr_ui.Worth) -> str {
+    match w {
+        .Colour(c) => if c.a == 1.0 { hex(c) } else { "color-mix(in srgb, ${hex(c)} ${trimmed(c.a * PERCENT.to_f32())}%, transparent)" }
+        .Number(_) => if is_time(at) || is_bare(at) { said(at, w) } else { "${said(at, w)}px" }
+        .Curve(_) => "cubic-bezier(${said(at, w)})"
+    }
+}
+
+priv fn literal(w: wlkr_ui.Worth) -> str {
+    let x = if w is .Number(x) { x } else { 0.0 }
+    let text = trimmed(x)
+    if text.contains(".") { text } else { "${text}.0" }
+}
+
+pub fn Knobs.paste(k: wlkr_knobs.Knobs) -> str {
+    let prism = ""
+    let native = ""
+    for at in 0..count() {
+        let light = (k.was(false, at), k.read(false, at))
+        let dark = (k.was(true, at), k.read(true, at))
+        if light.0 == light.1 && dark.0 == dark.1 { continue }
+        let word = spelled(at)
+        if home(at) is .Native {
+            native.push("$word was ${literal(light.0)}\n    pub $word: f32 = ${literal(light.1)}\n")
+        } else if k.shared(at) {
+            prism.push("$word was ${css(at, light.0)}\n    value: \"${css(at, light.1)}\"\n")
+        } else {
+            prism.push("$word was ${css(at, light.0)} in light and ${css(at, dark.0)} in dark\n")
+            prism.push("    value: { light: \"${css(at, light.1)}\", dark: \"${css(at, dark.1)}\" }\n")
+        }
+    }
+    let out = ""
+    if !prism.is_empty() { out.push("wlkr/ui lib/tokens.ts, a proposal\n\n$prism") }
+    if !native.is_empty() { out.push("${if prism.is_empty() { "" } else { "\n" }}wlkr-blood-ui pkg/wlkr_ui/native.blood\n\n$native") }
+    out
+}

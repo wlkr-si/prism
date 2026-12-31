@@ -1,0 +1,98 @@
+namespace wlkr_ui
+
+@derive(Copy)
+pub struct Hit {
+    pub tab: u64
+    pub at: Option<(u64, u64)>
+    pub part: Option<u64> = .None
+}
+
+@derive(Copy)
+priv struct Ranked { hit: wlkr_ui.Hit, score: u64 }
+
+pub fn results(w: wlkr_ui.Window, query: str) -> Vec<wlkr_ui.Hit> {
+    let terms = split_words(folded(query))
+    let found: Vec<Ranked> = []
+    for i in 0..w.tabs.len() {
+        if terms.len() > 0 {
+            let score = rank(terms, folded(w.tabs[i].label), [])
+            if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .None }, score }) }
+        }
+        if w.tabs[i].page is .Some(page) {
+            for p in 0..page.parts.len() {
+                if page.parts[p].label.is_empty() { continue }
+                let score = if terms.is_empty() { 1 } else { rank(terms, folded(page.parts[p].label), [folded(w.tabs[i].label), folded(page.parts[p].also)]) }
+                if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .None, part: .Some(p) }, score }) }
+            }
+            continue
+        }
+        for s in 0..w.tabs[i].sections.len() {
+            for r in 0..w.tabs[i].sections[s].rows.len() {
+                let score = row_rank(terms, w.tabs[i].label, w.tabs[i].sections[s].title, w.tabs[i].sections[s].rows[r])
+                if score > 0 { found.push(Ranked { hit: wlkr_ui.Hit { tab: i, at: .Some((s, r)) }, score }) }
+            }
+        }
+    }
+    std.sort.sort_by_key(mut found, |x: Ranked| std.u64.MAX - x.score)
+    [x.hit for x in found]
+}
+
+priv fn row_rank(terms: Vec<str>, tab: str, section: str, r: wlkr_ui.Row) -> u64 {
+    if terms.len() == 0 { return 1 }
+    rank(terms, folded(r.label), [folded(r.detail), folded(tab), folded(section), folded(r.also)])
+}
+
+priv fn rank(terms: Vec<str>, label: str, around: Vec<str>) -> u64 {
+    let weight = terms.len() + 1
+    let score: u64 = 1
+    for term in terms {
+        let own = word_match(term, label)
+        if own > 0 {
+            score += weight * weight * 2 + (if own == 2 { weight * 2 } else { 0 })
+            continue
+        }
+        let best: u64 = 0
+        for text in around { best = std.num.max(best, word_match(term, text)) }
+        if best == 0 { return 0 }
+        score += best
+    }
+    score
+}
+
+priv fn word_match(term: str, text: str) -> u64 {
+    let best: u64 = 0
+    let from: u64 = 0
+    loop {
+        let at = text.find_from(term, from) ?? std.u64.MAX
+        if at == std.u64.MAX { break }
+        if at == 0 || !is_word_byte(text.byte(at - 1)) { return 2 }
+        best = 1
+        from = at + 1
+    }
+    best
+}
+
+priv fn is_word_byte(b: u8) -> bool { std.text.is_ascii_lower(b) || std.text.is_ascii_digit(b) || b >= 128 }
+
+priv fn split_words(text: str) -> Vec<str> { [x.clone() for x in text.split(" ") if x.len() > 0] }
+
+priv fn folded(text: str) -> str {
+    let out = ""
+    for c in text.chars() { push_bare(mut out, c) }
+    std.text.lower(out)
+}
+
+priv fn push_bare(mut out: str, c: std.text.Char) {
+    match std.text.decompose(c) {
+        .Some(.Pair(a, _)) => push_bare(mut out, a)
+        .Some(.Single(a)) => push_bare(mut out, a)
+        .None => if std.text.mark_kind(c) is .None { out.push_char(c) }
+    }
+}
+
+
+fn Hit.label(h: wlkr_ui.Hit, tab: wlkr_ui.Tab) -> Option<str> {
+    if h.part is .Some(i) && tab.page is .Some(page) { return .Some(page.parts[i].label.clone()) }
+    let .Some((s, r)) = h.at else { return .None }
+    .Some(tab.sections[s].rows[r].label.clone())
+}

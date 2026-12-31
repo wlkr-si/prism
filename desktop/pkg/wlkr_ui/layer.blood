@@ -1,0 +1,85 @@
+namespace wlkr_ui
+
+fn away(name: str, leave: wlkr_ui.Event, mut v: ui.View<wlkr_ui.Event>) {
+    let clear = v.style(ui.Style { bg: .Some(ui.Color.clear()) })
+    v.button_box("away", "", .Fill, .Fill, clear, leave.clone())
+    v.describe_label(name)
+}
+
+@inline
+fn layer(key: str, name: str, veil: ui.Color, leave: wlkr_ui.Event, f: wlkr_ui.Frame, mut v: ui.View<wlkr_ui.Event>, body: |mut ui.View<wlkr_ui.Event>| -> ()) {
+    let cover = v.style(ui.Style { overlay: true, bg: if veil.a > 0.0 { .Some(veil) } else { .None } })
+    v.stack(key, ui.Box { w: across(f, mut v), h: .Fill, style: cover }) { mut v =>
+        v.key(.Escape, ui.Mods {}, leave.clone())
+        away(name, leave, mut v)
+        body(mut v)
+    }
+}
+
+fn card(t: wlkr_ui.Theme) -> ui.Style {
+    ui.Style { overlay: true, bg: .Some(t.prism.surface_overlay), radius: t.prism.radius_lg, clip_children: true }
+}
+
+@derive(Copy)
+struct Berth {
+    left: f32
+    top: f32
+    tall: f32
+}
+
+fn berth(f: wlkr_ui.Frame, wide: f32, need: f32) -> wlkr_ui.Berth {
+    let p = f.theme.prism
+    let across = f.view.w - f.room
+    let middle = p.layout_sidebar_w + (across - p.layout_sidebar_w) / 2.0
+    let side = if f.anchor.x + f.anchor.w / 2.0 < middle { f.anchor.x } else { f.anchor.right() - wide }
+    let below = f.view.h - f.anchor.bottom() - p.space_1 - p.space_2
+    let above = f.anchor.y - p.space_1 - p.space_2
+    let under = need <= below || below >= above
+    let tall = std.num.min(need, if under { below } else { above })
+    wlkr_ui.Berth {
+        left: std.num.max(std.num.min(side, across - wide - p.space_2), p.space_2)
+        top: if under { f.anchor.bottom() + p.space_1 } else { f.anchor.y - p.space_1 - tall }
+        tall
+    }
+}
+
+fn over_card() -> ui.Id { ui.key("window").child("over").child("place").child("card") }
+
+fn over_list() -> ui.Id { over_card().child("scroll") }
+
+fn over_body() -> ui.Id { over_list().child("body") }
+
+fn over_w(o: wlkr_ui.Over, t: wlkr_ui.Theme) -> f32 {
+    if o.w > 0.0 { o.w } else if o.under.is_empty() { t.native.palette_w } else { t.native.menu_over_w }
+}
+
+fn over(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> (), mut v: ui.View<wlkr_ui.Event>) {
+    let .Some(o) = w.over else { return }
+    let t = f.theme
+    let p = t.prism
+    let menu = !o.under.is_empty() && f.anchor.h > 0.0
+    let edge = if menu { p.space_1 } else { p.space_5 }
+    let wide = std.num.min(over_w(o, t), f.view.w - f.room - 2.0 * p.space_2)
+    let place = if menu { berth(f, wide, f.over_h) } else {
+        wlkr_ui.Berth { left: 0.0, top: t.native.palette_top, tall: std.num.min(f.over_h, f.view.h - t.native.palette_top - p.space_5) }
+    }
+    layer("over", "Close", if menu { ui.Color.clear() } else { t.scrim() }, .Leave, f, mut v) { mut v =>
+        own_chords(w, mut v)
+        let _ = moves(w, f, mut v)
+        let box = ui.Box { w: if menu { .Hug } else { .Fill }, align: if menu { .Start } else { .Center }, pad: ui.Insets { left: place.left, top: place.top, right: 0.0, bottom: 0.0 } }
+        v.col("place", box) { mut v =>
+            let sheet = v.style(ui.Style { opacity: if f.over_h > 0.0 { 1.0 } else { 0.0 }, ..card(t) })
+            v.col("card", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: std.num.max(place.tall, p.control_border) }, style: sheet }) { mut v =>
+                v.describe_dialog()
+                v.describe_label(o.label)
+                v.scroll("scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    v.col("body", ui.Box { pad: ui.Insets.all(edge) }) { mut v =>
+                        let room = ui.Size.new(wide - 2.0 * edge, f.view.h)
+                        let pen = wlkr_ui.Pen.new(o.key, f, o.parts, p.surface_overlay, room, p.radius_lg, edge, if menu { 0.0 } else { p.space_2 })
+                        v.col("own", ui.Box {}) { mut v => draw(pen, mut v) }
+                    }
+                }
+            }
+        }
+    }
+}
