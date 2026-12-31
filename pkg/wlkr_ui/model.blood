@@ -61,6 +61,15 @@ pub struct Part {
     pub also: str = ""
     pub group: str = ""
     pub chosen: bool = false
+    pub holds: wlkr_ui.Holds = .Nothing
+}
+
+pub enum Holds {
+    Nothing
+    Editor { text: str, hint: str, locked: bool, grows: bool }
+    Reader { text: str }
+    Number { at: i64, least: i64, most: i64 }
+    Choice { at: str, of: Vec<wlkr_ui.Item> }
 }
 
 pub struct Over {
@@ -83,7 +92,7 @@ pub struct Aside {
 }
 
 @derive(Copy, Eq, Show)
-pub enum Mood { Calm, Busy, Overloaded }
+pub enum Mood { Calm, Busy, Overloaded, On, Off }
 
 @derive(Copy, Eq)
 pub struct Size {
@@ -105,6 +114,7 @@ pub enum Value {
     On(bool)
     Pick(str)
     Text(str)
+    Count(i64)
     Pressed
     Drag(wlkr_ui.Drag)
     Input(wlkr_ui.Input)

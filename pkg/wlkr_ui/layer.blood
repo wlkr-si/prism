@@ -75,7 +75,7 @@ fn over(w: wlkr_ui.Window, f: wlkr_ui.Frame, draw: |wlkr_ui.Pen, mut ui.View<wlk
                 v.scroll("scroll", ui.Box { w: .Fill, h: .Fill }) { mut v =>
                     v.col("body", ui.Box { pad: ui.Insets.all(edge) }) { mut v =>
                         let room = ui.Size.new(wide - 2.0 * edge, f.view.h)
-                        let pen = wlkr_ui.Pen.new(o.key, f, p.surface_overlay, room, p.radius_lg, edge, if menu { 0.0 } else { p.space_2 })
+                        let pen = wlkr_ui.Pen.new(o.key, f, o.parts, p.surface_overlay, room, p.radius_lg, edge, if menu { 0.0 } else { p.space_2 })
                         v.col("own", ui.Box {}) { mut v => draw(pen, mut v) }
                     }
                 }

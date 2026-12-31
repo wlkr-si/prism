@@ -41,6 +41,38 @@ pub fn Part.with_also(move p: wlkr_ui.Part, move also: str) -> wlkr_ui.Part { wl
 
 pub fn Part.in_group(move p: wlkr_ui.Part, move group: str, chosen: bool) -> wlkr_ui.Part { wlkr_ui.Part { group: move group, chosen, ..p } }
 
+pub fn Part.editor(move key: str, move label: str, text: str) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Editor { text: text.clone(), hint: "", locked: false, grows: false } }
+}
+
+pub fn Part.note(move key: str, move label: str, text: str) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Editor { text: text.clone(), hint: "", locked: false, grows: true } }
+}
+
+pub fn Part.with_hint(move p: wlkr_ui.Part, move hint: str) -> wlkr_ui.Part {
+    let .Editor { text, locked, grows, .. } = p.holds else { return move p }
+    let holds: wlkr_ui.Holds = .Editor { text: text.clone(), hint: move hint, locked, grows }
+    wlkr_ui.Part { holds: move holds, ..p }
+}
+
+pub fn Part.locked(move p: wlkr_ui.Part, on: bool) -> wlkr_ui.Part {
+    let .Editor { text, hint, grows, .. } = p.holds else { return move p }
+    let holds: wlkr_ui.Holds = .Editor { text: text.clone(), hint: hint.clone(), locked: on, grows }
+    wlkr_ui.Part { holds: move holds, ..p }
+}
+
+pub fn Part.reader(move key: str, move label: str, markdown: str) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Reader { text: markdown.clone() } }
+}
+
+pub fn Part.number(move key: str, move label: str, at: i64, least: i64, most: i64) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Number { at, least, most } }
+}
+
+pub fn Part.choice(move key: str, move label: str, at: str, move of: Vec<wlkr_ui.Item>) -> wlkr_ui.Part {
+    wlkr_ui.Part { key: move key, label: move label, holds: .Choice { at: at.clone(), of: move of } }
+}
+
 pub fn Shortcut.cmd(move key: str, move label: str, ch: u32) -> wlkr_ui.Shortcut {
     wlkr_ui.Shortcut { key: move key, label: move label, on: .Char { ch }, mods: ui.Mods { cmd: true } }
 }

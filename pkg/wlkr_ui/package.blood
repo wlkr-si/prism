@@ -4,6 +4,7 @@ Package {
     deps: [
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
         Dep { name: "ui.tokens", source: .Blood, caps: [] }
+        Dep { name: "md", source: .Blood, caps: [] }
         Dep { name: "motion", source: .Blood, caps: [] }
         Dep { name: "image", source: .Blood, caps: [] }
         Dep { name: "svg", source: .Blood, caps: [] }

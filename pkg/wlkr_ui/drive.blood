@@ -503,7 +503,7 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> 
     let .Some(whole) = d.w.rect_of(id) else { fail wrong(4, "not_pressable", "\"$name\" is listed but not drawn.") }
     let edge = d.live.frame.theme.prism.space_4
     let around = id == away_id("menu") || id == away_id("palette") || id == away_id("over")
-    let r = if around { ui.Rect.new(whole.x, whole.bottom() - edge, edge, edge) } else { whole }
+    let r = if around { ui.Rect.new(whole.x, whole.bottom() - edge, edge, edge) } else { d.reached(id, whole) }
     let x = r.x + r.w / 2.0
     let y = r.y + r.h / 2.0
     if !presses && d.takes(id) is .Nothing { return .Some(r) }
@@ -514,6 +514,19 @@ fn Desk.place(mut d: wlkr_ui.Desk, name: str, presses: bool) -> Option<ui.Rect> 
         .None => fail wrong(4, "not_pressable", "Nothing takes a press at the centre of \"$name\".")
     }
     .Some(r)
+}
+
+priv fn Desk.reached(d: wlkr_ui.Desk, id: ui.Id, whole: ui.Rect) -> ui.Rect {
+    if !(d.takes(id) is .Raw) { return whole }
+    let page = holder(d.w, id)
+    let .Some((from, end)) = (if page == wlkr_ui.page_id(d.live.win, d.live.frame.tab) { band(d.live.win, d.live.frame, d.w) } else { span(d.w, page) }) else { return whole }
+    let top = std.num.max(whole.y, from)
+    let r = ui.Rect.new(whole.x, top, whole.w, ui.nonneg_f32(std.num.min(whole.bottom(), end) - top))
+    let edge = d.live.frame.theme.prism.space_1
+    for (x, y) in [(r.x + r.w / 2.0, r.y + r.h / 2.0), (r.right() - edge, r.y + r.h / 2.0), (r.right() - edge, r.y + edge), (r.right() - edge, r.bottom() - edge), (r.x + edge, r.bottom() - edge)] {
+        if d.w.pick(.Control, x, y) is .Some(p) && p.target.owner.key == id.bits { return ui.Rect.new(x, y, 0.0, 0.0) }
+    }
+    r
 }
 
 fn Desk.takes(d: wlkr_ui.Desk, id: ui.Id) -> wlkr_ui.Takes {
@@ -731,6 +744,7 @@ pub fn Desk.screen(d: wlkr_ui.Desk) -> Vec<wlkr_ui.Seen> {
         let value = label_of(bytes, n.value_at, n.value_len)
         let name = ""
         for s in stops { if s.id.bits == n.id { name = s.name.clone() } }
+        if !name.is_empty() { role = d.live.frame.texts.role(name) ?? role }
         let plain = role == "group" || role == "scroll area" || role == "list"
         if name.is_empty() && text.is_empty() && value.is_empty() && plain { continue }
         if role == "text" && up != i && !plain && label_of(bytes, nodes[up].label_at, nodes[up].label_len).contains(text) { continue }
@@ -786,7 +800,7 @@ fn Desk.parts(d: wlkr_ui.Desk) -> Vec<wlkr_ui.PartSeen> {
     for s in spots {
         let x = wlkr_ui.PartSeen { key: s.key.clone(), role: "", label: "", value: "", state: [], drawn: !s.id.is_none() }
         if d.w.a11y.node(s.id) is .Some(n) {
-            x.role = role_name(n.role.raw())
+            x.role = d.live.frame.texts.role(s.key) ?? role_name(n.role.raw())
             x.label = label_of(bytes, n.label_at, n.label_len)
             x.value = label_of(bytes, n.value_at, n.value_len)
             x.state = state_of(n.flags, s.id == d.w.focused())

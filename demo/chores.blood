@@ -143,7 +143,7 @@ pub fn Chores.draw(c: Chores, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
                 v.row("nothing", ui.Box { h: .Fixed { pt: p.theme.native.row_h }, align: .Center }) { mut v => v.text("words", "Nothing. Suspicious.", quiet) }
             }
             for i in 0..c.left.len() {
-                wlkr_ui.press_row(p, "chore-${i + 1}", "${c.left[i]}, press when done", p.theme.native.row_h, mut v) { mut v =>
+                wlkr_ui.press_row(p, "chore-${i + 1}", "${c.left[i]}, press when done", p.theme.native.row_h, true, mut v) { mut v =>
                     v.system_symbol("ring", "circle", s.control_icon_md, s.control_icon_sm, 0, .Color { color: p.theme.quiet(p.under) })
                     v.decorative()
                     let ink = v.style(wlkr_ui.words(wlkr_ui.REGULAR, s.text_md, s.content_primary))

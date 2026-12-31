@@ -95,7 +95,7 @@ pub struct After {
 pub enum Brought { Here, Moving, Gone }
 
 const NODES: u64 = 256
-const FACES: [str; 5] = ["Geist-Regular.ttf", "Geist-Medium.ttf", "Geist-SemiBold.ttf", "GeistMono-Regular.ttf", "Geist-Regular.ttf"]
+const FACES: [str; 6] = ["Geist-Regular.ttf", "Geist-Medium.ttf", "Geist-SemiBold.ttf", "GeistMono-Regular.ttf", "Geist-Regular.ttf", "Geist-SemiBold.ttf"]
 
 pub fn Assets.read(icon: str) -> wlkr_ui.Assets needs { std.sys.Fs, std.sys.Process } fails { wlkr_ui.Fault } {
     let dir = try {
@@ -122,7 +122,7 @@ pub fn Assets.load(a: wlkr_ui.Assets, mut sh: ui.Window) -> ui.ImageId needs { u
             fail wlkr_ui.Fault { exit: 1, code: "bad_font", message: "macOS cannot read the font ${FACES[i]} in ${a.dir}." }
         }
     }
-    if !sh.font_features(wlkr_ui.FIGURES, "tnum") { fail wlkr_ui.Fault { exit: 1, code: "bad_font", message: "macOS cannot line up the figures of ${FACES[0]}." } }
+    if !sh.font_features(wlkr_ui.FIGURES, "tnum") || !sh.font_features(wlkr_ui.BIG_FIGURES, "tnum") { fail wlkr_ui.Fault { exit: 1, code: "bad_font", message: "macOS cannot line up the figures of ${FACES[0]}." } }
     let icon = sh.upload_image(a.icon.pixels, a.icon.w.to_u64(), a.icon.h.to_u64())
     if icon.is_none() { fail wlkr_ui.Fault { exit: 1, code: "bad_icon", message: "The window cannot hold the icon." } }
     icon
@@ -372,6 +372,7 @@ pub fn Desk.refuse(mut d: wlkr_ui.Desk, move why: wlkr_ui.Fault) {
 
 pub fn Desk.show(mut d: wlkr_ui.Desk, move win: wlkr_ui.Window) needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Stdio, std.sys.Unix } {
     d.live.frame.held = d.w.focused()
+    d.meet_texts(mut win)
     d.live.frame.meet(d.live.win, win)
     d.live.win = move win
     d.stale = false
@@ -503,7 +504,10 @@ fn Desk.idle(mut d: wlkr_ui.Desk) needs { ui.WindowHost } {
 
 fn Desk.clock(d: wlkr_ui.Desk) -> u64 needs { ui.WindowHost } { if d.stay is .Once { d.drive.now } else { ui.WindowHost.now_ns() } }
 
-fn Desk.take_raw(mut d: wlkr_ui.Desk, c: wlkr_ui.Change) { d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() }) }
+fn Desk.take_raw(mut d: wlkr_ui.Desk, c: wlkr_ui.Change) needs { ui.WindowHost } {
+    if c.value is .Input(e) && d.write(c.key, e) { return }
+    d.live.changes.push(wlkr_ui.Change { key: c.key.clone(), value: c.value.clone() })
+}
 
 pub fn Desk.feed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, input: ui.Input, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) {
     if input is .Key { .. } | .Down { .. } { d.live.frame.typed = input is .Key { .. } }
@@ -515,10 +519,15 @@ pub fn Desk.feed<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, input: ui.Input, side: S,
         })
 }
 
-fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool needs { ui.WindowHost, wlkr_ui.Mac } {
+fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen, mut ui.View<wlkr_ui.Event>| -> ()) -> bool needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Net, std.sys.Unix } {
     let system = d.system()
     wlkr_ui.ready(mut d.live, mut d.w, mut d.sh, system)
-    let kind = d.w.step_host_with(d.live, mut d.sh, |l, mut v| wlkr_ui.draw(l, side, page, mut v))
+    let fits = !d.live.frame.texts.none()
+    let kind = loop {
+        let drawn = d.w.step_host_with(d.live, mut d.sh, |l, mut v| wlkr_ui.draw(l, side, page, mut v))
+        if !fits || !d.fit_texts() { break drawn }
+        fits = false
+    }
     let active = d.w.wants_frame()
     if d.stay is .Once {
         let _ = d.sh.present_offscreen(mut d.w, kind, active)
@@ -532,8 +541,9 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen,
             d.hidden = false
         }
     }
+    let more = d.mind_texts()
     let after = wlkr_ui.tend(d.live.win, mut d.live.frame, mut d.w)
-    if after.focus.is_none() { return after.again }
+    if after.focus.is_none() { return after.again || more }
     d.feed(.Focus { id: after.focus }, side, page)
     if after.ringless && d.w.focused() == after.focus { d.w.eph.pointer_focus = true }
     true

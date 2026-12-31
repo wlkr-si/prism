@@ -2,6 +2,6 @@ namespace demo.knobs
 
 pub fn main() -> u8 {
     provide { ui.WindowHost, wlkr_ui.Mac, std.sys.Host } {
-        wlkr_knobs.run(demo.State {}, |s| demo.describe(s), |mut s, move c, mut out| demo.change(mut s, move c, mut out), |s, p, mut v| demo.draw(s, p, mut v))
+        wlkr_knobs.run(demo.bench.State {}, |s| demo.bench.describe(s), |mut s, move c, mut out| demo.bench.change(mut s, move c, mut out), |s, p, mut v| demo.bench.draw(s, p, mut v))
     }
 }

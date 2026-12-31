@@ -43,7 +43,7 @@ priv fn own_page(w: wlkr_ui.Window, own: wlkr_ui.Page, f: wlkr_ui.Frame, draw: |
     let t = f.theme
     let p = t.prism
     let side = p.space_5 - reach(t)
-    let foot = if own.fills { p.space_5 } else if w.notice is .Some(_) { p.space_8 + t.native.notice_h } else { p.space_8 }
+    let foot = if own.fills { p.space_6 } else if w.notice is .Some(_) { p.space_8 + t.native.notice_h } else { p.space_8 }
     let tall: ui.Sizing = if own.fills { .Fill } else { .Hug }
     v.col("body", ui.Box { h: tall, align: .Center, pad: ui.Insets { left: side, top: p.space_2, right: side, bottom: foot } }) { mut v =>
         v.col("column", column_box(t, column(w, f)).with_h(tall).with_pad_xy(reach(t), 0.0)) { mut v =>
@@ -53,7 +53,7 @@ priv fn own_page(w: wlkr_ui.Window, own: wlkr_ui.Page, f: wlkr_ui.Frame, draw: |
             let at = ui.Rect.new(f.landed_at.x - p.space_2, f.landed_at.y - p.space_1, f.landed_at.w + 2.0 * p.space_2, f.landed_at.h + 2.0 * p.space_1)
             let _ = v.paint_rect(ui.PaintRect { at, fill: washed(t.panel(), p.fill_hover, seen), radius: p.radius_md })
             let room = ui.Size.new(column_room(t, f.view.w - f.room, column(w, f)), f.view.h - 2.0 * p.space_2 - t.native.header_h - p.space_2 - foot)
-            let pen = wlkr_ui.Pen.new(w.tabs[f.tab].key, f, t.panel(), room, 0.0, 0.0, p.space_2)
+            let pen = wlkr_ui.Pen.new(w.tabs[f.tab].key, f, own.parts, t.panel(), room, 0.0, 0.0, p.space_2)
             v.col("own", ui.Box { h: tall }) { mut v => draw(pen, mut v) }
         }
     }

@@ -18,6 +18,9 @@ pub enum Event {
     Set(wlkr_ui.Change)
     Ask(str)
     Say(wlkr_ui.Change)
+    Done(wlkr_ui.Change)
+    Copy(wlkr_ui.Change)
+    Copied
     Raw(wlkr_ui.Change)
     Chord(u64)
     Along(i64)
@@ -62,6 +65,9 @@ pub struct Frame {
     pub ringless: bool = false
     pub leap: Option<f32> = .None
     pub bare: bool = false
+    pub texts: wlkr_ui.Texts = wlkr_ui.Texts {}
+    pub copied: str = ""
+    pub copies: u64 = 0
 }
 
 @derive(Copy, Eq)
@@ -310,8 +316,24 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
             return .Some(move c)
         }
         .Say(c) => {
-            if spot_of(if w.over is .Some(_) { f.over } else { f.parts }, c.key) is .Some(s) { f.near = s.id }
+            f.touch(w, c)
             return .Some(move c)
+        }
+        .Done(c) => {
+            f.touch(w, c)
+            cmds.focus(ui.NO_KEY)
+            return .Some(move c)
+        }
+        .Copy(c) => {
+            if c.value is .Text(words) { f.texts.leaving.push(words.clone()) }
+            f.copied = c.key.clone()
+            f.copies += 1
+            cmds.after(f.landing(), .Copied)
+            return .Some(wlkr_ui.Change { key: c.key.clone(), value: .Pressed })
+        }
+        .Copied => {
+            f.copies = f.copies.saturating_sub(1)
+            if f.copies == 0 { f.copied = "" }
         }
         .Chord(i) => if i < w.shortcuts.len() {
             f.shut(w)
@@ -328,6 +350,16 @@ pub fn Frame.on(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, move e: wlkr_ui.Event, 
     }
     .None
 }
+
+priv fn Frame.touch(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, c: wlkr_ui.Change) {
+    let spots = if w.over is .Some(_) { f.over } else { f.parts }
+    if c.value is .Pick(at) && spot_of(spots, "${c.key}.$at") is .Some(s) {
+        f.near = s.id
+        if spots.any({ x => x.id == f.held && x.key.starts_with("${c.key}.") }) { f.goal = s.id }
+    } else if spot_of(spots, c.key) is .Some(s) { f.near = s.id }
+}
+
+priv fn Frame.landing(f: wlkr_ui.Frame) -> std.time.Duration { std.time.millis((f.theme.native.landing_s * MILLIS.to_f32()).to_i64()) }
 
 fn Frame.open_tab(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, i: u64) {
     f.query = .None
@@ -419,11 +451,11 @@ priv fn Frame.land(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, hit: wlkr_ui.Hit, mu
 priv fn Frame.arrive(mut f: wlkr_ui.Frame, key: str, mut cmds: ui.Cmds<wlkr_ui.Event>) {
     f.landed = key.clone()
     f.landings += 1
-    cmds.after(std.time.millis((f.theme.native.landing_s * MILLIS.to_f32()).to_i64()), .Landed)
+    cmds.after(f.landing(), .Landed)
 }
 
 priv fn Frame.settle(mut f: wlkr_ui.Frame, w: wlkr_ui.Window, c: wlkr_ui.Change) {
-    let .Some((s, r)) = find_row(w, f.tab, c.key) else { return }
+    let .Some((s, r)) = find_row(w, f.tab, c.key) else { return f.touch(w, c) }
     let id = control_id(row_id(w, f.tab, s, r), w.tabs[f.tab].sections[s].rows[r].control)
     if w.tabs[f.tab].sections[s].rows[r].control is .Choice { of, .. } && c.value is .Pick(at) {
         let held = false

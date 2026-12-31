@@ -36,10 +36,11 @@ fn spots(w: ui.Scene<wlkr_ui.Event>, root: ui.Id, keys: Vec<str>) -> Vec<wlkr_ui
 }
 
 fn Frame.find(mut f: wlkr_ui.Frame, win: wlkr_ui.Window, mut w: ui.Scene<wlkr_ui.Event>) -> bool {
+    let was = f.held
     f.held = w.focused()
     f.parts = if win.tabs[f.tab].page is .Some(page) { spots(w, own_id(win, f.tab), keys_of(page.parts)) } else { [] }
     f.over = if win.over is .Some(o) { spots(w, over_body(), keys_of(o.parts)) } else { [] }
-    let again = false
+    let again = was != f.held && !f.texts.none()
     let own = if win.over is .Some(_) { f.over } else { f.parts }
     let down = ui.NO_KEY
     for s in own { if s.id == w.pressed() { down = s.id } }

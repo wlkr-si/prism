@@ -27,4 +27,9 @@ pub struct Native {
     pub foot_mark_h: f32 = 10.0
     pub foot_mark_scale: f32 = 2.0
     pub landing_s: f32 = 1.4
+    pub editor_text: f32 = 15.0
+    pub leading: f32 = 1.6
+    pub picked_alpha: f32 = 0.2
+    pub trend_h: f32 = 88.0
+    pub trend_alpha: f32 = 0.12
 }
