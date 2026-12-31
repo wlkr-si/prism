@@ -57,6 +57,7 @@ pub struct Frame {
     pub over: Vec<wlkr_ui.Named> = []
     pub over_h: f32 = 0.0
     pub over_back: ui.Id = ui.NO_KEY
+    pub notice_back: str = ""
     pub held: ui.Id = ui.NO_KEY
     pub pressed: ui.Id = ui.NO_KEY
     pub landed_at: ui.Rect = ui.Rect.zero()
@@ -381,6 +382,7 @@ pub fn Frame.meet(mut f: wlkr_ui.Frame, old: wlkr_ui.Window, new: wlkr_ui.Window
     f.tab = at ?? std.num.min(f.tab, new.tabs.len().saturating_sub(1))
     f.least = new.size.min_w
     if f.menu is .Some(key) && (at is .None || find_row(new, f.tab, key) is .None) { f.shut(new) }
+    f.meet_notice(old, new)
     let was = if old.over is .Some(o) { o.key.clone() } else { "" }
     let now = if new.over is .Some(o) { o.key.clone() } else { "" }
     if was == now { return }
@@ -405,6 +407,19 @@ pub fn Frame.meet(mut f: wlkr_ui.Frame, old: wlkr_ui.Window, new: wlkr_ui.Window
     }
     f.goal = ui.NO_KEY
     if f.want is .None { f.want = .Some(.First) }
+}
+
+priv fn actions_of(w: wlkr_ui.Window) -> Vec<str> { if w.notice is .Some(n) { [a.key.clone() for a in n.actions] } else { [] } }
+
+priv fn Frame.meet_notice(mut f: wlkr_ui.Frame, old: wlkr_ui.Window, new: wlkr_ui.Window) {
+    let now = actions_of(new)
+    for key in actions_of(old) { if f.held == notice_action(key) && !now.contains(key) { f.notice_back = key.clone() } }
+    if f.notice_back.is_empty() || (now.is_empty() && new.notice is .Some(_)) { return }
+    let back = std.mem.take(mut f.notice_back)
+    if now.is_empty() || new.over is .Some(_) || !(f.held.is_none() || f.held == notice_action(back)) { return }
+    f.goal = notice_action(if now.contains(back) { back.clone() } else { now[now.len() - 1].clone() })
+    f.near = f.goal
+    f.ringless = !f.typed
 }
 
 priv fn Frame.go(mut f: wlkr_ui.Frame, id: ui.Id) {
