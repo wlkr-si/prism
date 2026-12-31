@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises"
-import { colourOf } from "../../values/tokens.ts"
+import { colourOf, motion } from "../../values/tokens.ts"
 
 const source = await readFile("registry/wlkr/site-footer.tsx", "utf8")
 const read = name => {
@@ -8,20 +8,22 @@ const read = name => {
   return value
 }
 
+const token = name => motion.find(each => each.name === name).value.replaceAll(", ", ",")
+
 const css = `:host{display:block;color:var(--wlkr-content-primary,currentColor)}
 footer{display:grid;justify-items:center;gap:8px;box-sizing:border-box;padding:${read("above")} 24px ${read("below")};text-align:center}
-.home{position:relative;display:block;color:inherit;border-radius:4px;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+.home{position:relative;display:block;color:inherit;border-radius:4px;transition:transform ${token("duration-fast")} ${token("ease-out")}}
 .home:focus-visible{outline:2px solid currentColor;outline-offset:${read("ring")}}
 .home::before{content:"";position:absolute;inset:${read("reach")}}
 svg{display:block;width:${read("mark")};height:auto;overflow:visible;clip-path:${read("shown")}}
-.dot{transform-box:fill-box;transform-origin:center;transition:transform 460ms cubic-bezier(.23,1,.32,1),fill 460ms cubic-bezier(.23,1,.32,1)}
+.dot{transform-box:fill-box;transform-origin:center;transition:transform ${token("duration-slower")} ${token("ease-out")},fill ${token("duration-slower")} ${token("ease-out")}}
 p{margin:0;font-size:12px;line-height:1.5;white-space:nowrap}
 p span,p a{color:var(--wlkr-content-secondary,color-mix(in srgb,currentColor 65%,transparent))}
-p a{position:relative;text-decoration:none;border-radius:2px;transition:color 120ms cubic-bezier(.23,1,.32,1)}
+p a{position:relative;text-decoration:none;border-radius:2px;transition:color ${token("duration-fast")} ${token("ease-out")}}
 p a::before{content:"";position:absolute;inset:${read("linkReach")}}
 p a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @media (hover:hover) and (pointer:fine){.home:hover .dot{fill:var(--wlkr-brand,${colourOf("brand")})}p a:hover{color:inherit}}
-@media (prefers-reduced-motion:no-preference){.home:active{transform:scale(.97)}svg{transition:clip-path ${read("reveal")} cubic-bezier(.5,0,.2,1)}.waiting{clip-path:${read("hidden")};transition:none}}
+@media (prefers-reduced-motion:no-preference){.home:active{transform:scale(.97)}svg{transition:clip-path ${read("reveal")} ${token("ease-in-out")}}.waiting{clip-path:${read("hidden")};transition:none}}
 @media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){.home:hover .dot{transform:${read("turn")}}}`
 
 const body = `const sheet = new CSSStyleSheet()
