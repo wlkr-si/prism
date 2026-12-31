@@ -9,6 +9,7 @@ const styles = stylex.create({
   strong: { color: color.contentPrimary, fontWeight: weight.semibold },
   link: {
     color: "inherit",
+    pointerEvents: "auto",
     textDecorationLine: "underline",
     textDecorationThickness: control.border,
     textUnderlineOffset: local.under,

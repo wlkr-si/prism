@@ -25,10 +25,20 @@ const styles = stylex.create({
     paddingBlockEnd: { default: space[8], [media.sidebarDown]: 0 },
   },
   question: { margin: 0, paddingBlockStart: { default: space[8], [media.sidebarDown]: space[3] }, fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, marginInlineStart: "-.045em" },
-  first: { gridColumn: "1", gridRow: "1" },
+  first: { gridColumn: "1", gridRow: "1", display: { default: "block", [media.sidebarDown]: "contents" } },
   answers: { position: "relative", gridColumn: { default: "2", [media.sidebarDown]: "1" }, gridRow: { default: "1 / 3", [media.sidebarDown]: "auto" }, marginBlockStart: { default: 0, [media.sidebarDown]: "112px" } },
   list: { display: "grid", gridAutoRows: { default: "1fr", [media.sidebarDown]: "auto" }, rowGap: { default: 0, [media.sidebarDown]: space[5] }, height: "100%", margin: 0, padding: 0, paddingInlineStart: { default: space[10], [media.sidebarDown]: 0 }, listStyle: "none" },
-  answer: { position: "relative", display: "flex", flexDirection: "column", justifyContent: "center" },
+  answer: {
+    position: "relative",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    borderRadius: radius.md,
+    outlineWidth: { default: null, ":has(> a:focus-visible)": focus.width },
+    outlineStyle: { default: null, ":has(> a:focus-visible)": "solid" },
+    outlineColor: { default: null, ":has(> a:focus-visible)": color.focusRing },
+    outlineOffset: { default: null, ":has(> a:focus-visible)": space[2] },
+  },
   label: {
     color: "inherit",
     fontSize: { default: text["2xl"], [media.sidebarDown]: "20px" },
@@ -36,16 +46,15 @@ const styles = stylex.create({
     lineHeight: 1.3,
     letterSpacing: "-.025em",
     textDecoration: "none",
-    "::after": { content: "''", position: "absolute", inset: 0, borderRadius: radius.md },
+    "::after": { content: "''", position: "absolute", inset: 0 },
     outline: "none",
   },
-  ring: { "::after": { outlineWidth: { default: null, ":focus-visible": focus.width }, outlineStyle: { default: null, ":focus-visible": "solid" }, outlineColor: { default: null, ":focus-visible": color.focusRing }, outlineOffset: { default: null, ":focus-visible": space[1] } } },
   detail: { margin: 0, marginBlockStart: space[1], maxWidth: local.measure, color: color.contentSecondary, fontSize: text.md, lineHeight: 1.5, textWrap: "pretty" },
-  over: { position: "relative" },
+  over: { position: "relative", pointerEvents: "none" },
   note: { margin: 0, color: color.contentSecondary, fontSize: text.md, lineHeight: 1.5, textWrap: "pretty" },
-  under: { marginBlockStart: space[4], display: { default: "block", [media.sidebarDown]: "none" } },
-  truth: { gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, maxWidth: { default: local.note, [media.sidebarDown]: local.measure }, marginBlockStart: { default: space[4], [media.sidebarDown]: space[12] } },
-  intro: { gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, alignSelf: "end", maxWidth: { default: local.intro, [media.sidebarDown]: local.measure }, marginBlockStart: { default: 0, [media.sidebarDown]: space[3] } },
+  under: { order: { default: 0, [media.sidebarDown]: 1 }, marginBlockStart: { default: space[4], [media.sidebarDown]: space[12] } },
+  truth: { gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, maxWidth: { default: local.note, [media.sidebarDown]: local.measure }, order: { default: 0, [media.sidebarDown]: 1 }, marginBlockStart: { default: space[4], [media.sidebarDown]: space[3] } },
+  intro: { order: { default: 0, [media.sidebarDown]: 1 }, gridColumn: "1", gridRow: { default: "2", [media.sidebarDown]: "auto" }, alignSelf: "end", maxWidth: { default: local.intro, [media.sidebarDown]: local.measure }, marginBlockStart: { default: 0, [media.sidebarDown]: space[3] } },
   chapter: {
     display: "grid",
     gridTemplateColumns: { default: "minmax(0, 1fr) minmax(0, 1fr)", [media.sidebarDown]: "minmax(0, 1fr)" },
@@ -66,7 +75,7 @@ function Answer({ source }: { source: string }) {
   if (!first) throw new Error(`An answer on /prism needs a link: ${source}`)
   const [before, after] = words(source).split(first[0])
   return <li {...stylex.props(styles.answer)}>
-    <a href={hrefOf(first[2])} {...stylex.props(styles.label, styles.ring)}>{lead(source)}</a>
+    <a href={hrefOf(first[2])} {...stylex.props(styles.label)}>{lead(source)}</a>
     <p {...stylex.props(styles.detail)}>{rich(before)}{first[1]}<span {...stylex.props(styles.over)}>{rich(after)}</span></p>
   </li>
 }
