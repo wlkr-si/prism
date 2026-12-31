@@ -94,7 +94,7 @@ fn State.parts(s: State) -> wlkr_ui.Tab {
         wlkr_ui.Part.new("less", "Less")
         wlkr_ui.Part.new("copy-gate", "Where the gate is")
         wlkr_ui.Part.new("ask", "Ask the house")
-        wlkr_ui.Part.note("first", "First note", s.first).with_hint("Good for anything")
+        wlkr_ui.Part.note("blank", "First note", s.first).with_hint("Good for anything")
         wlkr_ui.Part.note("second", "Second note", s.words(s.second)).with_hint("Good for anything").locked(s.locked)
         wlkr_ui.Part.editor("rule", "The rule", s.words(s.rule)).with_hint("What to do, and when").locked(s.locked)
         wlkr_ui.Part.new("theirs", "Use theirs")
@@ -106,7 +106,7 @@ fn State.parts(s: State) -> wlkr_ui.Tab {
 fn State.write(s: State) -> wlkr_ui.Tab {
     wlkr_ui.Tab.own("write", "Write", "square.and.pencil", wlkr_ui.Page { fills: true, parts: [
         wlkr_ui.Part.new("title", "Title")
-        wlkr_ui.Part.editor("text", "Text", s.words(s.rule)).with_hint("What to do, and when")
+        wlkr_ui.Part.editor("words", "Text", s.words(s.rule)).with_hint("What to do, and when")
         wlkr_ui.Part.new("save", "Save")
     ] })
 }
@@ -130,9 +130,9 @@ pub fn change(mut s: State, move c: wlkr_ui.Change, mut out: Vec<wlkr_ui.Wish>) 
         "span" => if c.value is .Pick(at) { s.span = at.clone() }
         "load" => if c.value is .Pick(at) { s.load = at.clone() }
         "cups" => if c.value is .Count(n) { s.cups = n }
-        "first" => if c.value is .Text(text) { s.first = text.clone() } else if c.value is .Pressed { s.first = s.first.trim() }
+        "blank" => if c.value is .Text(text) { s.first = text.clone() } else if c.value is .Pressed { s.first = s.first.trim() }
         "second" => if c.value is .Text(text) { s.second = text.clone() }
-        "rule" | "text" => if c.value is .Text(text) { s.rule = text.clone() }
+        "rule" | "words" => if c.value is .Text(text) { s.rule = text.clone() }
         "title" => if c.value is .Text(text) { s.title = text.clone() }
         "theirs" => s.rule = "Leave by the window.\n"
         "lock" => s.locked = !s.locked
@@ -242,7 +242,7 @@ pub fn draw(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
         State.controls(p, s, mut v)
         wlkr_ui.field(p, wlkr_ui.Entry { key: "ask", label: "Ask the house", text: "", hint: "What does the day need?" }, mut v)
         v.col("notes", ui.Box { gap: q.space_2 }) { mut v =>
-            wlkr_ui.editor(p, "first", mut v)
+            wlkr_ui.editor(p, "blank", mut v)
             wlkr_ui.editor(p, "second", mut v)
         }
         v.col("long", ui.Box { h: .Fixed { pt: q.layout_sidebar_w } }) { mut v => wlkr_ui.editor(p, "rule", mut v) }
@@ -272,7 +272,7 @@ fn State.sheet(s: State, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
     let q = p.theme.prism
     v.col("write", ui.Box { h: .Fill, gap: q.space_3 }) { mut v =>
         wlkr_ui.field(p, wlkr_ui.Entry { key: "title", label: "Title", text: s.title.clone(), hint: "Title" }, mut v)
-        wlkr_ui.editor(p, "text", mut v)
+        wlkr_ui.editor(p, "words", mut v)
         v.row("buttons", ui.Box { gap: q.space_2 }) { mut v => wlkr_ui.button(p, "save", "Save", .Primary, true, mut v) }
     }
 }

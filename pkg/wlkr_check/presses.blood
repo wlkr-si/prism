@@ -70,6 +70,23 @@ pub fn clashes(l: wlkr_ui.Live, steps: str, mut out: Map<str, wlkr_check.Unnamed
     }
 }
 
+pub fn shared(win: wlkr_ui.Window, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
+    let homes: Map<str, str> = Map.new()
+    let named: Vec<(str, str)> = []
+    for tab in win.tabs {
+        for section in tab.sections { for r in section.rows { named.push((r.key.clone(), tab.key.clone())) } }
+        if tab.page is .Some(page) { for p in page.parts { named.push((p.key.clone(), tab.key.clone())) } }
+    }
+    if win.over is .Some(o) { for p in o.parts { named.push((p.key.clone(), o.key.clone())) } }
+    for (key, home) in named {
+        let first = homes.get_cloned(key) ?? home.clone()
+        if first != home {
+            let what = "\"$key\" on $first and on $home"
+            if out.get_view(what) is .None { out.insert(what.clone(), wlkr_check.Unnamed { what, steps: steps.clone() }) }
+        } else { homes.insert(key.clone(), home.clone()) }
+    }
+}
+
 pub fn undrawn(l: wlkr_ui.Live, steps: str, mut out: Map<str, wlkr_check.Unnamed>) {
     for spots in [l.frame.parts.clone(), l.frame.over.clone()] {
         for s in spots {

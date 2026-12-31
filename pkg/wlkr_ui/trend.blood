@@ -34,6 +34,7 @@ priv fn Trend.value(x: wlkr_ui.Trend, i: u64) -> Option<f32> {
 
 priv fn Trend.spot(x: wlkr_ui.Trend, g: wlkr_ui.Trend.Plot, i: u64) -> Option<ui.canvas.Pt> {
     let n = x.value(i)?
+    if !std.f32.is_finite(x.top - x.floor) { return .None }
     let last = std.num.max(x.points.len(), 2) - 1
     let share = if x.top > x.floor { std.num.clamp((n - x.floor) / (x.top - x.floor), 0.0, 1.0) } else { 1.0 / 2.0 }
     let across = if x.points.len() == 1 { 1.0 } else { i.to_f32() / last.to_f32() }

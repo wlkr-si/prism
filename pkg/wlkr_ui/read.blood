@@ -83,6 +83,7 @@ pub struct Reading.Gauge {
     pad: f32
     round: f32
     left: f32
+    tab: f32
 }
 
 pub struct Reading.Link {
@@ -112,8 +113,7 @@ pub struct Reading {
     ats: Vec<u64> = []
     wide: Vec<f32> = []
     whose: Vec<u64> = []
-    stops: Vec<u64> = []
-    xs: Vec<f32> = []
+    ruler: wlkr_ui.Ruler = wlkr_ui.Ruler {}
 }
 
 @derive(Copy)
@@ -156,6 +156,7 @@ pub fn Reading.Gauge.of(t: wlkr_ui.Theme, left: f32) -> wlkr_ui.Reading.Gauge {
         pad: p.space_3
         round: p.radius_lg
         left
+        tab: p.space_8
     }
 }
 
@@ -335,16 +336,8 @@ pub fn Reading.parse(key: str, source: str) -> wlkr_ui.Reading {
     r
 }
 
-fn Reading.graphemes(mut r: wlkr_ui.Reading, from: u64, to: u64, g: wlkr_ui.Reading.Gauge, run: wlkr_ui.Reading.Run) -> bool needs { ui.WindowHost } {
-    let piece = r.text[from..to]
-    r.stops.clear()
-    r.stops.push(0)
-    let at: u64 = 0
-    while at < piece.len() {
-        at = piece.next_grapheme(at)
-        r.stops.push(at)
-    }
-    ui.host_field_offsets(r.host, std.bytes.of_str(piece), g.size(run.size), run.face.to_u64(), r.stops, mut r.xs) == r.stops.len()
+fn Reading.Gauge.face(g: wlkr_ui.Reading.Gauge, run: wlkr_ui.Reading.Run) -> wlkr_ui.Sheet.Face {
+    Sheet.Face { face: run.face, size: g.size(run.size), tab: g.tab }
 }
 
 fn Reading.measure(mut r: wlkr_ui.Reading, first: u64, past: u64, g: wlkr_ui.Reading.Gauge) needs { ui.WindowHost } {
@@ -353,14 +346,16 @@ fn Reading.measure(mut r: wlkr_ui.Reading, first: u64, past: u64, g: wlkr_ui.Rea
     r.whose.clear()
     for i in first..past {
         let run = r.runs[i]
-        let known = r.graphemes(run.from, run.to, g, run)
-        for k in 1..r.stops.len() {
-            r.ats.push(run.from + r.stops[k - 1])
-            r.wide.push(if known { r.xs[k] - r.xs[k - 1] } else { g.size(run.size) / 2.0 })
+        r.ruler.widths(r.host, g.face(run), r.text[run.from..run.to])
+        for k in 0..r.ruler.xs.len() {
+            r.ats.push(run.from + r.ruler.stops[k])
+            r.wide.push(r.ruler.xs[k])
             r.whose.push(i)
         }
     }
 }
+
+fn Reading.step(r: wlkr_ui.Reading, i: u64, sum: f32, g: wlkr_ui.Reading.Gauge) -> f32 { if is_tab(r.text.byte(r.ats[i])) { past_tab(sum, g.tab) - sum } else { r.wide[i] } }
 
 fn Reading.flow(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge, b: u64, x: f32, y: f32, width: f32, pitch: f32) -> f32 needs { ui.WindowHost } {
     r.measure(r.blocks[b].first, r.blocks[b].past, g)
@@ -392,8 +387,9 @@ fn Reading.flow(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge,
             start = cut
             gap = cut
         }
-        sum += r.wide[i]
-        since += r.wide[i]
+        let w = r.step(i, sum, g)
+        sum += w
+        since += w
         if space || c == '-' || c == '/' {
             gap = i + 1
             since = 0.0
@@ -421,8 +417,9 @@ fn Reading.seal(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge,
         let run = r.runs[at]
         let w: f32 = 0.0
         let from = r.ats[i]
-        while i < past && r.whose[i] == at {
-            w += r.wide[i]
+        let tab = is_tab(r.text.byte(from))
+        while i < past && r.whose[i] == at && is_tab(r.text.byte(r.ats[i])) == tab {
+            w += r.step(i, left - x + w, g)
             i += 1
         }
         let to = if i < r.ats.len() && r.whose[i] == at { r.ats[i] } else { run.to }
@@ -494,7 +491,7 @@ fn Reading.table(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge
         let c = r.blocks[past].col
         if wants.len() <= c { wants.push(g.text) }
         let sum: f32 = g.hair
-        for w in r.wide { sum += w }
+        for k in 0..r.wide.len() { sum += r.step(k, sum, g) }
         wants[c] = std.num.max(wants[c], std.f32.ceil(sum))
         past += 1
     }
@@ -535,18 +532,23 @@ fn share_out(mut wants: Vec<f32>, room: f32, least: f32) {
     for c in 0..wants.len() { if !fixed[c] { wants[c] = std.num.max(spare / left.to_f32(), least) } }
 }
 
-fn Reading.piece_x(mut r: wlkr_ui.Reading, i: u64, at: u64) -> f32 needs { ui.WindowHost } {
+fn Reading.piece_reach(mut r: wlkr_ui.Reading, i: u64, lo: u64, hi: u64) -> (f32, f32) needs { ui.WindowHost } {
     let k = r.pieces[i]
-    if at <= k.from { return k.at.x }
-    if at >= k.to || !r.cells(k) { return k.at.right() }
-    let n = r.stops.len() - 1
-    while n > 0 && k.from + r.stops[n] > at { n -= 1 }
-    k.at.x + r.xs[n]
+    if (lo <= k.from && hi >= k.to) || is_tab(r.text.byte(k.from)) { return (k.at.x, k.at.right()) }
+    r.cells(k)
+    let (x0, x1) = (k.at.right(), k.at.x)
+    for n in 0..r.ruler.stops.len() {
+        let at = k.from + r.ruler.stops[n]
+        if at < lo || at > hi { continue }
+        x0 = std.num.min(x0, k.at.x + r.ruler.xs[n])
+        x1 = std.num.max(x1, k.at.x + r.ruler.xs[n])
+    }
+    (x0, x1)
 }
 
-fn Reading.cells(mut r: wlkr_ui.Reading, k: wlkr_ui.Reading.Piece) -> bool needs { ui.WindowHost } {
-    let .Some(g) = r.gauge else { return false }
-    r.graphemes(k.from, k.to, g, r.runs[k.run])
+fn Reading.cells(mut r: wlkr_ui.Reading, k: wlkr_ui.Reading.Piece) needs { ui.WindowHost } {
+    let .Some(g) = r.gauge else { return }
+    r.ruler.place(r.host, g.face(r.runs[k.run]), r.text[k.from..k.to], 0.0)
 }
 
 pub fn Reading.link_at(r: wlkr_ui.Reading, x: f32, y: f32) -> Option<str> {
@@ -571,15 +573,15 @@ fn Reading.hit(mut r: wlkr_ui.Reading, x: f32, y: f32) -> u64 needs { ui.WindowH
         }
     }
     let l = r.lines[best]
-    if l.past == l.first || x <= l.at.x { return l.from }
-    for i in l.first..l.past {
-        let k = r.pieces[i]
-        if x > k.at.right() || !r.cells(k) { continue }
-        let near: u64 = 0
-        for n in 1..r.stops.len() { if std.f32.abs(k.at.x + r.xs[n] - x) < std.f32.abs(k.at.x + r.xs[near] - x) { near = n } }
-        return k.from + r.stops[near]
-    }
-    l.to
+    if l.past == l.first { return l.from }
+    let i = l.first
+    while i + 1 < l.past && x > r.pieces[i].at.right() { i += 1 }
+    let k = r.pieces[i]
+    if is_tab(r.text.byte(k.from)) { return if x < k.at.x + k.at.w / 2.0 { k.from } else { k.to } }
+    r.cells(k)
+    let near: u64 = 0
+    for n in 1..r.ruler.stops.len() { if std.f32.abs(k.at.x + r.ruler.xs[n] - x) < std.f32.abs(k.at.x + r.ruler.xs[near] - x) { near = n } }
+    k.from + r.ruler.stops[near]
 }
 
 fn Reading.light(mut r: wlkr_ui.Reading) needs { ui.WindowHost } {
@@ -590,11 +592,12 @@ fn Reading.light(mut r: wlkr_ui.Reading) needs { ui.WindowHost } {
     for i in 0..r.lines.len() {
         let l = r.lines[i]
         if l.to <= lo || l.from >= hi || l.first == l.past { continue }
-        let x0 = l.at.x
-        let x1 = l.at.right()
+        let (x0, x1) = (l.at.right(), l.at.x)
         for k in l.first..l.past {
-            if r.pieces[k].from <= lo && lo < r.pieces[k].to { x0 = r.piece_x(k, lo) }
-            if r.pieces[k].from < hi && hi <= r.pieces[k].to { x1 = r.piece_x(k, hi) }
+            if r.pieces[k].to <= lo || r.pieces[k].from >= hi { continue }
+            let (a, b) = r.piece_reach(k, lo, hi)
+            x0 = std.num.min(x0, a)
+            x1 = std.num.max(x1, b)
         }
         if x1 > x0 { r.bars.push(ui.Rect.new(x0, l.at.y, x1 - x0, l.at.h)) }
     }
@@ -674,7 +677,7 @@ fn Reading.paint(r: wlkr_ui.Reading, t: wlkr_ui.Theme, under: ui.Color, awake: u
         let at = k.at.offset(g.left, 0.0)
         let ink = if run.soft || run.struck { t.soft(under) } else { p.content_primary }
         let size = match run.size { .Text => p.text_md, .Small => p.text_sm, .First => p.text_xl, .Second => p.text_lg }
-        let _ = v.paint_text(r.text[k.from..k.to], ui.PaintText { at: ui.Rect.new(at.x, at.y, at.w + size, at.h), color: ink, font: font(run.face, size) })
+        if !is_tab(r.text.byte(k.from)) { let _ = v.paint_text(r.text[k.from..k.to], ui.PaintText { at: ui.Rect.new(at.x, at.y, at.w + size, at.h), color: ink, font: font(run.face, size) }) }
         if run.struck { let _ = v.paint_rect(ui.PaintRect { at: ui.Rect.new(at.x, k.base - std.f32.round(size / 2.0 / 2.0), at.w, p.control_border), fill: ink }) }
         if run.link == 0 { continue }
         let line = if run.link == awake { ink } else { t.soft(under) }

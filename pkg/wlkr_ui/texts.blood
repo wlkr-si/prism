@@ -138,7 +138,7 @@ fn Desk.fit_texts(mut d: wlkr_ui.Desk) -> bool needs { ui.WindowHost } {
         let grows = d.live.frame.texts.sheets[i].sheet.grows
         let size = if grows { t.prism.text_md } else { t.native.editor_text }
         let top = if grows { note_edge(t) } else { t.prism.space_3 }
-        let look = wlkr_ui.Sheet.Face { size, line: std.f32.round(size * t.native.leading), caret_w: t.prism.focus_width, left, top }
+        let look = wlkr_ui.Sheet.Face { size, tab: t.prism.space_8, line: std.f32.round(size * t.native.leading), caret_w: t.prism.focus_width, left, top }
         let tall = if grows { 0.0 } else { ui.nonneg_f32(r.h - 2.0 * top) }
         if d.live.frame.texts.sheets[i].sheet.fit(d.sh.host_handle(), look, wide, tall) { again = true }
     }

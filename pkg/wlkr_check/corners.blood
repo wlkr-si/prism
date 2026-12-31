@@ -62,6 +62,16 @@ priv fn resting(w: ui.Scene<wlkr_ui.Event>, outer: u32, inner: u32, top: bool) -
     }
 }
 
+priv fn goes_round(o: wlkr_check.Shape, c: wlkr_check.Shape, outer: f32) -> bool {
+    let most = outer + hair()
+    c.at.x - o.at.x <= most && c.at.y - o.at.y <= most && o.at.right() - c.at.right() <= most && o.at.bottom() - c.at.bottom() <= most
+}
+
+priv fn clears(outer: f32, own: f32, across: f32, down: f32) -> bool {
+    let (x, y) = (outer - across - own, outer - down - own)
+    std.f32.sqrt(x * x + y * y) + own <= outer
+}
+
 priv fn tenth(x: f32) -> f32 { (x * TENTHS.to_f32()).round() / TENTHS.to_f32() }
 
 pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<wlkr_ui.Event>, steps: str, mut judged_pairs: Set<str>, mut out: Map<str, wlkr_check.Broken>) {
@@ -74,6 +84,7 @@ pub fn corners(all: Vec<wlkr_check.Shape>, names: wlkr_check.Names, w: ui.Scene<
             let across = std.num.max(if k == 0 || k == 3 { c.at.x - o.at.x } else { o.at.right() - c.at.right() }, 0.0)
             let down = std.num.max(if k < 2 { c.at.y - o.at.y } else { o.at.bottom() - c.at.bottom() }, 0.0)
             if across >= outer - hair() || down >= outer - hair() || !resting(w, o.node, c.node, k < 2) { continue }
+            if o.ring && !goes_round(o, c, outer) && clears(outer, c.radii[k], across, down) { continue }
             let half = std.num.min(c.at.w, c.at.h) / 2.0
             let least = if o.ring { c.radii[k] + std.num.min(across, down) } else { std.num.min(std.num.max(outer - std.num.max(across, down), 0.0), half) }
             let most = if o.ring { c.radii[k] + std.num.max(across, down) } else { std.num.min(std.num.max(outer - std.num.min(across, down), 0.0), half) }

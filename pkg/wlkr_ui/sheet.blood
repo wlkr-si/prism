@@ -20,6 +20,7 @@ pub struct Sheet.Face {
     pub size: f32 = 1.0
     pub line: f32 = 1.0
     pub caret_w: f32 = 0.0
+    pub tab: f32 = 1.0
     pub left: f32 = 0.0
     pub top: f32 = 0.0
 }
@@ -31,6 +32,14 @@ struct Sheet.Para {
 
 @derive(Copy, Eq)
 enum Sheet.Kind { Once, Typed, Back, Fore }
+
+@derive(Copy)
+struct Sheet.Drawn {
+    from: u64
+    to: u64
+    x: f32
+    y: f32
+}
 
 struct Sheet.Step {
     at: u64
@@ -97,8 +106,8 @@ pub struct Sheet {
     pull_x: f32 = 0.0
     pull_y: f32 = 0.0
     mark: Option<wlkr_ui.Sheet.Mark> = .None
-    stops: Vec<u64> = []
-    xs: Vec<f32> = []
+    ruler: wlkr_ui.Ruler = wlkr_ui.Ruler {}
+    drawn: Vec<wlkr_ui.Sheet.Drawn> = []
 }
 
 const TYPED_NS: u64 = 750_000_000
@@ -137,44 +146,34 @@ pub fn Sheet.tall(s: wlkr_ui.Sheet) -> f32 { if s.grows { s.rows.to_f32() * s.lo
 
 pub fn Sheet.most(s: wlkr_ui.Sheet) -> f32 { ui.nonneg_f32(s.rows.to_f32() * s.look.line - s.tall()) }
 
-fn Sheet.measure(mut s: wlkr_ui.Sheet, from: u64, to: u64) needs { ui.WindowHost } {
-    let piece = s.text[from..to]
-    s.stops.clear()
-    s.stops.push(0)
-    let at: u64 = 0
-    while at < piece.len() {
-        at = piece.next_grapheme(at)
-        s.stops.push(at)
-    }
-    s.xs.clear()
-    if piece.len() == 0 {
-        s.xs.push(0.0)
-        return
-    }
-    let face = ui.Font.sized(s.look.size, s.look.face).face.to_u64()
-    if ui.host_field_offsets(s.host, std.bytes.of_str(piece), s.look.size, face, s.stops, mut s.xs) == s.stops.len() { return }
-    s.xs.clear()
-    for stop in s.stops { s.xs.push(stop.to_f32() * s.look.size / 2.0) }
-}
+fn Sheet.measure(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row) needs { ui.WindowHost } { s.ruler.place(s.host, s.look, s.text[r.from..r.to], 0.0) }
 
 fn is_blank(b: u8) -> bool { b == ' ' || b == '\t' }
 
 fn Sheet.cut(mut s: wlkr_ui.Sheet, from: u64, len: u64) -> Vec<u64> needs { ui.WindowHost } {
     let cuts: Vec<u64> = [0]
     if len == 0 || s.width <= 0.0 { return cuts }
-    s.measure(from, from + len)
+    s.ruler.widths(s.host, s.look, s.text[from..from + len])
+    let last = s.ruler.xs.len()
     let start: u64 = 0
     let gap: u64 = 0
-    for i in 1..s.stops.len() {
-        let b = s.text.byte(from + s.stops[i - 1])
-        if !is_blank(b) && s.xs[i] - s.xs[start] > s.width {
-            let cut = if gap > start { gap } else if i - 1 > start { i - 1 } else { i }
-            if cut + 1 < s.stops.len() {
-                cuts.push(s.stops[cut])
-                start = cut
-            }
+    let sum: f32 = 0.0
+    let since: f32 = 0.0
+    for i in 0..last {
+        let b = s.text.byte(from + s.ruler.stops[i])
+        let w = if is_tab(b) { past_tab(sum, s.look.tab) - sum } else { s.ruler.xs[i] }
+        if !is_blank(b) && sum + w > s.width && i > start {
+            sum = if gap > start { since } else { 0.0 }
+            start = if gap > start { gap } else { i }
+            since = sum
+            cuts.push(s.ruler.stops[start])
         }
-        if is_blank(b) || b == '-' { gap = i }
+        sum += w
+        since += w
+        if is_blank(b) || b == '-' {
+            gap = i + 1
+            since = 0.0
+        }
     }
     cuts
 }
@@ -286,18 +285,33 @@ fn Sheet.edge(s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row) -> u64 {
     if r.soft && end == r.to && end > r.from { s.text.prev_grapheme(end) } else { end }
 }
 
+fn Sheet.stop_at(s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row, at: u64) -> u64 {
+    let i = s.ruler.stops.len() - 1
+    while i > 0 && r.from + s.ruler.stops[i] > at { i -= 1 }
+    i
+}
+
 fn Sheet.x_of(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row, at: u64) -> f32 needs { ui.WindowHost } {
-    s.measure(r.from, r.to)
-    let i = s.stops.len() - 1
-    while i > 0 && r.from + s.stops[i] > at { i -= 1 }
-    s.xs[i]
+    s.measure(r)
+    s.ruler.xs[s.stop_at(r, at)]
+}
+
+fn Sheet.reach_of(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row, lo: u64, hi: u64) -> (f32, f32) needs { ui.WindowHost } {
+    s.measure(r)
+    let from = s.stop_at(r, lo)
+    let (x0, x1) = (s.ruler.xs[from], s.ruler.xs[from])
+    for i in from..=s.stop_at(r, hi) {
+        x0 = std.num.min(x0, s.ruler.xs[i])
+        x1 = std.num.max(x1, s.ruler.xs[i])
+    }
+    (x0, x1)
 }
 
 fn Sheet.near(mut s: wlkr_ui.Sheet, r: wlkr_ui.Sheet.Row, x: f32) -> u64 needs { ui.WindowHost } {
-    s.measure(r.from, r.to)
+    s.measure(r)
     let best: u64 = 0
-    for i in 1..s.stops.len() { if std.f32.abs(s.xs[i] - x) < std.f32.abs(s.xs[best] - x) { best = i } }
-    let at = r.from + s.stops[best]
+    for i in 1..s.ruler.stops.len() { if std.f32.abs(s.ruler.xs[i] - x) < std.f32.abs(s.ruler.xs[best] - x) { best = i } }
+    let at = r.from + s.ruler.stops[best]
     if r.soft && at == r.to { s.edge(r) } else { at }
 }
 
@@ -324,8 +338,8 @@ fn Sheet.strips(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, top: f32, h: f32) -> Vec
     let to = std.num.min(past, b.row + 1)
     for n in from..std.num.max(from, to) {
         let r = s.row_no(n)
-        let x0 = if n == a.row { s.x_of(r, lo) } else { 0.0 }
-        let x1 = if n == b.row { s.x_of(r, hi) } else { std.num.min(s.x_of(r, r.to) + (if r.soft { 0.0 } else { s.look.size / 2.0 }), s.width) }
+        let (x0, end) = s.reach_of(r, if n == a.row { lo } else { r.from }, if n == b.row { hi } else { r.to })
+        let x1 = if n == b.row { end } else { std.num.min(end + (if r.soft { 0.0 } else { s.look.size / 2.0 }), s.width) }
         if x1 > x0 { out.push(ui.Rect.new(x0, n.to_f32() * line + top - s.scroll, x1 - x0, h)) }
     }
     out
@@ -347,6 +361,43 @@ fn Sheet.settle(mut s: wlkr_ui.Sheet, reveal: bool) needs { ui.WindowHost } {
     s.bars = s.strips(pick.lo(), pick.hi(), 0.0, line)
     let mark: (u64, u64) = match s.mark { .Some(m) => (m.at, m.at + m.len), .None => (0, 0) }
     s.under = s.strips(mark.0, mark.1, line - 2.0 * s.look.caret_w, s.look.caret_w)
+    s.ink()
+}
+
+fn Sheet.ink(mut s: wlkr_ui.Sheet) needs { ui.WindowHost } {
+    s.drawn.clear()
+    let (first, past) = s.in_view()
+    let rows: Vec<wlkr_ui.Sheet.Row> = []
+    let from: u64 = 0
+    let row: u64 = 0
+    for p in s.paras {
+        if row >= past { break }
+        if row + p.cuts.len() > first { for i in 0..p.cuts.len() { if row + i >= first && row + i < past { rows.push(s.row_in(p, from, row, i)) } } }
+        from += p.len + 1
+        row += p.cuts.len()
+    }
+    for r in rows {
+        let y = r.row.to_f32() * s.look.line - s.scroll
+        if std.bytes.find_byte(s.text, r.from, r.to, '\t') == r.to {
+            if r.to > r.from { s.drawn.push(wlkr_ui.Sheet.Drawn { from: r.from, to: r.to, x: 0.0, y }) }
+            continue
+        }
+        s.measure(r)
+        let i: u64 = 0
+        while i + 1 < s.ruler.stops.len() {
+            let at = r.from + s.ruler.stops[i]
+            if is_tab(s.text.byte(at)) {
+                i += 1
+                continue
+            }
+            let x = s.ruler.xs[i]
+            while i + 1 < s.ruler.stops.len() && !is_tab(s.text.byte(r.from + s.ruler.stops[i])) {
+                i += 1
+                x = std.num.min(x, s.ruler.xs[i])
+            }
+            s.drawn.push(wlkr_ui.Sheet.Drawn { from: at, to: r.from + s.ruler.stops[i], x, y })
+        }
+    }
 }
 
 fn Sheet.whole(s: wlkr_ui.Sheet, at: u64) -> u64 {
@@ -390,13 +441,29 @@ fn Sheet.edit(mut s: wlkr_ui.Sheet, lo: u64, hi: u64, new: str, kind: wlkr_ui.Sh
     s.typed_ns = ns
 }
 
+priv fn blank_ahead(text: str) -> u64 {
+    let at: u64 = 0
+    while at < text.len() && (is_blank(text.byte(at)) || text.byte(at) == '\n') { at += 1 }
+    at
+}
+
+fn Sheet.kept_caret(s: wlkr_ui.Sheet, new: str) -> u64 {
+    let at = s.pick.caret
+    if at <= new.len() && new.is_char_boundary(at) && s.text[0..at] == new[0..at] { return at }
+    if s.text.trim() != new.trim() { return 0 }
+    std.num.min(blank_ahead(new) + at.saturating_sub(blank_ahead(s.text)), new.len())
+}
+
 pub fn Sheet.swap(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.unmark()
+    let new = unix_lines(text)
+    if new == s.text { return }
     let was = s.locked
     s.locked = false
+    let caret = s.kept_caret(new)
     let end = s.text.len()
-    s.edit(0, end, unix_lines(text), .Once, 0)
-    s.pick = wlkr_ui.Stretch {}
+    s.edit(0, end, new, .Once, 0)
+    s.pick = wlkr_ui.Stretch.at(s.whole(caret))
     s.locked = was
     s.settle(true)
 }
@@ -668,22 +735,8 @@ fn Sheet.paint(s: wlkr_ui.Sheet, held: bool, hint: str, ink: ui.Color, quiet: ui
         let _ = v.paint_text(hint, ui.PaintText { at: ui.Rect.new(left, top, s.width, line), color: quiet, font: face })
         return
     }
-    let (first, past) = s.in_view()
-    let from: u64 = 0
-    let row: u64 = 0
-    for p in s.paras {
-        if row >= past { break }
-        if row + p.cuts.len() > first {
-            for i in 0..p.cuts.len() {
-                let n = row + i
-                if n < first || n >= past { continue }
-                let r = s.row_in(p, from, row, i)
-                if r.to == r.from { continue }
-                let at = ui.Rect.new(left, top + n.to_f32() * line - s.scroll, s.width + 2.0 * line, line)
-                let _ = v.paint_text(s.text[r.from..r.to], ui.PaintText { at, color: ink, font: face })
-            }
-        }
-        from += p.len + 1
-        row += p.cuts.len()
+    for d in s.drawn {
+        let at = ui.Rect.new(left + d.x, top + d.y, s.width + 2.0 * line, line)
+        let _ = v.paint_text(s.text[d.from..d.to], ui.PaintText { at, color: ink, font: face })
     }
 }

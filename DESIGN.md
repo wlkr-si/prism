@@ -56,7 +56,7 @@ Values live in two files and nowhere else. `pkg/wlkr_ui/tokens.blood` is generat
 - A shape inside another has the outer corner less the gap between them, while the gap is smaller than the outer corner. With a wider gap the inner shape is free and keeps its own token. (Hex and Spaceman, "Concentric radius system", chosen by Shane on 2026-12-30)
 - On their own, controls and rail rows are `radius_md`, menus and the search card are `radius_lg`, and the page is `radius_xl`. These are tighter than Hex's and Spaceman's on purpose. (Prism)
 - Work a nested corner out with `wlkr_ui.nested(outer, gap, own)` and never write the answer down, so a changed token keeps it true. That gives a menu row, a search result and a segmented option a smaller corner than the controls. When the two gaps differ, give it the wider one. (Ours)
-- A ring around a shape goes the other way: its corner is the shape's plus the gap, as the focus ring and the knobs' picking line do. (Ours)
+- A ring around a shape goes the other way: its corner is the shape's plus the gap, as the focus ring and the knobs' picking line do. What only sits inside a ring, such as the area under a trend, has to stay clear of its curve. (Ours)
 - A switch is a capsule, so its thumb and ring nest by themselves. (Ours)
 - A corner counts only when it sits within the outer corner's reach both across and down. Rows further on take the first row's corner. (Shane's brief, 2026-12-30)
 - What slides past a corner while a list scrolls is judged only at the end it rests against. (Ours)
@@ -142,6 +142,7 @@ Use the piece that already does the job. If none does, add it to the package wit
 - The caret and the wash show focus. A locked editor has neither, so it takes the ring. (Ours)
 - In a note Return lets go and ⇧Return starts a line. In an editor Return starts a line. Tab moves on in both. (Ours)
 - The wheel scrolls an editor until it reaches an end, and then the page. (macOS)
+- A tab goes on to the next `space_8`, counted from the start of its line, in the reader too. (Ours)
 
 **Reader.** `text_md` with `leading`, headings in `text_xl`, `text_lg` and `text_md` semibold. (Prism's scale)
 

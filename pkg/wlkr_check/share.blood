@@ -1,0 +1,64 @@
+namespace wlkr_check
+
+const SHARE: str = "share="
+const SHARES: u64 = 6
+const AT_ONCE: u64 = 4
+const PATIENT: u64 = 3_600_000
+const PAUSE: i64 = 50
+
+fn shared_out(all: Vec<wlkr_check.Plan>, share: u64) -> Vec<wlkr_check.Plan> {
+    let groups: Vec<str> = []
+    let out: Vec<wlkr_check.Plan> = []
+    for p in all {
+        let group = "${p.size} ${p.steps[0]}"
+        if !groups.contains(group) { groups.push(group.clone()) }
+        let at = groups.find_index({ g => g == group }) ?? 0
+        if share == 0 || at % SHARES == share - 1 { out.push(p.clone()) }
+    }
+    out
+}
+
+priv fn keep(from: Vec<wlkr_check.Unnamed>, mut to: Map<str, wlkr_check.Unnamed>) {
+    for u in from { if to.get_view(u.what) is .None { to.insert(u.what.clone(), u.clone()) } }
+}
+
+priv fn Found.add(mut f: wlkr_check.Found, s: wlkr_check.Share) {
+    f.frames += s.report.frames
+    f.skipped += s.report.skipped
+    for n in s.nestings { f.nestings.insert(n.clone()) }
+    for b in s.report.corners { if f.corners.get_view(b.said()) is .None { f.corners.insert(b.said(), b.clone()) } }
+    keep(s.report.unnamed, mut f.unnamed)
+    keep(s.report.undrawn, mut f.undrawn)
+    keep(s.report.clashes, mut f.clashes)
+    for x in s.report.failed { f.failed.push(x.clone()) }
+}
+
+fn split(json: bool) -> u8 needs { ui.WindowHost, wlkr_ui.Mac, std.sys.Clock, std.sys.Net, std.sys.Process, std.sys.Stdio } {
+    let own = std.sys.Process.self_path() ?? ""
+    let desk = wlkr_ui.Desk.new(["status"], wlkr_knobs.tool())
+    let found = Found.none()
+    let states: u64 = 0
+    let next: u64 = 0
+    let busy: u64 = 0
+    while next < SHARES || busy > 0 {
+        while next < SHARES && busy < AT_ONCE {
+            next += 1
+            busy += 1
+            desk.errands.run(desk.sh, "$next", own, ["check", "$SHARE$next"], false, ui.WindowHost.now_ns(), PATIENT)
+        }
+        std.time.sleep(std.time.millis(PAUSE))
+        let now = ui.WindowHost.now_ns()
+        for c in desk.errands.hear(now, now) {
+            busy -= 1
+            let said: str = if c.value is .News(.Ended { out, .. }) { out.clone() } else { "" }
+            if (try std.json.decode<wlkr_check.Share>(said)) is .Ok(s) {
+                states += s.report.states
+                found.add(s)
+            } else { found.failed.push("Share ${c.key} of $SHARES did not finish. Run it alone with check $SHARE${c.key}.") }
+        }
+    }
+    desk.errands.close()
+    let r = report(found, states)
+    print(r, json)
+    if r.ok { 0 } else { 1 }
+}

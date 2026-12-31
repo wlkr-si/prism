@@ -149,7 +149,8 @@ wlkr_ui.reader(p, "guide", mut v)
 | `choice` | `one_of` or `segmented` | `.Pick` with the option's key. The options are `KEY.OPTION`, as in settings |
 
 - The package keeps the caret, the selection, the scroll and undo for each key, for as long as the key is in the description. Leave the key out once to start afresh with another text.
-- Keep the text you are sent and give it back. If you give another text, such as someone else's version, it takes the old one's place as one undo step.
+- A key is unique in the whole window, on every tab and in what is over the page. Two editors with one key would share one text.
+- Keep the text you are sent and give it back. Trim it when it is saved, not on every `.Text`, or nobody can type a space. If you give another text, such as someone else's version, it takes the old one's place as one undo step.
 - A link in a reader is a part named after its words, such as `guide.handbook`. Only http, https and mailto addresses are links. Any other is plain words.
 - `copies` puts its words on the clipboard by itself, then sends `.Pressed`.
 - When you put space around a piece inside a menu or a sheet, draw it with `p.inset(space)`, so its corner and its width know about it.
@@ -299,6 +300,7 @@ An app gets the panel from a second `main` that calls `wlkr_knobs.main` where th
 ```sh
 tools/corners            # every state of the demo, offscreen
 tools/corners --json
+tools/corners --split    # the same, shared between four processes
 ```
 
 The demo here carries two more pages, Parts and Write, with every piece an app can draw. The release demo has neither. The knobs build has them too.
@@ -308,9 +310,9 @@ It draws each tab, row, menu and search, hovered, focused and typed into, small 
 - a corner that does not nest, with the shape around it, both corners, the gap, the value it should have and the steps to see it
 - anything that takes a press and has no name, because agents press by name
 - any part in the description with nothing drawn behind it
-- any name that two things have at once
+- any name that two things have, at once or on two tabs
 
-It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`, or `wlkr_check.run` with `draw` as well. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away.
+It exits 0 when there is nothing to name and 1 when there is. An app gets the same check from a second `main` that calls `wlkr_check.main` with a fresh state, `describe` and `change`, or `wlkr_check.run` with `draw` as well. See [demo/corners.blood](demo/corners.blood). Like the knobs, it is not in the release app. It runs `change` for real, so give it providers that write somewhere you can throw away. `--split` runs four of it at once, so use it when they would not write to the same place.
 
 ## Look after it
 
@@ -329,7 +331,9 @@ The Blood version is pinned in `workspace.blood`.
 
 ## Not here yet
 
-- The editor has no spell check, no scroll bar and no right-to-left text, and nobody has typed into it with an input method on a real Mac.
+- The editor has no spell check and no scroll bar, and nobody has typed into it with an input method on a real Mac.
+- Right-to-left text is drawn and wraps, in the editor and the reader, but it starts from the left edge and a line that mixes styles keeps their order from the left.
+- A table in the reader that is wider than the page even with its columns squeezed is cut at the page's edge.
 - The reader leaves pictures out and shows their description.
 - A trend is a picture with a label. Nobody can point at one reading yet.
 - One thing at a time can be over the page, and a menu inside a sheet is not possible.

@@ -50,6 +50,7 @@ pub struct Desk {
     pub tool: wlkr_ui.Tool = wlkr_ui.Tool {}
     pub stay: wlkr_ui.Stay = .Once
     pub tells: bool = false
+    pub unseen: bool = false
     pub apart: bool = false
     calls: Vec<str> = []
     put_away: bool = false
@@ -581,7 +582,7 @@ fn Desk.paint<S: wlkr_ui.Side>(mut d: wlkr_ui.Desk, side: S, page: |wlkr_ui.Pen,
     }
     let active = d.w.wants_frame()
     if d.stay is .Once {
-        let _ = d.sh.present_offscreen(mut d.w, kind, active)
+        if !d.unseen { let _ = d.sh.present_offscreen(mut d.w, kind, active) }
     } else if d.stay is .Offscreen || d.put_away {
         if !(kind is .Idle) || d.sh.has_pending_offscreen() || d.sh.needs_active_disarm(active) { let _ = d.sh.present_offscreen(mut d.w, kind, active) }
         d.hidden = d.put_away

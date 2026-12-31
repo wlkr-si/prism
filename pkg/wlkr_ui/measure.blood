@@ -1,0 +1,91 @@
+namespace wlkr_ui
+
+pub struct Ruler {
+    pub stops: Vec<u64> = []
+    pub xs: Vec<f32> = []
+    own: Vec<u64> = []
+    part: Vec<f32> = []
+}
+
+const TAB_SHARE: u64 = 8
+
+fn is_tab(b: u8) -> bool { b == '\t' }
+
+fn past_tab(x: f32, tab: f32) -> f32 { (std.f32.floor((x + tab / TAB_SHARE.to_f32()) / tab) + 1.0) * tab }
+
+priv fn Ruler.cut_up(mut r: wlkr_ui.Ruler, piece: str) {
+    r.stops.clear()
+    r.stops.push(0)
+    let at: u64 = 0
+    while at < piece.len() {
+        at = piece.next_grapheme(at)
+        r.stops.push(at)
+    }
+}
+
+priv fn Ruler.lay_part(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, from: u64, to: u64) needs { ui.WindowHost } {
+    r.own.clear()
+    for k in from..=to { r.own.push(r.stops[k] - r.stops[from]) }
+    let words = piece[r.stops[from]..r.stops[to]]
+    if ui.host_field_offsets(host, std.bytes.of_str(words), face.size, face.face.to_u64(), r.own, mut r.part) == r.own.len() { return }
+    r.part.clear()
+    for k in 0..r.own.len() { r.part.push(k.to_f32() * face.size / 2.0) }
+}
+
+fn Ruler.place(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, start: f32) needs { ui.WindowHost } {
+    r.cut_up(piece)
+    r.xs.clear()
+    r.xs.push(start)
+    let x = start
+    let k: u64 = 0
+    while k + 1 < r.stops.len() {
+        if is_tab(piece.byte(r.stops[k])) {
+            x = past_tab(x, face.tab)
+            k += 1
+            r.xs.push(x)
+            continue
+        }
+        let past = k + 1
+        while past + 1 < r.stops.len() && !is_tab(piece.byte(r.stops[past])) { past += 1 }
+        r.lay_part(host, face, piece, k, past)
+        let far: f32 = 0.0
+        r.xs[k] = x + r.part[0]
+        for n in 1..r.part.len() { r.xs.push(x + r.part[n]) }
+        for a in r.part { far = std.num.max(far, a) }
+        x += far
+        k = past
+    }
+}
+
+fn Ruler.widths(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str) needs { ui.WindowHost } {
+    r.cut_up(piece)
+    r.xs.clear()
+    let k: u64 = 0
+    while k + 1 < r.stops.len() {
+        if is_tab(piece.byte(r.stops[k])) {
+            r.xs.push(0.0)
+            k += 1
+            continue
+        }
+        let past = k + 1
+        while past + 1 < r.stops.len() && !is_tab(piece.byte(r.stops[past])) { past += 1 }
+        r.lay_part(host, face, piece, k, past)
+        let turns = false
+        for n in 1..r.part.len() { if r.part[n] < r.part[n - 1] { turns = true } }
+        if turns { r.word_widths(host, face, piece, k, past) } else { for n in 1..r.part.len() { r.xs.push(r.part[n] - r.part[n - 1]) } }
+        k = past
+    }
+}
+
+priv fn Ruler.word_widths(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: str, from: u64, to: u64) needs { ui.WindowHost } {
+    let k = from
+    while k < to {
+        let blank = is_blank(piece.byte(r.stops[k]))
+        let past = k + 1
+        while past < to && is_blank(piece.byte(r.stops[past])) == blank { past += 1 }
+        let word = piece[r.stops[k]..r.stops[past]]
+        let wide = ui.WindowHost.measure_text(host, std.bytes.of_str(word), face.size, face.face.to_u64(), std.bytes.of_str(""))
+        for _n in k..past { r.xs.push(wide / (past - k).to_f32()) }
+        k = past
+    }
+}

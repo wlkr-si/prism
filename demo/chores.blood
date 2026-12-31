@@ -72,7 +72,7 @@ fn Chores.press(mut c: Chores, key: str) {
             c.left.push(c.draft.trim())
             c.adding = false
         }
-        "first" => c.finish(0)
+        "do-first" => c.finish(0)
         "all" => c.left = []
         "undo" => {
             if c.gone is .Some((i, chore)) { c.left.insert(std.num.min(i, c.left.len()), chore.clone()) ?? () }
@@ -86,7 +86,7 @@ fn Chores.press(mut c: Chores, key: str) {
 fn chores(c: Chores) -> wlkr_ui.Tab {
     let parts: Vec<wlkr_ui.Part> = [wlkr_ui.Part.new("numbers", "How long this Mac has been up").with_also("uptime disk space")]
     parts.push(wlkr_ui.Part.new("add", "Add a chore…").with_also("new"))
-    parts.push(wlkr_ui.Part.new("first", "Do the first one"))
+    parts.push(wlkr_ui.Part.new("do-first", "Do the first one"))
     parts.push(wlkr_ui.Part.new("all", "Declare it all done").with_also("clear"))
     parts.push(wlkr_ui.Part.new("list", "Waiting for you").with_also("chores"))
     for i in 0..c.left.len() { parts.push(wlkr_ui.Part.new("chore-${i + 1}", c.left[i].clone()).in_group("list", false)) }
@@ -133,7 +133,7 @@ pub fn Chores.draw(c: Chores, p: wlkr_ui.Pen, mut v: ui.View<wlkr_ui.Event>) {
         }
         v.row("buttons", ui.Box { gap: s.space_2 }) { mut v =>
             wlkr_ui.button(p, "add", "Add a chore…", .Primary, true, mut v)
-            wlkr_ui.button(p, "first", "Do the first one", .Secondary, !c.left.is_empty(), mut v)
+            wlkr_ui.button(p, "do-first", "Do the first one", .Secondary, !c.left.is_empty(), mut v)
             wlkr_ui.button(p, "all", "Declare it all done", .Quiet, !c.left.is_empty(), mut v)
         }
         v.col("waiting", ui.Box {}) { mut v =>
