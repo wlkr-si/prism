@@ -2,6 +2,8 @@
 
 Every colour, size, corner and timing in Prism. They are all written in one file, [values/tokens.ts](https://github.com/wlkr-si/prism/blob/main/values/tokens.ts), and this page is made from it.
 
+**These belong to the studio look.** They don't bind a project with its own world: its own `DESIGN.md` says which colours and type it uses.
+
 **Pick by role, never by eye.** Take the name that says what the thing is for, such as page, secondary text or focus. Light and dark then follow by themselves.
 
 ## Get them as files

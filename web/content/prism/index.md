@@ -16,7 +16,7 @@ This page and the pages it names are all you need to start.
 - **A Mac app.** Read [Prism macOS](https://wlkr.si/prism/macos.md). It is an alpha, and gives you a working window with settings, search, light and dark.
 - **A picture or a post.** Read [the look](https://wlkr.si/prism/look.md) for how it should feel, and [logos](https://wlkr.si/prism/logos.md) for the name and the symbol. If it needs light, [the light page](https://wlkr.si/prism/look/light.md) has ready-made art.
 - **An iPhone, iPad, Android, Windows or Linux app.** Prism has no parts for these yet: they are not built. Read [the look](https://wlkr.si/prism/look.md) for how it should feel, then make plain parts from [the values](https://wlkr.si/prism/values.md). The rules on this page still hold.
-- **A project with its own world.** Read its `DESIGN.md`. If it has none, [the rules](https://wlkr.si/prism/rules.md) show how to write one.
+- **A project with its own world.** Its `DESIGN.md` holds its colours, type and art. None yet? [The rules](https://wlkr.si/prism/rules.md) show how to write one.
 
 The rest of this page is what every job keeps. [The rules](https://wlkr.si/prism/rules.md) say it at length: open them to write a `DESIGN.md`, add the footer or draw an app icon.
 
@@ -35,7 +35,7 @@ Only Shane approves an exception.
 Would it lose something important if it looked like the studio?
 
 - **No, or not sure: the studio look.** Black and white, Geist and green. Light at most once, when it says something true about the product.
-- **Yes: its own world.** Its own colours, type and art, written down in its `DESIGN.md`.
+- **Yes: its own world.** Its own colours, type and art, written down in its `DESIGN.md`. It keeps the five things above. The look and the values don't bind it: its `DESIGN.md` says what it uses.
 
 **The name does not mean glass.** Most work in Prism has no glass, no rainbow and no triangle in it.
 
