@@ -11,7 +11,7 @@ export const pages: PrismPage[] = [
   { path: "/prism/macos", file: "macos", name: "macOS", title: "Prism macOS", description: "The window every WLKR.SI Mac app starts from. An alpha, written in Blood.", contents: true },
 ]
 
-export const prismHosts = ["https://ui.wlkr.si"]
+export const prismHosts = ["https://ui.wlkr.si", "https://wlkr.si"]
 
 export const twinOf = (path: string) => `${path}.md`
 export const cardOf = (page: PrismPage) => `/prism/og/${page.file}.png`

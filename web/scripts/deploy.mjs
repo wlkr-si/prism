@@ -89,7 +89,7 @@ export async function verifyGallery(expected, { fetchImpl = fetch, sleep = ms =>
       const prism = Object.entries(target.prismSha256 || {})
       const checks = [
         ...Object.entries({ ...target.registrySha256, ...target.pageSha256, ...target.imageSha256 }).map(check => [...check, GALLERY_URL]),
-        ...(target.prismHosts || []).flatMap(host => [...prism.map(check => [...check, host]), ["/prism", target.prismSha256["/prism.md"], host, "text/markdown"]]),
+        ...(target.prismHosts || []).flatMap(host => [...prism.map(check => [...check, host]), ...prism.filter(([path]) => !path.endsWith(".md")).map(([path]) => [path, target.prismSha256[twinOf(path)], host, "text/markdown"])]),
       ]
       for (let offset = 0; offset < checks.length; offset += 4) {
         const batch = await Promise.allSettled(checks.slice(offset, offset + 4).map(async ([path, hash, host, accept]) => {
