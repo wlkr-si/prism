@@ -23,7 +23,8 @@ const worker = {
     if (url.hostname === "www.wlkr.si") {
       return Response.redirect(`https://wlkr.si${url.pathname}${url.search}`, 301)
     }
-    const page = !/\.\w+$|\/$/.test(url.pathname)
+    const missing = url.pathname === "/prism/404"
+    const page = !missing && !/\.\w+$|\/$/.test(url.pathname)
     const twin = `${url.pathname}.md`
     let response = page && wantsMarkdown(request.headers.get("Accept") ?? "")
       ? await env.ASSETS.fetch(new Request(new URL(twin, url), request))
@@ -37,7 +38,7 @@ const worker = {
     if (markdown) headers.set("Content-Type", "text/markdown; charset=utf-8")
     if (page) headers.append("Vary", "Accept")
     if (page && html && response.status === 200) headers.set("Link", `<${twin}>; rel="alternate"; type="text/markdown"`)
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+    return new Response(response.body, { status: missing ? 404 : response.status, headers })
   },
 }
 
