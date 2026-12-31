@@ -18,7 +18,7 @@ The site is a Next.js static export. Server components read original source at b
 | `ui.wlkr.si/prism…` | The same pages as `wlkr.si`, for the release check |
 | any other address on `ui.wlkr.si` | 301 to where that page or picture lives now, or 404 when there is none |
 
-`ui.wlkr.si` is the Worker's own domain. `wlkr.si` belongs to the studio website's Worker, and a zone route for `wlkr.si/prism*` sends only those requests here. `www.wlkr.si/prism*` needs a route of its own for the forward to work. Routes are made once, by hand, outside this repository.
+`ui.wlkr.si` is the Worker's own domain. `wlkr.si` belongs to the studio website's Worker, and a zone route for `wlkr.si/prism*` sends only those requests here. `www.wlkr.si/prism*` needs a route of its own for the forward to work. Routes are made once, by hand, outside this repository, and before the first release that has the pages: see [First Prism release](#first-prism-release).
 
 - **Everything a page loads sits under `/prism/`,** because the rest of `wlkr.si` is another Worker. `assetPrefix` is `/prism`, and `scripts/prism-export.mjs` moves `out/_next` to `out/prism/_next` after the build, copies the fonts to `out/fonts` for `ui.wlkr.si`, and makes Prism's "Not here" page the 404 for both hosts. `pnpm release:check` fails when a page points at any other path on its own host.
 - **One base address,** `WEB` in `lib/prism/links.ts`. Route folders for Prism Web are in `app/prism/web/`.
@@ -90,13 +90,28 @@ pnpm release:check
 
 It requires `web/` and `values/` to be committed (changes elsewhere in the repository do not block it), removes `out/` and the build cache first so a stale stylesheet cannot ship, then builds the registry and static site, lints, type-checks, and confirms that generated registry files match what is committed and that every expected export exists. It makes no Cloudflare or public-host requests.
 
-## The first release with the forwards (0.47.0)
+## First Prism release
 
-1. Release 0.46.0 and add the zone route `wlkr.si/prism*`. `https://wlkr.si/prism.md` and `https://ui.wlkr.si/prism.md` must give the same text.
-2. Run `pnpm run deploy` for 0.47.0. The live receipt is the older kind, and its pages answer 200 at their old addresses, so it passes as the baseline. Without the route, the release stops here and uploads nothing.
-3. After activation the new receipt is checked on both hosts, and the forwards on `ui.wlkr.si`. If anything differs, the previous version is restored and checked against its own receipt, at the old addresses.
+The routes come first. Until the release, `wlkr.si/prism` is a 404 either way, so nothing a visitor sees changes.
 
-To undo it later, deploy the previous version (see Recovery). The old addresses answer 200 again at once, and shared links to `wlkr.si/prism/web` stop working until the new version is back.
+| Step | How to undo it |
+| --- | --- |
+| 1. Make the routes `wlkr.si/prism*` and `www.wlkr.si/prism*` to `wlkr-ui`, while the old version is live. | Delete both routes. |
+| 2. Merge the pull request. This publishes nothing. | Revert the merge. |
+| 3. Run `pnpm run deploy` in `web/`. It checks both hosts, and puts the previous version back by itself when a check fails. | Roll `wlkr-ui` back to the previous version it printed, with `pnpm exec wrangler versions deploy <previous version>@100 --name wlkr-ui`. `/prism` is a 404 again. The routes can stay for the next try, or go. |
+| 4. Check that `https://www.wlkr.si/prism` forwards to `https://wlkr.si/prism`. The release does not check this. | If only this is wrong, fix or delete the `www` route. The rest keeps working. |
+
+## First release with the forwards (0.47.0)
+
+0.46.0 and both routes must be live first.
+
+| Step | How to undo it |
+| --- | --- |
+| 1. Merge the pull request. This publishes nothing. | Revert the merge. |
+| 2. Run `pnpm run deploy` in `web/`. The live receipt is the older kind and its pages answer 200 at their old addresses, so it passes as the baseline. Then both hosts must give the same answer for `/prism.md`. Without the `wlkr.si` route they don't, and the release stops before uploading. After activation the new receipt is checked on both hosts and the forwards on `ui.wlkr.si`. If anything differs, the previous version comes back by itself and is checked against its own receipt at the old addresses. | Roll `wlkr-ui` back to the previous version it printed, with `pnpm exec wrangler versions deploy <previous version>@100 --name wlkr-ui`. The old addresses answer 200 again at once. Links people shared to `wlkr.si/prism/web` stop working until the new version is back. |
+| 3. Check that `https://ui.wlkr.si/components/button?x=1` lands on `https://wlkr.si/prism/web/components/button?x=1`. | |
+
+**The `wlkr.si` route has to stay from here on.** Every page lives behind it, and a release without `https://wlkr.si` in `prismHosts` is refused.
 
 ## Verify the public release
 

@@ -45,7 +45,7 @@ export function validateReceipt(receipt) {
   const kept = receipt.keptSha256, web = receipt.webSha256, moved = receipt.forwards
   const hashed = (files, pattern, needed) => files && needed.every(path => files[path]) && Object.entries(files).every(([path, hash]) => pattern.test(path) && /^[0-9a-f]{64}$/.test(hash))
   if ([kept, web, moved].some(part => part !== undefined) && (
-    !prism || !hashed(kept, /^\/(llms\.txt|site-footer\.js|cut-glass\.js|fonts\/[\w.-]+)$/, ["/llms.txt", "/site-footer.js", "/cut-glass.js", "/fonts/geist-latin-wght-normal.woff2"])
+    !hosts?.includes(HOME_URL) || !hashed(kept, /^\/(llms\.txt|site-footer\.js|cut-glass\.js|fonts\/[\w.-]+)$/, ["/llms.txt", "/site-footer.js", "/cut-glass.js", "/fonts/geist-latin-wght-normal.woff2"])
     || !hashed(web, /^\/prism\/[\w./-]+$/, neededWeb)
     || !moved?.["/"] || Object.entries(moved).some(([from, to]) => !/^\/(?!prism)/.test(from) || !/^\/prism(\/|$)/.test(to))
   )) throw new Error("Invalid Prism Web receipt: expected a SHA-256 for the kept files and every /prism/web page, image and Markdown twin, and the addresses that forward.")

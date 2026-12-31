@@ -38,8 +38,8 @@ async function forward(request: Request, url: URL, env: Env) {
   const page = url.pathname.replace(/\/$/, "").replace(/\.html$/, "").replace(/\/index$/, "")
   const target = page ? moved[page] ?? `${WEB}${page}` : url.searchParams.has("mask") ? `${WEB}/pixels` : "/prism"
   if (!(await has(env, new URL(target, url)))) {
-    const missing = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method }))
-    return new Response(missing.body, { status: 404, headers: missing.headers })
+    const lost = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method }))
+    return new Response(lost.body, { status: 404, headers: lost.headers })
   }
   return new Response(null, { status: 301, headers: { Location: `${HOME}${target}${url.search}`, "Cache-Control": freshness } })
 }
@@ -52,6 +52,7 @@ const worker = {
     }
     if (!/^\/prism([./]|$)/.test(url.pathname)) return forward(request, url, env)
 
+    const missing = url.pathname === "/prism/404"
     const twin = new URL(`${url.pathname}.md`, url)
     const twinned = !/\.\w+$|\/$/.test(url.pathname) && await has(env, twin)
     const response = await env.ASSETS.fetch(twinned && wantsMarkdown(request.headers.get("Accept") ?? "") ? new Request(twin, request) : request)
@@ -63,7 +64,7 @@ const worker = {
     if (markdown) headers.set("Content-Type", "text/markdown; charset=utf-8")
     if (twinned) headers.append("Vary", "Accept")
     if (twinned && html && response.status === 200) headers.set("Link", `<${twin.pathname}>; rel="alternate"; type="text/markdown"`)
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+    return new Response(response.body, { status: missing ? 404 : response.status, headers })
   },
 }
 

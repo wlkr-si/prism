@@ -138,7 +138,7 @@ Components are React source files styled with StyleX. The shadcn CLI copies them
 - [Theme toggle](https://wlkr.si/prism/web/components/theme-toggle): A toggle button that switches light and dark themes, follows the system until chosen and remembers the choice. [Source JSON](https://ui.wlkr.si/r/theme-toggle.json)
 - [Footer controls](https://wlkr.si/prism/web/components/footer-controls): Compact system, light and dark theme controls with a link to a real app-owned plain-text page for agents. [Source JSON](https://ui.wlkr.si/r/footer-controls.json)
 - [WLKR theme](https://wlkr.si/prism/web/components/theme): The WLKR design tokens: neutral and brand primitives, semantic light and dark roles, and the control, type, space, radius, elevation, motion, layout and chart scales, with shadcn/ui aliases. [Source JSON](https://ui.wlkr.si/r/theme.json)
-- [WLKR StyleX tokens](https://wlkr.si/prism/web/components/stylex): The WLKR tokens as typed StyleX constants, and the layout styles an app may pass to a component. Components written with StyleX depend on it; the app needs the StyleX compiler. [Source JSON](https://ui.wlkr.si/r/stylex.json)
+- WLKR StyleX tokens: The WLKR tokens as typed StyleX constants, and the layout styles an app may pass to a component. Components written with StyleX depend on it; the app needs the StyleX compiler. [Source JSON](https://ui.wlkr.si/r/stylex.json)
 - [WLKR typography](https://wlkr.si/prism/web/components/typography): Opt-in exact gallery typography and layout, with semantic legacy token bridges. [Source JSON](https://ui.wlkr.si/r/typography.json)
 
 ## Charts
