@@ -5,7 +5,7 @@ import { Light } from "@/components/prism/light"
 import { Blocks } from "@/components/prism/prose"
 import { hrefOf, rich } from "@/components/prism/rich"
 import type { Outline } from "@/lib/prism/outline"
-import { color, focus, media, radius, space, text, weight } from "../../registry/wlkr/tokens.stylex"
+import { color, focus, media, radius, space, text, weight, z } from "../../registry/wlkr/tokens.stylex"
 
 const local = {
   display: "clamp(44px, 6.4vw, 104px)",
@@ -25,6 +25,7 @@ const styles = stylex.create({
     paddingBlockEnd: { default: space[8], [media.sidebarDown]: 0 },
   },
   question: { margin: 0, paddingBlockStart: { default: space[8], [media.sidebarDown]: space[3] }, fontSize: local.display, fontWeight: weight.semibold, lineHeight: 0.96, letterSpacing: local.tight, marginInlineStart: "-.045em" },
+  above: { position: "relative", zIndex: z.raised },
   first: { gridColumn: "1", gridRow: "1", display: { default: "block", [media.sidebarDown]: "contents" } },
   answers: { position: "relative", gridColumn: { default: "2", [media.sidebarDown]: "1" }, gridRow: { default: "1 / 3", [media.sidebarDown]: "auto" }, marginBlockStart: { default: 0, [media.sidebarDown]: "112px" } },
   list: { display: "grid", gridAutoRows: { default: "1fr", [media.sidebarDown]: "auto" }, rowGap: { default: 0, [media.sidebarDown]: space[5] }, height: "100%", margin: 0, padding: 0, paddingInlineStart: { default: space[10], [media.sidebarDown]: 0 }, listStyle: "none" },
@@ -88,7 +89,7 @@ export function Home({ page }: { page: Outline }) {
   const [intro, promise, truth] = page.intro
   return <Column>
     <div data-stage="" {...stylex.props(styles.stage)}>
-      <div {...stylex.props(styles.first)}>
+      <div {...stylex.props(styles.first, styles.above)}>
         <h1 {...stylex.props(styles.question)}>{question.title}</h1>
         <p {...stylex.props(styles.note, styles.under)}>{rich(paragraph(note))}</p>
       </div>
@@ -96,8 +97,8 @@ export function Home({ page }: { page: Outline }) {
         <Light />
         <ul {...stylex.props(styles.list)}>{answers.items.map(item => <Answer key={item} source={item} />)}</ul>
       </div>
-      <p {...stylex.props(styles.note, styles.truth)}>{rich(paragraph(truth))}</p>
-      <p {...stylex.props(styles.note, styles.intro)}>{rich(paragraph(intro))}</p>
+      <p {...stylex.props(styles.note, styles.above, styles.truth)}>{rich(paragraph(truth))}</p>
+      <p {...stylex.props(styles.note, styles.above, styles.intro)}>{rich(paragraph(intro))}</p>
     </div>
     <section {...stylex.props(styles.chapter)}>
       <h2 {...stylex.props(styles.title)}>{lead(paragraph(promise))}</h2>

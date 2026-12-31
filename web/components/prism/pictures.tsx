@@ -20,7 +20,7 @@ const styles = stylex.create({
   icon: { display: "flex", alignItems: "center", gap: space[4] },
   window: { flexShrink: 0, width: local.icon, height: local.icon, overflow: "hidden" },
   drawn: { width: local.drawn, maxWidth: "none", margin: local.pull, borderRadius: 0, backgroundColor: "transparent" },
-  cell: { marginBlockEnd: { default: space[2], [media.railDown]: space[3] } },
+  cell: { marginBlockEnd: { default: space[2], [media.sidebarDown]: space[3] } },
 })
 
 function Shot({ picture, shown, icon = false }: { picture: Picture; shown: keyof Pick<typeof styles, "day" | "night" | "always">; icon?: boolean }) {

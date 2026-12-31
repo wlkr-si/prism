@@ -21,8 +21,7 @@ const worker = {
   async fetch(request: Request, env: Env) {
     const url = new URL(request.url)
     if (url.hostname === "www.wlkr.si") {
-      url.hostname = "wlkr.si"
-      return Response.redirect(url.href, 301)
+      return Response.redirect(`https://wlkr.si${url.pathname}${url.search}`, 301)
     }
     const page = !/\.\w+$|\/$/.test(url.pathname)
     const twin = `${url.pathname}.md`
