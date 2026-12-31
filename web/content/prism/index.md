@@ -12,7 +12,7 @@ A prism takes in one white light and sends out many colours. WLKR.SI is the ligh
 
 This page and one more will cover most jobs.
 
-- **A website or web app.** Go to [Prism Web]({{web}}), or [its agent guide]({{webguide}}), for components, setup and install commands. If it has a landing page or a picture, read [the look](https://wlkr.si/prism/look.md) too.
+- **A website or web app.** Go to [Prism Web]({{web}}), or [its agent guide]({{webguide}}), for React parts and setup. No React? [Start from the values](#without-react). For a landing page or a picture, read [the look](https://wlkr.si/prism/look.md) too.
 - **A Mac app.** Read [Prism macOS](https://wlkr.si/prism/macos.md). It is an alpha, and gives you a working window with settings, search, light and dark.
 - **A picture or a post.** Read [the look](https://wlkr.si/prism/look.md) for how it should feel, and [logos](https://wlkr.si/prism/logos.md) for the name and the symbol. If it needs light, [the light page](https://wlkr.si/prism/look/light.md) has ready-made art.
 - **An iPhone, iPad, Android, Windows or Linux app.** Prism has no parts for these yet: they are not built. Read [the look](https://wlkr.si/prism/look.md) for how it should feel, then make plain parts from [the values](https://wlkr.si/prism/values.md). The rules on this page still hold.
@@ -46,6 +46,14 @@ Would it lose something important if it looked like the studio?
 - Every web page ends with [the footer](https://wlkr.si/prism/rules.md#the-footer) and nothing after it. It sits below the fold: the page fills the first screen, and people scroll to reach it.
 - In the studio look, light appears at most once per page or picture. A plain page is finished without it.
 - Copy colours, type and spacing from [the values](https://wlkr.si/prism/values.md). Never retype them from memory or from a screenshot.
+
+## Without React
+
+The web parts are React. A plain site gets the same look without them:
+
+1. Take the colours, type, spacing and corners from [the theme file](https://ui.wlkr.si/r/theme.json) or [the values](https://wlkr.si/prism/values.md).
+2. Match the components in [Prism Web]({{web}}) by eye.
+3. Save [site-footer.js](https://ui.wlkr.si/site-footer.js) with the site for [the footer](https://wlkr.si/prism/rules.md#the-footer), and [cut-glass.js](https://ui.wlkr.si/cut-glass.js) if it needs [glass](https://wlkr.si/prism/look/light.md#glass). Both are plain scripts.
 
 ## When files disagree
 

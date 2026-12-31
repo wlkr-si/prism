@@ -1,4 +1,4 @@
-import { chartColour, colour, colourOf, control, elevation, layout, motion, radius, ramps, space, spectrum, type, type Token } from "../../../values/tokens"
+import { chartColour, chartSize, colour, colourOf, control, elevation, layout, motion, radius, ramps, space, spectrum, type, type Token } from "../../../values/tokens"
 
 type Paint = { hex: string; percent: number }
 type Role = { name: string; role: string; light: Paint; dark: Paint }
@@ -26,7 +26,7 @@ const roles = [...colour, chartColour].map(group => ({
   tokens: group.tokens.filter(token => !retired(token)).map((token): Role => ({ name: variable(token.name), role: token.role ?? "", light: paint(token.name, "light"), dark: paint(token.name, "dark") })),
 }))
 
-const byName = new Map([...space, ...radius, ...type, ...control, ...elevation, ...motion, ...layout].map(token => [variable(token.name), token]))
+const byName = new Map([...space, ...radius, ...type, ...control, ...elevation, ...motion, ...layout, ...chartSize].map(token => [variable(token.name), token]))
 
 function settle(value: string): string {
   const target = value.match(/^var\((--wlkr-[\w-]+)\)$/)?.[1]
@@ -49,6 +49,7 @@ const values = {
   motion: plain(motion),
   layout: plain(layout),
   layers: plain(elevation),
+  chart: plain(chartSize),
   control: plain(control.filter(token => !sized.test(token.name))),
 }
 
@@ -74,7 +75,8 @@ export function valuesMarkdown() {
     ...roles.flatMap(group => [`### ${group.title}`, group.description, table(["Name", "Light", "Dark", "For"], group.tokens.map(token => [code(token.name), written(token.light), written(token.dark), token.role]))]),
     "### Ramps",
     "What most roles are made from. Use a role where one fits. The names are `--wlkr-gray-0` and so on.",
-    ramps.map(ramp => `- **${ramp.name[0].toUpperCase()}${ramp.name.slice(1)}:** ${ramp.steps.map(([step, hex]) => `${step} ${hex}`).join(", ")}`).join("\n"),
+    ramps.map(ramp => `- **${ramp.name[0].toUpperCase()}${ramp.name.slice(1)}:** ${ramp.steps.map(([step, hex]) => `${step} ${hex}`).join(", ")}`).concat(`- **Spectrum:** ${spectrumStops.join(", ")}. Split light, as one gradient in \`--wlkr-spectrum\`.`).join("\n"),
+    "`--wlkr-color-scheme` is `light` or `dark`: the browser's theme for native controls and pickers.",
     "## Type",
     list(values.type),
     "## Space",
@@ -93,6 +95,8 @@ export function valuesMarkdown() {
     "## Layout",
     list(values.layout),
     `Layers, from the page up: ${values.layers.map(row => `${code(row.name)} ${row.value}`).join(", ")}.`,
+    "## Chart sizes",
+    list(values.chart),
     "## Older names",
     `These still resolve so older code keeps working. Don't use them in anything new: ${older.join(", ")}.`,
   ].join("\n\n")
