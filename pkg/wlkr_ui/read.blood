@@ -379,7 +379,7 @@ fn Reading.flow(mut r: wlkr_ui.Reading, sh: ui.Window, g: wlkr_ui.Reading.Gauge,
             continue
         }
         let space = is_blank(c)
-        if !space && sum + r.wide[i] > width && i > start {
+        while !space && sum + r.wide[i] > width && i > start {
             let cut = if gap > start { gap } else { i }
             r.seal(sh, g, start, cut, x, top, pitch)
             top += pitch

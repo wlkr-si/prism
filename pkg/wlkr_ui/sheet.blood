@@ -431,7 +431,7 @@ fn Sheet.kept_caret(s: wlkr_ui.Sheet, new: str) -> u64 {
 pub fn Sheet.swap(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.unmark()
     let new = unix_lines(text)
-    if new == s.text { return }
+    if new == s.text { return s.settle(false) }
     let was = s.locked
     s.locked = false
     let caret = s.kept_caret(new)
@@ -442,7 +442,7 @@ pub fn Sheet.swap(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.settle(true)
 }
 
-fn Sheet.touched(s: wlkr_ui.Sheet) -> bool { !s.done.is_empty() || !s.undone.is_empty() || s.composing() }
+fn Sheet.touched(s: wlkr_ui.Sheet) -> bool { !s.done.is_empty() || !s.undone.is_empty() }
 
 fn Sheet.start(mut s: wlkr_ui.Sheet, text: str) needs { ui.WindowHost } {
     s.swap(text)

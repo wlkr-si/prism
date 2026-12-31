@@ -109,7 +109,7 @@ fn Ruler.cuts(mut r: wlkr_ui.Ruler, host: u64, face: wlkr_ui.Sheet.Face, piece: 
     for i in 0..r.xs.len() {
         let b = piece.byte(r.stops[i])
         let w = if is_tab(b) { past_tab(sum, face.tab) - sum } else { r.xs[i] }
-        if !is_blank(b) && sum + w > width && i > start {
+        while !is_blank(b) && sum + w > width && i > start {
             sum = if gap > start { since } else { 0.0 }
             start = if gap > start { gap } else { i }
             since = sum

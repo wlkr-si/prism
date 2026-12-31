@@ -42,12 +42,13 @@ priv fn Texts.write(mut t: wlkr_ui.Texts, key: str, document: str, text: str, lo
     if t.sheet(key) is .None { t.sheets.push(wlkr_ui.Texts.Written { key: key.clone(), sent: "", sheet: wlkr_ui.Sheet {} }) }
     let i = t.sheet(key) ?? 0
     let fresh = t.sheets[i].sheet.rev == 0 || t.sheets[i].document != document
-    let first = !t.sheets[i].sheet.touched() || (t.sheets[i].given && t.sheets[i].sheet.text.is_empty())
     t.sheets[i].kept = true
     if locked { t.sheets[i].sheet.drop_mark() }
     t.sheets[i].sheet.locked = locked
     t.sheets[i].sheet.grows = grows
     if !fresh && t.sheets[i].sent == text { return }
+    t.sheets[i].sheet.unmark()
+    let first = !t.sheets[i].sheet.touched() || (t.sheets[i].given && t.sheets[i].sheet.text.is_empty())
     t.sheets[i].sent = text.clone()
     t.sheets[i].document = document.clone()
     t.sheets[i].given = true
